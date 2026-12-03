@@ -14,7 +14,8 @@ assert.match(source, /public void handleOnPause\(\)\s*\{\s*unregisterSensors\(\)
 assert.match(source, /public void handleOnResume\(\)\s*\{\s*super\.handleOnResume\(\);\s*registerSensors\(\);/);
 assert.match(source, /status\.put\("supported", sensor != null\);/);
 assert.match(source, /status\.put\("registered", registeredSensorTypes\.contains\(type\)\);/);
-assert.match(source, /status\.put\("hasSampleHistory", latest\.containsKey\(type\)\);/);
+// The sample-history flag must be captured under the same lock as its source timestamps.
+assert.match(source, /synchronized \(this\)\s*\{\s*hasSampleHistory = latest\.containsKey\(type\);\s*sourceTimestampNs = sensorTimestamps\.getOrDefault\(type, 0L\);\s*receivedAt = sampleReceiptTimes\.getOrDefault\(type, 0L\);\s*\}\s*status\.put\("hasSampleHistory", hasSampleHistory\);/);
 assert.ok(source.includes('o.put("sensorRegistration", sensorRegistration);'));
 // Preserve Android's monotonic source clock separately from estimated wall-clock time.
 assert.match(source, /sourceTimestampNs/);

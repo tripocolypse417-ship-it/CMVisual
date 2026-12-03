@@ -1,3 +1,5 @@
+import { canonicalEnvelope, prepareEnvelope, validateDeliveryReceipt, receiptTransition } from './deliveryReceiptContract.js';
+
 const DB_NAME = 'waveradar-evidence-v1';
 const STORE_NAME = 'events';
 const DELIVERY_STORE = 'deliveries';
@@ -124,31 +126,57 @@ export async function appendLocalEvidenceEvent(event, sampleKey) {
   });
 }
 
-export async function markLocalEvidenceDelivered(sampleKey, serverAck) {
+// Digest outside the write transaction (WebCrypto yields); compare the exact
+// canonical original again INSIDE the transaction before changing delivery.
+export async function markLocalEvidenceDelivered(sampleKey, serverAck, context) {
+  const db = await openEvidenceDb();
+  const key = String(sampleKey);
+  const original = await requestResult(db.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).get(key));
+  if (!original) return 'REJECTED';
+  const prepared = await prepareEnvelope(original.event);
+  const validated = validateDeliveryReceipt(original.event, prepared.digest, serverAck, context);
+  if (!validated.ok) return 'REJECTED';
+  return updateDelivery(key, (current, record) => {
+    if (!record || canonicalEnvelope(record.event) !== prepared.canonical) return { outcome: 'REJECTED' };
+    return receiptTransition(current, validated, new Date().toISOString());
+  });
+}
+
+// Local identity holds are NOT fabricated server receipts. Never replace a
+// terminal state or an old receipt; original event bytes are untouched.
+export async function holdLocalEvidence(sampleKey, reason) {
+  if (!['DEVICE_ID_CHANGED_BEFORE_UPLOAD', 'DEVICE_ID_MISMATCH_LOCAL_HOLD'].includes(reason)) return 'REJECTED';
+  return updateDelivery(String(sampleKey), (current, record) => {
+    if (!record || current?.status !== 'PENDING') return { outcome: 'REJECTED' };
+    return { changed: true, outcome: 'LOCAL_HOLD', next: {
+      ...current, status: 'QUARANTINED', local_hold_reason: reason,
+      updated_at: new Date().toISOString(), server_ack: null,
+    } };
+  });
+}
+
+async function updateDelivery(key, transition) {
   const db = await openEvidenceDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(DELIVERY_STORE, 'readwrite');
+    const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readwrite');
     const store = tx.objectStore(DELIVERY_STORE);
-    let found = false;
-    tx.oncomplete = () => resolve(found);
+    let outcome = 'REJECTED';
+    tx.oncomplete = () => resolve(outcome);
     tx.onerror = () => reject(tx.error || new Error('INDEXED_DB_DELIVERY_UPDATE_FAILED'));
     tx.onabort = () => reject(tx.error || new Error('INDEXED_DB_DELIVERY_UPDATE_ABORTED'));
-    const lookup = store.get(String(sampleKey));
-    lookup.onsuccess = () => {
-      const current = lookup.result;
-      if (!current) return;
-      found = true;
-      store.put({
-        ...current,
-        status: serverAck?.status === 'QUARANTINED' ? 'QUARANTINED' : 'ACKNOWLEDGED',
-        attempts: Number(current.attempts || 0) + 1,
-        updated_at: new Date().toISOString(),
-        server_ack: serverAck || null,
-      });
-    };
-    lookup.onerror = () => {
-      reject(lookup.error || new Error('INDEXED_DB_DELIVERY_LOOKUP_FAILED'));
-      try { tx.abort(); } catch {}
+    const original = tx.objectStore(STORE_NAME).get(key);
+    original.onsuccess = () => {
+      const lookup = store.get(key);
+      lookup.onsuccess = () => {
+        try {
+          const result = transition(lookup.result, original.result);
+          outcome = result.outcome;
+          if (result.changed) store.put(result.next);
+        } catch (error) {
+          reject(error);
+          tx.abort();
+        }
+      };
     };
   });
 }
@@ -189,20 +217,23 @@ export async function getLocalEvidenceStatus() {
   const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readonly');
   const events = tx.objectStore(STORE_NAME);
   const deliveries = tx.objectStore(DELIVERY_STORE);
-  const [count, pending, quarantined, newest] = await Promise.all([
+  const [count, pending, quarantined, newest, accepted] = await Promise.all([
     requestResult(events.count()),
     requestResult(deliveries.index('status').count('PENDING')),
     requestResult(deliveries.index('status').count('QUARANTINED')),
     requestResult(events.index('received_at').openCursor(null, 'prev')),
+    requestResult(deliveries.index('status').getAll('ACKNOWLEDGED')),
   ]);
+  const legacyAcknowledged = accepted.filter(item => item.receipt_contract_version !== 1).length;
   return {
     available: true,
     count,
+    legacyAcknowledged,
     pending,
     quarantined,
     newestReceivedAt: newest?.value?.received_at || null,
     storage: 'INDEXED_DB_LOCAL_ONLY',
-    remoteIngestion: pending ? 'PENDING' : quarantined ? 'QUARANTINED' : 'SYNCED',
+    remoteIngestion: pending ? 'PENDING' : quarantined ? 'QUARANTINED' : legacyAcknowledged ? 'RECEIPT_UNVERIFIED' : count === accepted.length && count > 0 ? 'SYNCED' : count ? 'RECEIPT_UNVERIFIED' : 'NO_PENDING_EVENTS',
   };
 }
 

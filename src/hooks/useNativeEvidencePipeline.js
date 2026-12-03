@@ -9,7 +9,9 @@ import {
   listPendingLocalEvidenceEvents,
   listLocalEvidenceEvents,
   markLocalEvidenceDelivered,
+  holdLocalEvidence,
 } from '../lib/localEvidenceStore';
+import { hasExplicitEventScope, isReceiptResponseContext } from '../lib/deliveryReceiptContract.js';
 
 const POLL_INTERVAL_MS = 1000;
 const NETWORK_EVENT_NAME = 'waveradar:capability-observations';
@@ -278,12 +280,7 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
             );
             if (!mismatched.length) break;
             for (const record of mismatched) {
-              await markLocalEvidenceDelivered(record.sample_key, {
-                status: 'QUARANTINED',
-                reason: 'DEVICE_ID_CHANGED_BEFORE_UPLOAD',
-                note: 'Original evidence retained locally; not rewritten to a different enrolled device identity.',
-              });
-              localIdentityQuarantineCount += 1;
+              if (await holdLocalEvidence(record.sample_key, 'DEVICE_ID_CHANGED_BEFORE_UPLOAD') === 'LOCAL_HOLD') localIdentityQuarantineCount += 1;
             }
             if (pending.length < 1000) break;
           }
@@ -393,23 +390,22 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
       }
       const pending = await listPendingLocalEvidenceEvents({ limit: 100 });
       if (!pending.length) {
-        setStatus((old) => ({ ...old, remoteIngestion: 'SYNCED' }));
+        const storageStatus = await getLocalEvidenceStatus();
+        setStatus((old) => ({ ...old, remoteIngestion: storageStatus.remoteIngestion }));
         return;
       }
       const currentDeviceId = String(deviceIdRef.current || '');
       const uploadable = [];
       let identityHeld = 0;
+      let scopeHeld = 0;
       for (const record of pending) {
         const eventDeviceId = String(record.event?.source?.device_id || '');
         if (eventDeviceId && eventDeviceId === currentDeviceId) {
-          uploadable.push(record);
+          // Unscoped historical v1 originals remain pending, never rewritten or sent.
+          if (hasExplicitEventScope(record.event)) uploadable.push(record);
+          else scopeHeld += 1;
         } else {
-          await markLocalEvidenceDelivered(record.sample_key, {
-            status: 'QUARANTINED',
-            reason: 'DEVICE_ID_MISMATCH_LOCAL_HOLD',
-            note: 'Evidence retained locally; event device identity does not match the currently paired collector.',
-          });
-          identityHeld += 1;
+          if (await holdLocalEvidence(record.sample_key, 'DEVICE_ID_MISMATCH_LOCAL_HOLD') === 'LOCAL_HOLD') identityHeld += 1;
         }
       }
       if (!uploadable.length) {
@@ -418,14 +414,18 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           ...old,
           pendingEvents: storageStatus.pending,
           quarantinedEvents: storageStatus.quarantined,
-          remoteIngestion: identityHeld ? 'LOCAL_IDENTITY_HOLD' : 'SYNCED',
+          remoteIngestion: scopeHeld ? 'INCIDENT_SCOPE_REQUIRED' : identityHeld ? 'LOCAL_IDENTITY_HOLD' : storageStatus.remoteIngestion,
+          lastError: scopeHeld ? 'Explicit authorized incident scope required; unscoped originals remain local.' : null,
         }));
         return;
       }
 
       remoteInFlightRef.current = true;
       try {
-        const response = await fetch(apiBase() + '/events/device-ingest', {
+        const endpoint = new URL(apiBase() + '/events/device-ingest');
+        if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.search || endpoint.hash) throw new Error('UNSAFE_CORE_ENDPOINT');
+        const response = await fetch(endpoint.href, {
+          redirect: 'error',
           method: 'POST',
           credentials: 'include',
           headers: {
@@ -452,16 +452,29 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           throw error;
         }
 
+        const context = {
+          endpoint: endpoint.href, responseUrl: response.url, responseOk: response.ok,
+          redirected: response.redirected, credentialUnchanged: Boolean(token) &&
+            enrollmentToken() === token && String(deviceIdRef.current || '') === currentDeviceId,
+        };
+        if (!isReceiptResponseContext(context)) throw new Error('UNTRUSTED_RECEIPT_RESPONSE');
         const byEventId = new Map(uploadable.map(record => [record.event.event_id, record]));
+        const receipts = Array.isArray(body?.acknowledgments) ? body.acknowledgments : [];
+        const counts = new Map();
+        for (const receipt of receipts) counts.set(receipt?.eventId, (counts.get(receipt?.eventId) || 0) + 1);
         let acknowledged = 0;
-        for (const ack of Array.isArray(body.acknowledgments) ? body.acknowledgments : []) {
-          const record = byEventId.get(ack.eventId);
-          if (!record) continue;
-          if (ack.status === 'ACCEPTED_STORED' || ack.status === 'DUPLICATE_ALREADY_STORED' || ack.status === 'QUARANTINED') {
-            await markLocalEvidenceDelivered(record.sample_key, ack);
-            acknowledged += 1;
-          }
+        let quarantined = 0;
+        let rejected = 0;
+        for (const ack of receipts) {
+          const record = byEventId.get(ack?.eventId);
+          if (!record || counts.get(ack.eventId) !== 1 || enrollmentToken() !== token ||
+              String(deviceIdRef.current || '') !== currentDeviceId) { rejected += 1; continue; }
+          const outcome = await markLocalEvidenceDelivered(record.sample_key, ack, context);
+          if (outcome === 'ACKNOWLEDGED') acknowledged += 1;
+          else if (outcome === 'QUARANTINED') quarantined += 1;
+          else if (outcome !== 'IDEMPOTENT') rejected += 1;
         }
+        for (const id of byEventId.keys()) if (!counts.has(id)) rejected += 1;
 
         const storageStatus = await getLocalEvidenceStatus();
         if (!active) return;
@@ -470,13 +483,13 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           storedEvents: storageStatus.count,
           pendingEvents: storageStatus.pending,
           quarantinedEvents: storageStatus.quarantined,
-          remoteIngestion: storageStatus.pending ? 'PENDING' : storageStatus.quarantined ? 'QUARANTINED' : 'SYNCED',
-          lastError: storageStatus.quarantined ? 'One or more events were acknowledged into server quarantine; inspect reason codes before reuse.' : null,
+          remoteIngestion: rejected ? 'RECEIPT_UNVERIFIED' : scopeHeld ? 'INCIDENT_SCOPE_REQUIRED' : storageStatus.remoteIngestion,
+          lastError: rejected ? 'Missing or invalid durable receipt; affected originals retained pending.' : scopeHeld ? 'Unscoped originals remain local; authorized incident scope required.' : storageStatus.quarantined ? 'Quarantined evidence is not successful delivery; inspect reason codes.' : null,
         }));
         window.dispatchEvent(new CustomEvent('waveradar:remote-evidence-status', {
-          detail: { ...storageStatus, acknowledgedThisCycle: acknowledged, serverAcknowledgments: body.acknowledgments || [] },
+          detail: { ...storageStatus, acknowledgedThisCycle: acknowledged, quarantinedThisCycle: quarantined, rejectedThisCycle: rejected },
         }));
-        remoteRetryAfterRef.current = Date.now() + (storageStatus.pending ? 5000 : 15000);
+        remoteRetryAfterRef.current = Date.now() + (rejected ? 30000 : storageStatus.pending ? 5000 : 15000);
       } catch (error) {
         if (!active) return;
         setStatus((old) => ({
