@@ -31,6 +31,11 @@ jobs:
       - name: Test shared event envelope and clock provenance
         run: npm run test:event-envelope
 
+      - name: Test fail-closed receipt and transaction contracts
+        run: |
+          npm run test:delivery-receipt-contract
+          npm run test:local-evidence-delivery
+
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
 
