@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { canonicalEnvelope, prepareEnvelope, validateDeliveryReceipt, receiptTransition, isReceiptResponseContext } from '../src/lib/deliveryReceiptContract.js';
+import { canonicalEnvelope, prepareEnvelope, validateDeliveryReceipt, receiptTransition, isReceiptResponseContext, hasExplicitEventScope } from '../src/lib/deliveryReceiptContract.js';
 const event = { event_id: 'event-1', incident_id: 'incident-1', source: { device_id: 'device-1' },
   timing: { received_at: '2026-12-01T01:00:00Z' }, provenance: { evidence_class: 'SIMULATED' }, payload: { value: 1 } };
 const original = canonicalEnvelope(event);
@@ -21,6 +21,9 @@ for (const r of [null, {}, { ...receipt, eventId: 'other' }, { ...receipt, incid
   ...[null, '2026-02-30T00:00:00Z', '2026-12-01T24:00:00Z', '2026-12-01T02:00:00', '2026-12-01T02:00:00.0000001Z'].map(serverAcceptedAt => ({ ...receipt, serverAcceptedAt })),
   { ...receipt, status: 'OK' }, { ...receipt, status: 'QUARANTINED', reason: 'bad' }]) assert.equal(check(r).ok, false);
 assert.equal(check(receipt, context, { ...event, incident_id: undefined }).ok, false);
+assert.equal(hasExplicitEventScope(event), true);
+assert.equal(hasExplicitEventScope({ ...event, incident_id: undefined, session_id: 'session-1' }), false);
+assert.equal(hasExplicitEventScope({ ...event, incident_id: ' ' }), false);
 for (const c of [{}, { ...context, responseOk: false }, { ...context, redirected: true },
   { ...context, credentialUnchanged: false }, { ...context, responseUrl: 'https://other.invalid/' },
   { ...context, endpoint: 'http://example.invalid/', responseUrl: 'http://example.invalid/' }]) {

@@ -36,7 +36,8 @@ IDBObjectStore.prototype.put = function (...args) {
   }
   return result;
 };
-try { await assert.rejects(markLocalEvidenceDelivered('b',br,context), /ABORT|Abort/i); }
+try { await assert.rejects(markLocalEvidenceDelivered('b',br,context), error =>
+  error?.name === 'AbortError' || /^INDEXED_DB_DELIVERY_UPDATE_(FAILED|ABORTED)$/.test(error?.message)); }
 finally { IDBObjectStore.prototype.put = originalPut; }
 assert.equal(injected,true);
 assert.equal((await listPendingLocalEvidenceEvents()).some(x => x.sample_key === 'b'),true);

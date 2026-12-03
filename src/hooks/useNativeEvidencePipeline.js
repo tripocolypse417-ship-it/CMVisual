@@ -11,7 +11,7 @@ import {
   markLocalEvidenceDelivered,
   holdLocalEvidence,
 } from '../lib/localEvidenceStore';
-import { isReceiptResponseContext } from '../lib/deliveryReceiptContract.js';
+import { hasExplicitEventScope, isReceiptResponseContext } from '../lib/deliveryReceiptContract.js';
 
 const POLL_INTERVAL_MS = 1000;
 const NETWORK_EVENT_NAME = 'waveradar:capability-observations';
@@ -397,10 +397,13 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
       const currentDeviceId = String(deviceIdRef.current || '');
       const uploadable = [];
       let identityHeld = 0;
+      let scopeHeld = 0;
       for (const record of pending) {
         const eventDeviceId = String(record.event?.source?.device_id || '');
         if (eventDeviceId && eventDeviceId === currentDeviceId) {
-          uploadable.push(record);
+          // Unscoped historical v1 originals remain pending, never rewritten or sent.
+          if (hasExplicitEventScope(record.event)) uploadable.push(record);
+          else scopeHeld += 1;
         } else {
           if (await holdLocalEvidence(record.sample_key, 'DEVICE_ID_MISMATCH_LOCAL_HOLD') === 'LOCAL_HOLD') identityHeld += 1;
         }
@@ -411,7 +414,8 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           ...old,
           pendingEvents: storageStatus.pending,
           quarantinedEvents: storageStatus.quarantined,
-          remoteIngestion: identityHeld ? 'LOCAL_IDENTITY_HOLD' : storageStatus.remoteIngestion,
+          remoteIngestion: scopeHeld ? 'INCIDENT_SCOPE_REQUIRED' : identityHeld ? 'LOCAL_IDENTITY_HOLD' : storageStatus.remoteIngestion,
+          lastError: scopeHeld ? 'Explicit authorized incident scope required; unscoped originals remain local.' : null,
         }));
         return;
       }
@@ -479,8 +483,8 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           storedEvents: storageStatus.count,
           pendingEvents: storageStatus.pending,
           quarantinedEvents: storageStatus.quarantined,
-          remoteIngestion: rejected ? 'RECEIPT_UNVERIFIED' : storageStatus.remoteIngestion,
-          lastError: rejected ? 'Missing or invalid durable receipt; affected originals retained pending.' : storageStatus.quarantined ? 'Quarantined evidence is not successful delivery; inspect reason codes.' : null,
+          remoteIngestion: rejected ? 'RECEIPT_UNVERIFIED' : scopeHeld ? 'INCIDENT_SCOPE_REQUIRED' : storageStatus.remoteIngestion,
+          lastError: rejected ? 'Missing or invalid durable receipt; affected originals retained pending.' : scopeHeld ? 'Unscoped originals remain local; authorized incident scope required.' : storageStatus.quarantined ? 'Quarantined evidence is not successful delivery; inspect reason codes.' : null,
         }));
         window.dispatchEvent(new CustomEvent('waveradar:remote-evidence-status', {
           detail: { ...storageStatus, acknowledgedThisCycle: acknowledged, quarantinedThisCycle: quarantined, rejectedThisCycle: rejected },

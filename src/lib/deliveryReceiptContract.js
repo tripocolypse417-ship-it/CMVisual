@@ -45,11 +45,14 @@ export function isReceiptResponseContext({ endpoint, responseUrl, responseOk, re
   } catch { return false; }
 }
 
+export function hasExplicitEventScope(event) {
+  return Boolean(event && nonblank(event.event_id) && nonblank(event.incident_id) && nonblank(event.source?.device_id));
+}
+
 export function validateDeliveryReceipt(event, digest, receipt, context) {
   const reject = reason => ({ ok: false, reason });
   if (!isReceiptResponseContext(context)) return reject('RESPONSE_CONTEXT_REQUIRED');
-  if (!event || !nonblank(event.event_id) || !nonblank(event.incident_id) ||
-      !nonblank(event.source?.device_id)) return reject('EXPLICIT_EVENT_SCOPE_REQUIRED');
+  if (!hasExplicitEventScope(event)) return reject('EXPLICIT_EVENT_SCOPE_REQUIRED');
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) return reject('RECEIPT_REQUIRED');
   if (receipt.contractVersion !== 1 || !nonblank(receipt.receiptId)) return reject('RECEIPT_ID_OR_VERSION_REQUIRED');
   if (receipt.eventId !== event.event_id || receipt.incidentId !== event.incident_id ||
