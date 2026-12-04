@@ -4,7 +4,7 @@
  * converted into a zero-error result.
  */
 
-const finite = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+import { finiteSensorNumber as finite } from './sensorNumbers.js';
 
 function paired(values, truth, projector = (v) => v) {
   const out = [];
