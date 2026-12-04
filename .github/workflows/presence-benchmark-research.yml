@@ -4,6 +4,11 @@ on:
     paths:
       - 'src/lib/presenceBenchmark.js'
       - 'scripts/test-presence-benchmark.mjs'
+      - 'src/lib/sensorNumbers.js'
+      - 'src/lib/validationMetrics.js'
+      - 'src/hooks/useSensorBridge.js'
+      - 'src/hooks/useDetectionEngine.js'
+      - 'scripts/test-sensor-numbers.mjs'
       - '.github/workflows/presence-benchmark-research.yml'
   workflow_dispatch:
 permissions:
@@ -17,3 +22,4 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/test-presence-benchmark.mjs
+      - run: node scripts/test-sensor-numbers.mjs
