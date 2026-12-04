@@ -40,3 +40,10 @@ The dependency-free evaluator takes an explicit trial manifest and one detector'
 
 ## Evidence limits
 Contract fixtures are synthetic. No physical results, improvement percentages, operational detection, through-wall localization or physiology demonstrated. External papers and project claims are not WaveRadar validation.
+
+## Numeric ingress follow-up (same draft)
+- sensorNumbers.js accepts finite numbers and explicit decimal numeric strings only; null, empty, booleans, arrays, objects and hexadecimal strings are unavailable. Polar legacy channel requires nonnegative range and 0–360-degree bearing; signed-angle providers require an explicit adapter. Presence-only providers are not yet supported by this channel.
+- useSensorBridge rejects invalid polar rows, records rejectedDetectionCount and detectionFrameState; no source timestamp fallback to receipt time. These diagnostics are not yet surfaced in the HUD. A rejected or empty array is not proof of absence. useDetectionEngine checks geometry again and preserves unknown optional metrics and movement.
+- validationMetrics uses the same strict numeric parser. Index pairing and clock-domain validation remain unresolved; no historical metrics changed.
+- 31 synthetic numeric/metric regression assertions added; 21 parser/polar checks executed in authoring runtime. CI must verify all 31 and existing suites before review.
+- Home.jsx still contains null-to-zero and uncalibrated cross-sensor association; do not treat its corroboration as independent verification. Next separate slice: suppress uncalibrated association, preserve image-only observations, introduce presence-only provider and explicit availability state in UI. No merge or deployment.
