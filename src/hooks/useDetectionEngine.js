@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import useSensorBridge from './useSensorBridge';
+import { finiteSensorNumber, hasPolarMeasurement } from '../lib/sensorNumbers';
 
 // Detection source is strictly real sensor data.
 // This hook intentionally does not synthesize, drift, spawn, or extrapolate
@@ -24,34 +25,34 @@ export default function useDetectionEngine(setDetections, { isScanning, sensorBr
       return;
     }
 
-    const frameAgeMs = lastFrame?.receivedAt ? performance.now() - lastFrame.receivedAt : Infinity;
-    const sourceDetections = frameAgeMs <= 1500 && Array.isArray(lastFrame?.detections)
+    const frameAgeMs = finiteSensorNumber(lastFrame?.receivedAt) !== null ? performance.now() - lastFrame.receivedAt : Infinity;
+    const sourceDetections = frameAgeMs >= 0 && frameAgeMs <= 1500 && Array.isArray(lastFrame?.detections)
       ? lastFrame.detections
       : [];
 
-    setDetections(sourceDetections.map((d, i) => ({
+    setDetections(sourceDetections.filter(hasPolarMeasurement).map((d, i) => ({
       id: d.id ?? `hw-${i}`,
       type: d.type || 'unknown',
-      angle: d.angle != null && Number.isFinite(Number(d.angle)) ? Number(d.angle) : null,
-      distance: Number.isFinite(Number(d.distance)) ? Number(d.distance) : null,
-      intensity: Math.max(0, Math.min(100, Number(d.intensity) || 0)),
-      moving: Boolean(d.moving),
-      speed: d.speed != null && Number.isFinite(Number(d.speed)) ? Number(d.speed) : null,
-      height: Number.isFinite(Number(d.height)) ? Number(d.height) : null,
-      confidence: Number.isFinite(Number(d.confidence)) ? Math.max(0, Math.min(1, Number(d.confidence))) : null,
-      snrDb: Number.isFinite(Number(d.snrDb)) ? Number(d.snrDb) : null,
-      signalQuality: Number.isFinite(Number(d.signalQuality)) ? Math.max(0, Math.min(100, Number(d.signalQuality))) : null,
-      uncertaintyM: Number.isFinite(Number(d.uncertaintyM)) ? Math.max(0, Number(d.uncertaintyM)) : null,
-      bearingUncertaintyDeg: Number.isFinite(Number(d.bearingUncertaintyDeg)) ? Math.max(0, Number(d.bearingUncertaintyDeg)) : null,
-      heightUncertaintyM: Number.isFinite(Number(d.heightUncertaintyM)) ? Math.max(0, Number(d.heightUncertaintyM)) : null,
+      angle: d.angle != null && finiteSensorNumber(d.angle) !== null ? Number(d.angle) : null,
+      distance: finiteSensorNumber(d.distance) !== null ? Number(d.distance) : null,
+      intensity: finiteSensorNumber(d.intensity) === null ? null : Math.max(0, Math.min(100, Number(d.intensity))),
+      moving: typeof d.moving === 'boolean' ? d.moving : null,
+      speed: d.speed != null && finiteSensorNumber(d.speed) !== null ? Number(d.speed) : null,
+      height: finiteSensorNumber(d.height) !== null ? Number(d.height) : null,
+      confidence: finiteSensorNumber(d.confidence) !== null ? Math.max(0, Math.min(1, Number(d.confidence))) : null,
+      snrDb: finiteSensorNumber(d.snrDb) !== null ? Number(d.snrDb) : null,
+      signalQuality: finiteSensorNumber(d.signalQuality) !== null ? Math.max(0, Math.min(100, Number(d.signalQuality))) : null,
+      uncertaintyM: finiteSensorNumber(d.uncertaintyM) !== null ? Math.max(0, Number(d.uncertaintyM)) : null,
+      bearingUncertaintyDeg: finiteSensorNumber(d.bearingUncertaintyDeg) !== null ? Math.max(0, Number(d.bearingUncertaintyDeg)) : null,
+      heightUncertaintyM: finiteSensorNumber(d.heightUncertaintyM) !== null ? Math.max(0, Number(d.heightUncertaintyM)) : null,
       source: d.source || lastFrame?.source || lastFrame?.technology || 'external-sensor',
       provenance: d.provenance || { source: d.source || lastFrame?.source || lastFrame?.technology || 'external-sensor', frameSequence: lastFrame?.sequence ?? null },
       measuredAt: d.measuredAt ?? lastFrame?.timestamp ?? null,
       frameReceivedAt: lastFrame?.receivedAt ?? null,
       frameAgeMs: Math.max(0, frameAgeMs),
-      packetRateHz: Number.isFinite(Number(lastFrame?.packetRateHz)) ? Number(lastFrame.packetRateHz) : null,
-      latencyMs: Number.isFinite(Number(lastFrame?.latencyMs)) ? Number(lastFrame.latencyMs) : null,
-      capabilityScore: Number.isFinite(Number(d.capabilityScore)) ? Math.max(0, Math.min(1, Number(d.capabilityScore))) : null,
+      packetRateHz: finiteSensorNumber(lastFrame?.packetRateHz) !== null ? Number(lastFrame.packetRateHz) : null,
+      latencyMs: finiteSensorNumber(lastFrame?.latencyMs) !== null ? Number(lastFrame.latencyMs) : null,
+      capabilityScore: finiteSensorNumber(d.capabilityScore) !== null ? Math.max(0, Math.min(1, Number(d.capabilityScore))) : null,
     })));
   }, [isScanning, connected, lastFrame, setDetections]);
 }
