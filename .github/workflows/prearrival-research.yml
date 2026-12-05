@@ -1,0 +1,19 @@
+name: Prearrival research contract
+on:
+  pull_request:
+    paths:
+      - 'src/lib/fusion/prearrivalFixture.js'
+      - 'scripts/test-prearrival-fixture.mjs'
+      - '.github/workflows/prearrival-research.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-prearrival-fixture.mjs
