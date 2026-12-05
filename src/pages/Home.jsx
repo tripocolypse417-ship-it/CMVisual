@@ -188,14 +188,8 @@ export default function Home() {
   // camera skeletons with real external-sensor targets (namespaced ids so
   // tracker ids never collide) so the reports stay in sync with the AR view.
   const liveDetections = useMemo(() => {
-    // Cross-sensor association: external sensors can corroborate a visual track,
-    // but they cannot independently turn an unknown signal into a human.
-    const normalizeAngle = (a) => ((Number(a) % 360) + 360) % 360;
-    const angularDelta = (a, b) => {
-      const d = Math.abs(normalizeAngle(a) - normalizeAngle(b));
-      return Math.min(d, 360 - d);
-    };
-    const matchedSensorIds = new Set();
+    // Keep modalities separate until calibrated frame transforms, synchronized clocks,
+    // and independent association evidence are available. No proximity-only corroboration.
     const cam = cameraDetections.map((d, index) => {
       const rawId = String(d.id ?? `camera-${index}`);
       let displayId = cameraDisplayIdsRef.current.get(rawId);
@@ -203,32 +197,19 @@ export default function Home() {
         displayId = `PERSON ${String(nextCameraDisplayIdRef.current++).padStart(2, '0')}`;
         cameraDisplayIdsRef.current.set(rawId, displayId);
       }
-      const corroborating = detections.filter(s =>
-        angularDelta(d.angle ?? 0, s.angle ?? 0) <= 18 &&
-        Number.isFinite(Number(d.distance)) && Number.isFinite(Number(s.distance)) &&
-        Math.abs(Number(d.distance) - Number(s.distance)) <= Math.max(1.0, Number(d.distance) * 0.3)
-      );
-      const bestSensor = corroborating.slice().sort((a, b) =>
-        Math.abs(Number(a.distance) - Number(d.distance)) - Math.abs(Number(b.distance) - Number(d.distance))
-      )[0];
-      corroborating.forEach(s => matchedSensorIds.add(s.id));
       return {
         ...d,
         id: `live-${d.id ?? index}`,
         trackId: d.id ?? `camera-${index}`,
         displayId,
-        source: corroborating.length ? 'camera+sensor-corroborated' : 'camera',
-        sensorSupportCount: corroborating.length,
-        sensorSources: corroborating.map(s => s.source || 'external-sensor'),
-        corroborated: corroborating.length > 0,
-        corroboration: bestSensor ? {
-          angleDeltaDeg: angularDelta(d.angle ?? 0, bestSensor.angle ?? 0),
-          rangeDeltaM: Math.abs(Number(d.distance) - Number(bestSensor.distance)),
-          sensor: bestSensor.source || 'external-sensor',
-          confidence: Number.isFinite(Number(bestSensor.confidence)) ? Number(bestSensor.confidence) : null,
-        } : null,
+        source: 'camera',
+        sensorSupportCount: 0,
+        sensorSources: [],
+        corroborated: false,
+        corroboration: null,
+        corroborationState: 'UNAVAILABLE_UNCALIBRATED',
         wallLayers: Array.isArray(d.wallLayers) ? d.wallLayers : [],
-        heading: ['N','NE','E','SE','S','SW','W','NW'][Math.round(((d.angle ?? 0) % 360) / 45) % 8],
+        heading: null, // image bearing is not an independently calibrated compass heading
       };
     });
     // Keep non-visual sensor observations visible separately. They remain
@@ -238,7 +219,6 @@ export default function Home() {
       if (!activeCameraIds.has(id)) cameraDisplayIdsRef.current.delete(id);
     });
     const radar = detections
-      .filter(d => !matchedSensorIds.has(d.id))
       .map(d => ({
         ...d,
         id: `wall-${d.id}`,
