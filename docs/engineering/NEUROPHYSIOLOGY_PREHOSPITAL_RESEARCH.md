@@ -16,6 +16,11 @@ Support rapid, evidence-preserving prehospital assessment and communication with
 ## Interface
 Selected incident-local track opens anonymous full-screen inspection with distinct neurological, electrical, mechanical and optical channels; frequency band and time controls, raw trace, amplitude and units, sample rate, quality, artifact flags, source, uncertainty and timestamp. Spatial display requires validated registration; otherwise show channel trace only. Missing data is unknown, not normal or evidence of death. No autonomous triage, treatment or clinical alerts based on experimental readings.
 
+## WIS remote evidence and pre-arrival workflow
+WIS is the authorized remote incident interface; it may receive consented, incident-relevant readings from compatible medical devices, approved telemedicine services or responder equipment before field arrival. Network transport (cellular, Wi-Fi, satellite, approved wired links) is separate from measurement: connectivity does not establish physiological sensing. Enforce source authentication, purpose-limited access, appropriate consent or other lawful clinical authorization, provenance, capture time, freshness, patient/incident association and explicit unavailable states. No indiscriminate device scanning or remote brain monitoring. If no authorized measurement exists, show unavailable; do not infer it from address, connectivity or demographic data.
+
+Open licensed or appropriately governed research datasets may be used for offline method development and benchmark evaluation, not as live observations of an individual. Keep subject-separated evaluation and document population and acquisition limitations. Do not infer mental illness, violent intent or individual dangerousness from neural patterns, and do not generate person-level policing or threat scores. Limit predictive research to clinically defined physiological endpoints under qualified oversight and independent validation; no autonomous intervention or diagnosis.
+
 ## Staged evaluation
 1. Authorized synthetic fixtures and bench signal references; verify timing, filtering, missing data, interference, cross-channel isolation and offline replay.
 2. Consenting instrumented volunteers under approved protocol and qualified oversight. Compare with synchronized independent reference instruments; characterize bias, error, coverage and artifacts.
