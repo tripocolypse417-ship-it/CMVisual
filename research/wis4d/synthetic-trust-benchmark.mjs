@@ -7,10 +7,11 @@ function runLab(){
   const noise=s=>s*(r()+r()+r()+r()-2)*Math.sqrt(3),truth=[],events=[];
   for(let t=0;t<60;t++){
    const pos=[t*.12,3*Math.sin(t/13),1.2+.15*Math.sin(t/5)];truth.push({t,pos});
-   const optical=pos.map(v=>v+noise(.4)+(scenario==="correlated_bias"&&t>=20?4:0));
+   const commonBias=scenario==="common_mode_bias"&&t>=20?4:0;
+   const optical=pos.map(v=>v+noise(.4)+commonBias+(scenario==="correlated_bias"&&t>=20?4:0));
    for(const source of keys){
     if(scenario==="dropout"&&t>=15&&t<40&&src[source].g!==0)continue;
-    events.push({id:`${source}:${t}`,scope:"fictional-case",class:"SIMULATED",source,t,received:t+(scenario==="delay"&&source==="B"?12:1),pos:src[source].g===0?optical.slice():pos.map(v=>v+noise(src[source].s))});
+    events.push({id:`${source}:${t}`,scope:"fictional-case",class:"SIMULATED",source,t,received:t+(scenario==="delay"&&source==="B"?12:1),pos:src[source].g===0?optical.slice():pos.map(v=>v+noise(src[source].s)+commonBias)});
    }
   }
   if(scenario==="conflict"){const e=events.find(e=>e.id==="B:10");events.push({...e,received:45,pos:[99,99,99]})}
@@ -60,21 +61,25 @@ function runLab(){
  assert(estimate(q.map(e=>e.source==="A_COPY"?{...e,pos:[99,99,99]}:e)).reason==="LINEAGE_CONFLICT","lineage disagreement abstains");
  assert(estimate([{...q[0],source:"A",id:"A:5",pos:[0,0,0]},{...q[0],source:"B",id:"B:5",pos:[100,100,100]}]).state==="UNKNOWN","cross-lineage disagreement abstains");
  const rows=[];
- for(const scenario of ["nominal","delay","dropout","correlated_bias","conflict"]){
+ for(const scenario of ["nominal","delay","dropout","correlated_bias","common_mode_bias","conflict"]){
   let sq=0,bsq=0,psq=0,pbsq=0,n=0,pn=0,bn=0,total=0,unknown=0;
+  const errors=[];let overTwo=0;
   for(const seed of [91,271,812,1601,2077]){
    const {truth,events}=make(seed,scenario);
    for(const tr of truth){
     const frame=snapshot(events,tr.t,tr.t+2).selected.filter(e=>e.t===tr.t),pred=estimate(frame),base=frame.find(e=>e.source==="A");total++;
     if(base){bsq+=dist(base.pos,tr.pos)**2;bn++}
     if(pred.state==="UNKNOWN"){unknown++;continue}
-    const e=dist(pred.pos,tr.pos)**2;sq+=e;n++;
+    const error=dist(pred.pos,tr.pos),e=error**2;sq+=e;n++;errors.push(error);if(error>2)overTwo++;
     if(base){pn++;psq+=e;pbsq+=dist(base.pos,tr.pos)**2}
    }
   }
-  rows.push({scenario,total,estimates:n,unknown,coverage:n/total,rmse_sim_m:n?Math.sqrt(sq/n):null,optical_baseline_rmse_sim_m:bn?Math.sqrt(bsq/bn):null,paired_n:pn,paired_fusion_rmse_sim_m:pn?Math.sqrt(psq/pn):null,paired_optical_rmse_sim_m:pn?Math.sqrt(pbsq/pn):null});
+  errors.sort((a,b)=>a-b);
+  rows.push({scenario,total,estimates:n,unknown,coverage:n/total,p95_error_sim_m:n?errors[Math.ceil(.95*n)-1]:null,estimate_error_over_2_sim_m_count:overTwo,estimate_error_over_2_sim_m_rate:n?overTwo/n:null,all_frame_large_error_rate:overTwo/total,rmse_sim_m:n?Math.sqrt(sq/n):null,optical_baseline_rmse_sim_m:bn?Math.sqrt(bsq/bn):null,paired_n:pn,paired_fusion_rmse_sim_m:pn?Math.sqrt(psq/pn):null,paired_optical_rmse_sim_m:pn?Math.sqrt(pbsq/pn):null});
  }
  assert(rows.every(r=>r.total===r.estimates+r.unknown),"coverage denominator conserved");
- return {schema:"waveradar.wis.synthetic-benchmark.v1",evidence_class:"SIMULATED",operational_promotion:false,independent_validation:false,checks,scenario_metrics:rows,limitations:["Hand-authored trajectory and noise; not physics simulation or calibrated uncertainty","Truth excluded from estimator arguments; not independently generated","No real authentication, WIS UI, external engines or hardware","Paired RMSE is conditional on non-abstention; report coverage","No actual victim, hazard or route predictions"]};
+ const common=rows.find(r=>r.scenario==="common_mode_bias");
+ assert(common.estimate_error_over_2_sim_m_count>0,"shared bias exposes limitation of sensor agreement");
+ return {schema:"waveradar.wis.synthetic-benchmark.v2",evidence_class:"SIMULATED",operational_promotion:false,independent_validation:false,checks,scenario_metrics:rows,limitations:["Hand-authored trajectory and noise; not physics simulation or calibrated uncertainty","Truth excluded from estimator arguments; not independently generated","No real authentication, WIS UI, external engines or hardware","Paired RMSE is conditional on non-abstention; report coverage","Shared bias can defeat apparent independent sensor agreement; external reference required","2 m threshold is a diagnostic fixture threshold, not a safety acceptance limit","No actual victim, hazard or route predictions"]};
 }
 console.log(JSON.stringify(runLab(),null,2));
