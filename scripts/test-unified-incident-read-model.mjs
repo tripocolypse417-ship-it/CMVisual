@@ -176,6 +176,33 @@ for (const invalid of [
   ] }).command.shared.length, 0);
 }
 
+// A later contradiction must change the current reconstruction, not the
+// historical command view before that contradiction was received.
+const earlyReceipt = { envelope: first, serverAcceptedAt: '2026-11-22T02:10:00Z' };
+const lateReceipt = { envelope: altered, serverAcceptedAt: '2026-11-22T02:12:00Z' };
+const historicalArgs = { incidentId, coreEvents: [earlyReceipt, lateReceipt] };
+const beforeConflict = buildUnifiedIncidentReadModel({ ...historicalArgs, asKnownAt: '2026-11-22T02:11:00Z' });
+assert.equal(beforeConflict.command.shared.length, 0);
+assert.equal(beforeConflict.replay.bestCurrentReconstruction.length, 0);
+assert.deepEqual(beforeConflict.replay.asKnownThen.map(x => x.eventId), ['event-01']);
+assert.equal(beforeConflict.replay.historicalQuarantine.length, 0);
+assert.equal(beforeConflict.replay.historicalCompleteness, 'SUPPLIED_CORE_RECEIPTS_ONLY_NOT_ARCHIVE_ATTESTED');
+const atConflict = buildUnifiedIncidentReadModel({ ...historicalArgs, asKnownAt: '2026-11-22T02:12:00Z' });
+assert.equal(atConflict.replay.asKnownThen.length, 0);
+assert.equal(atConflict.replay.historicalQuarantine[0].reason, 'CORE_ID_CONTENT_OR_TIME_CONFLICT');
+const beforeAny = buildUnifiedIncidentReadModel({ ...historicalArgs, asKnownAt: '2026-11-22T02:09:59Z' });
+assert.equal(beforeAny.replay.asKnownThen.length, 0);
+const reversedHistory = buildUnifiedIncidentReadModel({ ...historicalArgs, coreEvents: [lateReceipt, earlyReceipt], asKnownAt: '2026-11-22T02:11:00Z' });
+assert.deepEqual(reversedHistory.replay.asKnownThen, beforeConflict.replay.asKnownThen);
+// A current local conflict has no trusted historical Core receipt timestamp.
+const localConflictNow = buildUnifiedIncidentReadModel({ incidentId, localEnvelopes: [altered], coreEvents: [earlyReceipt], asKnownAt: '2026-11-22T02:11:00Z' });
+assert.equal(localConflictNow.command.shared.length, 0);
+assert.deepEqual(localConflictNow.replay.asKnownThen.map(x => x.eventId), ['event-01']);
+// An invalid receipt cannot be placed in history; it remains visible in current quarantine.
+const unknownReceiptTime = buildUnifiedIncidentReadModel({ incidentId, coreEvents: [earlyReceipt, { envelope: altered, serverAcceptedAt: 'invalid' }], asKnownAt: '2026-11-22T02:11:00Z' });
+assert.equal(unknownReceiptTime.replay.asKnownThen.length, 1);
+assert.equal(unknownReceiptTime.quarantine[0].reason, 'TRUSTED_SERVER_RECEIPT_REQUIRED');
+
 console.log(JSON.stringify({
   result: 'PASS',
   scope: 'SYNTHETIC_READ_ONLY_PROJECTION_ONLY',
@@ -184,6 +211,8 @@ console.log(JSON.stringify({
   microsecondCutoffAndCalendarValidation: true,
   clockDomainAndEvidenceTruthPreserved: true,
   collisionQuarantined: true,
+  historicalConflictCutoffVerified: true,
+  historicalCompletenessAttested: false,
   physicalSensorVerified: false,
   liveCoreIntegrationVerified: false,
   nativeSQLiteDurabilityVerified: false,
