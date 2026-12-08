@@ -22,11 +22,18 @@ jobs:
           cmp wis-synthetic-report.json repeated.json
           sha256sum wis-synthetic-report.json > wis-synthetic-report.sha256
           cat wis-synthetic-report.json
+          node research/wis4d/independent-reference-benchmark.mjs > wis-reference-report.json
+          node research/wis4d/independent-reference-benchmark.mjs > reference-repeated.json
+          cmp wis-reference-report.json reference-repeated.json
+          sha256sum wis-reference-report.json > wis-reference-report.sha256
+          cat wis-reference-report.json
       - uses: actions/upload-artifact@v4
         with:
           name: wis-synthetic-trust-report
           path: |
             wis-synthetic-report.json
             wis-synthetic-report.sha256
+            wis-reference-report.json
+            wis-reference-report.sha256
           if-no-files-found: error
           retention-days: 14
