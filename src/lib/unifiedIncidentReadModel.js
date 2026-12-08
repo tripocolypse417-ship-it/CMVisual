@@ -174,7 +174,19 @@ export function buildUnifiedIncidentReadModel({
 
   // These three displays use the SAME accepted incident records. Each has
   // its own copied read model so accidental rendering edits cannot propagate.
-  const knowledge = shared.filter(record => cutoff === null || compareKnowledgeTime(record.serverAcceptedAt, cutoff) <= 0);
+  // Resolve strict historical Core knowledge BEFORE current-state conflict
+  // resolution. Later receipts and current local-only records cannot erase
+  // earlier command knowledge. This reconstructs only the supplied historical
+  // receipt set; a complete authenticated archive is an upstream requirement.
+  const historical = cutoff === null ? remote : collect(coreEvents.filter(item => {
+    const receipt = iso(item?.serverAcceptedAt);
+    return receipt !== null && compareKnowledgeTime(receipt, cutoff) <= 0;
+  }), incidentId, true);
+  const knowledge = cutoff === null ? shared : [...historical.accepted.values()].map(record => ({
+    ...record.event,
+    serverAcceptedAt: record.serverAcceptedAt,
+    deliveryState: 'CORE_ACCEPTED',
+  })).sort(eventOrder);
   return {
     ok: true,
     incidentId,
@@ -185,6 +197,8 @@ export function buildUnifiedIncidentReadModel({
     replay: {
       asKnownAt: cutoff,
       asKnownThen: clone(knowledge),
+      historicalQuarantine: cutoff === null ? [] : clone(historical.quarantine),
+      historicalCompleteness: cutoff === null ? 'NO_EXPLICIT_CUTOFF' : 'SUPPLIED_CORE_RECEIPTS_ONLY_NOT_ARCHIVE_ATTESTED',
       bestCurrentReconstruction: clone(shared),
     },
     quarantine,
@@ -199,6 +213,8 @@ export function buildUnifiedIncidentReadModel({
       'Core acceptance timestamps must come from an authenticated, scoped upstream response.',
       'Delivery acceptance is not physical sensor calibration or independent validation.',
       'Local-only events are not represented as already known by incident command.',
+      'Strict historical replay resolves conflicts only from Core receipts at or before the cutoff; current quarantine is a separate view.',
+      'A complete authenticated receipt and conflict history is required to establish actual historical command knowledge. Missing or invalid receipt timestamps cannot be placed in historical time.',
     ],
   };
 }
