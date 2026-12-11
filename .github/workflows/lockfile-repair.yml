@@ -1,0 +1,32 @@
+name: Lockfile repair
+on:
+  push:
+    branches: [research/reproducible-lockfile-20261208]
+    paths: ['.github/workflows/lockfile-repair.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --package-lock-only --ignore-scripts
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generated-lockfile
+          path: package-lock.json
+      - run: npm ci
+      - run: npm run audit:data
+      - run: npm run test:array-boundaries
+      - run: npm run test:physical-validation-queue
+      - run: npm run test:physical-validation-evidence
+      - run: npm run test:native-sensor-lifecycle
+      - run: npm run test:capability-intelligence
+      - run: npm run test:capability-knowledge-graph
+      - run: npm run build
