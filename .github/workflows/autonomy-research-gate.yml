@@ -13,6 +13,27 @@ concurrency:
   group: autonomy-research-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  registry-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect declared dependency availability
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json")); for(const [n,v] of Object.entries({...p.dependencies,...p.devDependencies})) console.log(n+"@"+v)' > /tmp/wr-dependencies
+          failed=0
+          while IFS= read -r spec; do
+            if ! npm view "$spec" version --fetch-retries=0 --fetch-timeout=5000 >/dev/null; then
+              echo "Unresolved: $spec" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done < /tmp/wr-dependencies
+          exit "$failed"
   contracts:
     runs-on: ubuntu-latest
     timeout-minutes: 15
