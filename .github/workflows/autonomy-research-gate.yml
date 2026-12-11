@@ -1,0 +1,36 @@
+name: Autonomy research gate
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/autonomy-research-gate.yml'
+permissions:
+  contents: read
+concurrency:
+  group: autonomy-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run audit:data
+      - run: npm run test:physical-validation-queue
+      - run: npm run test:physical-validation-evidence
+      - run: npm run test:native-sensor-lifecycle
+      - run: npm run test:capability-intelligence
+      - run: npm run test:capability-knowledge-graph
+      - run: npm run build
+      - name: Record scope
+        if: always()
+        run: |
+          echo 'Software checks only; no physical validation or deployment.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
