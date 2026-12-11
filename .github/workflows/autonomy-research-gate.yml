@@ -1,6 +1,8 @@
 name: Autonomy research gate
 on:
   workflow_dispatch:
+  push:
+    branches: [research/autonomy-ci-gate]
   pull_request:
     branches: [main]
     paths:
