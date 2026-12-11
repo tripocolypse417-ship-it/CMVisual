@@ -45,7 +45,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test scripts/enterprise-policy.test.mjs scripts/enterprise-ledger.test.mjs scripts/innovation-foundry.test.mjs scripts/discovery-orchestrator.test.mjs scripts/discovery-worker.test.mjs scripts/enterprise-integration.test.mjs scripts/enterprise-departments.test.mjs
+      - run: node --test scripts/enterprise-policy.test.mjs scripts/enterprise-ledger.test.mjs scripts/innovation-foundry.test.mjs scripts/discovery-orchestrator.test.mjs scripts/discovery-worker.test.mjs scripts/enterprise-integration.test.mjs scripts/enterprise-departments.test.mjs scripts/enterprise-report.test.mjs
       - run: npm run test:array-boundaries
       - run: npm run audit:data
   contracts:
