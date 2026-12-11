@@ -23,6 +23,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prepare missing lockfile (experimental only)
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo 'Dependency resolution is not pinned in source; experimental run only.' >> "$GITHUB_STEP_SUMMARY"
+            npm install --package-lock-only --ignore-scripts
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run audit:data
       - run: npm run test:physical-validation-queue
