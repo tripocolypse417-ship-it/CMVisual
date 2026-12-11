@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {summarizeLedger} from './enterprise-report.mjs';
+test('reports actual states without inventing progress',()=>{const r=summarizeLedger({jobs:[{id:'a',department:'sales:lead-review',state:'failed',dependencies:[]},{id:'b',department:'sales:proposal-draft',state:'ready',dependencies:['a']}]});assert.equal(r.departments.sales.blocked,1);assert.equal(r.departments.sales.verified,0);assert.equal(r.exceptions.length,1);});
