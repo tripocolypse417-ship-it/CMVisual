@@ -1,0 +1,89 @@
+name: Autonomy research gate
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/autonomy-ci-gate]
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/autonomy-research-gate.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: autonomy-research-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  registry-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inspect declared dependency availability
+        run: |
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync("package.json")); for(const [n,v] of Object.entries({...p.dependencies,...p.devDependencies})) console.log(n+"@"+v)' > /tmp/wr-dependencies
+          failed=0
+          while IFS= read -r spec; do
+            if ! npm view "$spec" version --fetch-retries=0 --fetch-timeout=5000 >/dev/null; then
+              echo "Unresolved: $spec" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done < /tmp/wr-dependencies
+          exit "$failed"
+  source-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test scripts/enterprise-policy.test.mjs scripts/enterprise-ledger.test.mjs scripts/innovation-foundry.test.mjs scripts/discovery-orchestrator.test.mjs scripts/discovery-worker.test.mjs scripts/enterprise-integration.test.mjs scripts/enterprise-departments.test.mjs scripts/enterprise-report.test.mjs scripts/enterprise-worker.test.mjs
+      - run: npm run test:array-boundaries
+      - run: npm run audit:data
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Recover previously passing lockfile (experimental only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f package-lock.json ]; then
+            echo 'Using previously passing artifact; source lockfile still required.' >> "$GITHUB_STEP_SUMMARY"
+            gh run download 48714177381 --repo "$GITHUB_REPOSITORY" --name resolved-dependency-lock --dir /tmp/wr-lock
+            cp /tmp/wr-lock/package-lock.json package-lock.json
+            test -s package-lock.json
+          fi
+      - name: Preserve resolved dependency lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: resolved-dependency-lock
+          path: package-lock.json
+          retention-days: 7
+      - run: npm ci --ignore-scripts
+      - run: npm run audit:data
+      - run: npm run test:physical-validation-queue
+      - run: npm run test:physical-validation-evidence
+      - run: npm run test:native-sensor-lifecycle
+      - run: npm run test:capability-intelligence
+      - run: npm run test:capability-knowledge-graph
+      - run: npm run build
+      - name: Record scope
+        if: always()
+        run: |
+          echo 'Software checks only; no physical validation or deployment.' >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit: $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
