@@ -164,6 +164,20 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     o.put("androidWifiRtt", hasWifiRtt());
     o.put("uwb", hasFeature("android.hardware.uwb"));
     o.put("camera", hasFeature(PackageManager.FEATURE_CAMERA_ANY));
+    // Installation visibility is not proof of a supported or tracking AR session.
+    String arServiceState = "NOT_VISIBLE_OR_NOT_INSTALLED";
+    try {
+      android.content.pm.ApplicationInfo info = getContext().getPackageManager()
+        .getApplicationInfo("com.google.ar.core", 0);
+      arServiceState = info.enabled ? "INSTALLED_ENABLED" : "INSTALLED_DISABLED";
+    } catch (PackageManager.NameNotFoundException ignored) {
+      // Android package visibility can hide an installed service.
+    } catch (SecurityException ignored) {
+      arServiceState = "QUERY_DENIED";
+    }
+    o.put("arcoreServiceState", arServiceState);
+    o.put("nativeSpatialPose", false);
+    o.put("nativeSpatialPoseState", "SESSION_NOT_IMPLEMENTED");
     o.put("arcoreDepth", false);
     o.put("arcoreRawDepth", false);
     o.put("thermal", false);
