@@ -176,6 +176,10 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
       arServiceState = "QUERY_DENIED";
     }
     o.put("arcoreServiceState", arServiceState);
+    o.put("cameraPermissionGranted", androidx.core.content.ContextCompat.checkSelfPermission(
+      getContext(), android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
+    o.put("arcoreRuntimeCompatibility", "NOT_TESTED");
+    o.put("spatialAccuracyValidated", false);
     o.put("nativeSpatialPose", false);
     o.put("nativeSpatialPoseState", "SESSION_NOT_IMPLEMENTED");
     o.put("arcoreDepth", false);
