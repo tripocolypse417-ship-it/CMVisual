@@ -97,7 +97,14 @@ jobs:
           key = "{http://schemas.android.com/apk/res/android}name"
           if not any(node.get(key) == "com.google.ar.core" for node in queries.findall("package")):
               ET.SubElement(queries, "package", {key: "com.google.ar.core"})
+          app = root.find("application")
+          if app is None:
+              raise RuntimeError("Missing Android application element")
+          if not any(node.get(key) == "com.google.ar.core" for node in app.findall("meta-data")):
+              ET.SubElement(app, "meta-data", {key: "com.google.ar.core", "{http://schemas.android.com/apk/res/android}value": "optional"})
           p.write_text(ET.tostring(root, encoding="unicode"))
+          gradle = Path("android/app/build.gradle")
+          gradle.write_text(gradle.read_text() + "\n dependencies { implementation 'com.google.ar:core:1.48.0' }\n")
           PY
 
       - name: Sync web assets and Capacitor plugins
