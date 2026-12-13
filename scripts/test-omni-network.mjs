@@ -11,3 +11,8 @@ assert.equal(reads,1);
 assert.equal((await collectNetworkObservation({...adapter,probe:async()=>({available:true,authorized:false})},grant,'rssi')).status,'UNAVAILABLE');
 assert.equal(reads,1);
 console.log('Synthetic network contracts passed');
+
+for(const [kind,expected] of [['browser-estimate','DERIVED'],['direct-measurement','MEASURED'],[undefined,'UNKNOWN']]){
+ const result=await collectNetworkObservation({...adapter,read:async()=>({value:-55,unit:'dBm',timestamp:1,clock:'fixture',measurementKind:kind})},grant,'rssi');
+ assert.equal(result.evidenceClass,expected);
+}
