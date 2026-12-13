@@ -1,0 +1,19 @@
+name: OmniFusion research contracts
+on:
+  pull_request:
+    paths:
+      - 'src/lib/fusion/omniResearch.mjs'
+      - 'scripts/test-omni-research.mjs'
+      - '.github/workflows/omni-research.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-omni-research.mjs
