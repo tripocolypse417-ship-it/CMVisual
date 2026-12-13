@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {buildResearchIncident,replayResearchIncident} from '../src/lib/fusion/omniPipeline.mjs';
+const options={siteId:'A',asOf:20,baselineEnd:11};
+const records=Array.from({length:12},(_,i)=>({siteId:'A',authorized:true,calibrated:true,evidenceClass:'MEASURED',timestamp:i+1,value:20+i%3,source:'fixture',metric:'temperature',unit:'C',evidenceId:String(i)}));
+const result=await buildResearchIncident([...records,{...records[0],siteId:'B'}],options);
+assert.equal(result.status,'RESEARCH_ONLY');
+assert.equal(result.ledger.entries.length,12);
+assert.equal(result.operationalReady,false);
+assert.equal((await replayResearchIncident(result.ledger,result.ledger.head,options)).status,'RESEARCH_ONLY');
+const tampered=structuredClone(result.ledger);tampered.entries[0].payload.value=999;
+assert.equal((await replayResearchIncident(tampered,result.ledger.head,options)).status,'INTEGRITY_FAILED');
+console.log('Synthetic incident pipeline contracts passed');
