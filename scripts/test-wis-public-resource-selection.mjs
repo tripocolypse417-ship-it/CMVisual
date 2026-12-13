@@ -12,3 +12,6 @@ assert.equal(run([r])[0].liveFeedVerified,false);
 assert.equal(run([r])[0].authorizationVerified,false);
 assert.throws(()=>run([r],Infinity));
 console.log('WIS public catalog selection contract passed');
+
+assert.equal(run([r,{...r,location:p}]).length,0);
+assert.equal(run([r,{...r,id:'second'}]).length,2);
