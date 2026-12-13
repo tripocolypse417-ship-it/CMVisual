@@ -31,8 +31,21 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Resolve dependency lockfile if missing
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci --no-audit --no-fund
+
+      - name: Preserve resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: WaveRadar-dependency-lock
+          path: package-lock.json
+          if-no-files-found: error
 
       - name: Audit canonical data contract
         run: npm run audit:data
@@ -86,7 +99,7 @@ jobs:
           marker = '</manifest>'
           for perm in perms:
               if perm not in s:
-                  s = s.replace(marker, perm + '\\n' + marker)
+                  s = s.replace(marker, perm + '\n' + marker)
           # Narrow package visibility to the AR service; no broad app enumeration.
           import xml.etree.ElementTree as ET
           ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
