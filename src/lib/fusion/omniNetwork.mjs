@@ -18,6 +18,6 @@ export async function collectNetworkObservation(adapter,grant,metric){
   if(p?.available!==true||p?.authorized!==true||!Array.isArray(p.metrics)||!p.metrics.includes(metric))return {status:'UNAVAILABLE'};
   const s=await adapter.read(metric);
   if(grant.expiresAt<=Date.now()||!Number.isFinite(s?.value)||!Number.isFinite(s?.timestamp)||typeof s.unit!=='string'||!s.unit||typeof s.clock!=='string'||!s.clock)return {status:'UNAVAILABLE'};
-  return {status:'OBSERVED',family:adapter.family,source:adapter.id,metric,value:s.value,unit:s.unit,timestamp:s.timestamp,clock:s.clock,evidenceClass:'MEASURED',physiologicalAttribution:'UNVERIFIED',researchOnly:true};
+  return {status:'OBSERVED',family:adapter.family,source:adapter.id,metric,value:s.value,unit:s.unit,timestamp:s.timestamp,clock:s.clock,measurementKind:s.measurementKind??'unspecified',evidenceClass:s.measurementKind==='browser-estimate'?'DERIVED':s.measurementKind==='direct-measurement'?'MEASURED':'UNKNOWN',physiologicalAttribution:'UNVERIFIED',researchOnly:true};
  }catch{return {status:'UNAVAILABLE'};}
 }
