@@ -32,7 +32,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     registerSensors();
   }
 
-  private void registerSensors() {
+  private synchronized void registerSensors() {
     if (sensorManager == null) return;
     int[] types = new int[] {
       Sensor.TYPE_ACCELEROMETER,
@@ -55,11 +55,17 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     }
   }
 
-  private void unregisterSensors() {
+  private synchronized void unregisterSensors() {
     if (sensorManager != null && !registeredSensorTypes.isEmpty()) {
       sensorManager.unregisterListener(this);
     }
     registeredSensorTypes.clear();
+    // Clear only volatile caches, never persisted evidence.
+    latest.clear();
+    sensorTimestamps.clear();
+    sampleReceiptTimes.clear();
+    sensorAccuracies.clear();
+    lastSensorTimestamp = 0L;
   }
 
   @Override
@@ -75,8 +81,15 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
   }
 
   @Override
-  public void onSensorChanged(SensorEvent event) {
+  public synchronized void onSensorChanged(SensorEvent event) {
     int type = event.sensor.getType();
+    if (!registeredSensorTypes.contains(type)) return;
+    long nowNs = SystemClock.elapsedRealtimeNanos();
+    if (event.timestamp <= 0L || event.timestamp > nowNs ||
+        event.timestamp <= sensorTimestamps.getOrDefault(type, 0L)) return;
+    for (float value : event.values) {
+      if (Float.isNaN(value) || Float.isInfinite(value)) return;
+    }
     latest.put(type, event.values.clone());
     sensorTimestamps.put(type, event.timestamp);
     sensorAccuracies.put(type, event.accuracy);
@@ -85,7 +98,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
   }
 
   @Override
-  public void onAccuracyChanged(Sensor sensor, int accuracy) {
+  public synchronized void onAccuracyChanged(Sensor sensor, int accuracy) {
     if (sensor != null) sensorAccuracies.put(sensor.getType(), accuracy);
   }
 
@@ -101,7 +114,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
   }
 
   @PluginMethod
-  public void getSnapshot(com.getcapacitor.PluginCall call) {
+  public synchronized void getSnapshot(com.getcapacitor.PluginCall call) {
     JSObject out = buildCapabilities();
     JSObject measurements = new JSObject();
     addMeasurement(measurements, Sensor.TYPE_ACCELEROMETER, "accelerometer");
@@ -114,14 +127,14 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     addMeasurement(measurements, Sensor.TYPE_PROXIMITY, "proximity");
     out.put("measurements", measurements);
     out.put("lastSensorAt", lastSensorTimestamp == 0L ? null : lastSensorTimestamp);
-    out.put("evidenceClass", "MEASURED");
+    out.put("evidenceClass", measurements.length() > 0 ? "MEASURED" : "UNAVAILABLE");
     out.put("provenance", "Android SensorManager");
     call.resolve(out);
   }
 
   private void addMeasurement(JSObject target, int type, String name) {
     float[] v = latest.get(type);
-    if (v == null) return;
+    if (v == null || !registeredSensorTypes.contains(type)) return;
     JSObject item = new JSObject();
     long sensorElapsedNs = sensorTimestamps.getOrDefault(type, 0L);
     long ageMs = sensorElapsedNs > 0L
@@ -130,6 +143,9 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     item.put("values", toArray(v));
     // SensorEvent.timestamp uses the elapsed-realtime clock (nanoseconds since boot),
     // not Unix epoch time. Keep it intact and label the wall-clock conversion as an estimate.
+    if (sensorElapsedNs <= 0L || sensorElapsedNs > SystemClock.elapsedRealtimeNanos()) return;
+    // Conservative live snapshot freshness policy; historical evidence is separate.
+    if (ageMs > 2000L) return;
     long receiptAt = sampleReceiptTimes.getOrDefault(type, 0L);
     item.put("sourceTimestampNs", sensorElapsedNs);
     item.put("sourceClockDomain", "ANDROID_ELAPSED_REALTIME_NANOS");
@@ -156,7 +172,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     return a;
   }
 
-  private JSObject buildCapabilities() {
+  private synchronized JSObject buildCapabilities() {
     JSObject o = new JSObject();
     o.put("nativeBridgeVersion", "android-sensors-v1");
     o.put("androidSensorManager", sensorManager != null);
@@ -164,6 +180,31 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     o.put("androidWifiRtt", hasWifiRtt());
     o.put("uwb", hasFeature("android.hardware.uwb"));
     o.put("camera", hasFeature(PackageManager.FEATURE_CAMERA_ANY));
+    // Installation visibility is not proof of a supported or tracking AR session.
+    String arServiceState = "NOT_VISIBLE_OR_NOT_INSTALLED";
+    try {
+      android.content.pm.ApplicationInfo info = getContext().getPackageManager()
+        .getApplicationInfo("com.google.ar.core", 0);
+      arServiceState = info.enabled ? "INSTALLED_ENABLED" : "INSTALLED_DISABLED";
+    } catch (PackageManager.NameNotFoundException ignored) {
+      // Android package visibility can hide an installed service.
+    } catch (SecurityException ignored) {
+      arServiceState = "QUERY_DENIED";
+    }
+    o.put("arcoreServiceState", arServiceState);
+    o.put("cameraPermissionGranted", androidx.core.content.ContextCompat.checkSelfPermission(
+      getContext(), android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED);
+    String runtimeState = "UNKNOWN";
+    try {
+      runtimeState = com.google.ar.core.ArCoreApk.getInstance()
+        .checkAvailability(getContext()).name();
+    } catch (RuntimeException | LinkageError ignored) {
+      runtimeState = "PROBE_FAILED";
+    }
+    o.put("arcoreRuntimeCompatibility", runtimeState);
+    o.put("spatialAccuracyValidated", false);
+    o.put("nativeSpatialPose", false);
+    o.put("nativeSpatialPoseState", "SESSION_NOT_IMPLEMENTED");
     o.put("arcoreDepth", false);
     o.put("arcoreRawDepth", false);
     o.put("thermal", false);

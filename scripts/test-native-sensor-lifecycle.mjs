@@ -9,7 +9,7 @@ assert.match(source, /private final Set<Integer> registeredSensorTypes = new Has
 assert.doesNotMatch(source, /private boolean sensorsRegistered/);
 assert.match(source, /if \(registeredSensorTypes\.contains\(type\)\) continue;/);
 assert.match(source, /registerListener\(this, sensor, SensorManager\.SENSOR_DELAY_GAME\)\)\s*\{\s*registeredSensorTypes\.add\(type\);/);
-assert.match(source, /private void unregisterSensors\(\)[\s\S]*?registeredSensorTypes\.clear\(\);/);
+assert.match(source, /private synchronized void unregisterSensors\(\)[\s\S]*?registeredSensorTypes\.clear\(\);/);
 assert.match(source, /public void handleOnPause\(\)\s*\{\s*unregisterSensors\(\);/);
 assert.match(source, /public void handleOnResume\(\)\s*\{\s*super\.handleOnResume\(\);\s*registerSensors\(\);/);
 assert.match(source, /status\.put\("supported", sensor != null\);/);

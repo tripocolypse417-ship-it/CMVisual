@@ -31,8 +31,21 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Resolve dependency lockfile if missing
+        run: |
+          if [ ! -f package-lock.json ]; then
+            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          fi
+
       - name: Install dependencies
-        run: npm install
+        run: npm ci --no-audit --no-fund
+
+      - name: Preserve resolved dependency lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: WaveRadar-dependency-lock
+          path: package-lock.json
+          if-no-files-found: error
 
       - name: Audit canonical data contract
         run: npm run audit:data
@@ -54,6 +67,9 @@ jobs:
 
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
+
+      - name: Test WIS public resource geofence
+        run: npm run test:wis-public-resources
 
       - name: Build web application
         run: npm run build
@@ -86,8 +102,25 @@ jobs:
           marker = '</manifest>'
           for perm in perms:
               if perm not in s:
-                  s = s.replace(marker, perm + '\\n' + marker)
-          p.write_text(s)
+                  s = s.replace(marker, perm + '\n' + marker)
+          # Narrow package visibility to the AR service; no broad app enumeration.
+          import xml.etree.ElementTree as ET
+          ET.register_namespace("android", "http://schemas.android.com/apk/res/android")
+          root = ET.fromstring(s)
+          queries = root.find("queries")
+          if queries is None:
+              queries = ET.SubElement(root, "queries")
+          key = "{http://schemas.android.com/apk/res/android}name"
+          if not any(node.get(key) == "com.google.ar.core" for node in queries.findall("package")):
+              ET.SubElement(queries, "package", {key: "com.google.ar.core"})
+          app = root.find("application")
+          if app is None:
+              raise RuntimeError("Missing Android application element")
+          if not any(node.get(key) == "com.google.ar.core" for node in app.findall("meta-data")):
+              ET.SubElement(app, "meta-data", {key: "com.google.ar.core", "{http://schemas.android.com/apk/res/android}value": "optional"})
+          p.write_text(ET.tostring(root, encoding="unicode"))
+          gradle = Path("android/app/build.gradle")
+          gradle.write_text(gradle.read_text() + "\n dependencies { implementation 'com.google.ar:core:1.48.0' }\n")
           PY
 
       - name: Sync web assets and Capacitor plugins
