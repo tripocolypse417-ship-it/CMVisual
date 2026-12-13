@@ -19,3 +19,5 @@ jobs:
       - run: node scripts/test-omni-research.mjs
       - run: node scripts/test-omni-vitals.mjs
       - run: node scripts/test-omni-network.mjs
+      - run: node scripts/test-omni-world.mjs
+      - run: node scripts/test-omni-pipeline.mjs
