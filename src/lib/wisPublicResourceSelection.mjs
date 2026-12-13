@@ -8,7 +8,11 @@ export function distanceMeters(a,b) {
 }
 export function selectPublicResources(center,radius,resources,now) {
  if(!validPoint(center)||!Number.isFinite(radius)||radius<=0||radius>100000||!Array.isArray(resources)||resources.length>10000||!Number.isFinite(now)) throw new TypeError('Invalid query');
+ // Ambiguous duplicate catalog identities must not silently override one another.
+ const counts=new Map();
+ for(const r of resources) if(r && typeof r.id==='string') counts.set(r.id,(counts.get(r.id)||0)+1);
  return resources.flatMap(r=>{
+ if(r && counts.get(r.id)>1) return [];
  if(!r||r.access!=='PUBLIC_CATALOG' || !validPoint(r.location)||typeof r.id!=='string'||!r.id||!Number.isFinite(r.observedAt)||!Number.isFinite(r.expiresAt)||r.observedAt>now||r.expiresAt<=now||r.expiresAt<=r.observedAt||!Number.isFinite(r.locationUncertaintyM)||r.locationUncertaintyM<0) return [];
  const distance=distanceMeters(center,r.location);
  if(distance-r.locationUncertaintyM>radius) return [];
