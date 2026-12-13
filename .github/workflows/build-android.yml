@@ -68,6 +68,9 @@ jobs:
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
 
+      - name: Test WIS public resource geofence
+        run: npm run test:wis-public-resources
+
       - name: Build web application
         run: npm run build
 
