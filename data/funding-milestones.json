@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-17",
+  "milestones": [
+    {"id":"cdc-sbir","status":"outreach_sent","next":"await_research_fit_response","evidence":"Gmail Sent confirmation 2026-12-17"},
+    {"id":"innovate-somo","status":"outreach_sent","next":"complete_intake_and_schedule_discovery","evidence":"Gmail Sent confirmation 2026-12-17"},
+    {"id":"vipc","status":"outreach_sent","next":"schedule_january_meeting","evidence":"Gmail Sent confirmation 2026-12-17"},
+    {"id":"nsf-project-pitch","status":"not_submitted","next":"complete_suitability_assessment","evidence":"No submission confirmation"}
+  ]
+}
