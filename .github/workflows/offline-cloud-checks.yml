@@ -45,6 +45,8 @@ jobs:
         run: node scripts/test-incident-replay.mjs
       - name: Integrated fusion incident projection contract
         run: node scripts/test-integrated-incident-projection.mjs
+      - name: Authorized fusion sensor adapter contract
+        run: node scripts/test-authorized-sensor-adapter.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
