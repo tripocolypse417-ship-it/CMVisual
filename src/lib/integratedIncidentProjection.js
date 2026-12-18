@@ -16,6 +16,7 @@ export function projectIncident(events, incidentId, asOf) {
       timestamp: event.timestamp, ageMs: event.ageMs, stale: event.stale,
       uncertainty: event.uncertainty ?? null, coordinateFrame: event.coordinateFrame ?? 'device',
       independentlyVerified: false,
+      provenance: event.provenance ?? null,
       data: event.payload?.data ?? null
     };
     layers[channel].push(item);
