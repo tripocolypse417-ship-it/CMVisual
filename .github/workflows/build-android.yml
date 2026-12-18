@@ -129,3 +129,28 @@ jobs:
             --target "${{ github.sha }}" \
             --title "WaveRadar Android Build ${{ github.run_number }}" \
             --notes "Phone-downloadable WaveRadar debug APK from commit ${{ github.sha }}."
+
+      - name: Build side-by-side validation APK
+        working-directory: android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          gradle = Path("app/build.gradle")
+          config = gradle.read_text()
+          old = 'applicationId "com.waveradar.app"'
+          if config.count(old) != 1:
+              raise SystemExit("Unexpected generated Android application ID")
+          gradle.write_text(config.replace(old, 'applicationId "com.waveradar.readinesspilot"'))
+          strings = Path("app/src/main/res/values/strings.xml")
+          config = strings.read_text()
+          strings.write_text(config.replace(">WaveRadar<", ">WaveRadar Readiness Pilot<"))
+          PY
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../WaveRadar-Readiness-Pilot.apk
+
+      - name: Upload side-by-side APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: WaveRadar-Readiness-Pilot
+          path: WaveRadar-Readiness-Pilot.apk
+          if-no-files-found: error
