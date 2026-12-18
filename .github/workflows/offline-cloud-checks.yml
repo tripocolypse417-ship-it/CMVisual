@@ -53,6 +53,8 @@ jobs:
         run: node scripts/funding-readiness.mjs
       - name: Calibrated spatial fusion prototype contracts
         run: node scripts/test-spatial-fusion.mjs
+      - name: Spatial fusion reference evaluation contracts
+        run: node scripts/test-spatial-fusion-evaluation.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
