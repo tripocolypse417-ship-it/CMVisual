@@ -47,7 +47,7 @@ jobs:
         run: node scripts/test-integrated-incident-projection.mjs
       - name: Authorized fusion sensor adapter contract
         run: node scripts/test-authorized-sensor-adapter.mjs
-      - name: Production web build
+      - name: Authorized sensor to incident integration\n        run: node scripts/test-authorized-sensor-incident.mjs\n      - name: Production web build
         run: npm run build
       - name: Preserve build for review
         if: success()
