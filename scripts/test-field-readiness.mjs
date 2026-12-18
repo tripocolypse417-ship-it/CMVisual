@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { assessFieldReadiness } from '../src/lib/assessFieldReadiness.js';
+const empty=assessFieldReadiness({});
+assert.equal(empty.fieldReady,false);
+assert.equal(empty.missing.length,11);
+assert.equal(assessFieldReadiness({softwareContractsPassed:true}).fieldReady,false);
+const complete=Object.fromEntries(empty.gates.map(g=>[g.id,true]));
+assert.equal(assessFieldReadiness(complete).fieldReady,false);
+const withApproval={...complete,safetyCaseApproval:{status:'approved',authority:'test-only',recordId:'fixture',approvedAt:'2026-12-17T20:00:00Z'}};
+assert.equal(assessFieldReadiness(withApproval).fieldReady,true);
+assert.equal(assessFieldReadiness({...withApproval,physicalGroundTruthPassed:false}).fieldReady,false);
+assert.equal(assessFieldReadiness({...withApproval,safetyCaseApproval:{status:'pending'}}).fieldReady,false);
+assert.throws(()=>assessFieldReadiness(null));
+console.log('Fail-closed field readiness contract tests passed');
