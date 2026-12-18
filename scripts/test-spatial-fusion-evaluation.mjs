@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { evaluateSpatialFusion } from '../src/lib/evaluateSpatialFusion.js';
+const packet=(eventId,sourceId,positionMeters)=>({eventId,sourceId,incidentId:'bench',authorized:true,modality:'range',calibrationVersion:'v1',observedAt:'2026-12-17T20:00:01Z',coordinateFrame:'world',uncertainty:1,measurement:{targetId:'fixture',positionMeters}});
+const packets=[packet('a','s1',[0,0,0]),packet('b','s2',[2,0,0])];
+const asOf='2026-12-17T20:00:02Z';
+const sim=evaluateSpatialFusion(packets,'bench',asOf,[{targetId:'fixture',positionMeters:[0,0,0],referenceClass:'simulated'}]);
+assert.equal(sim.referenceMetrics.simulated.count,1);
+assert.equal(sim.referenceMetrics.simulated.meanErrorMeters,1);
+assert.equal(sim.referenceMetrics.independentPhysical.count,0);
+assert.equal(sim.independentlyValidated,false);
+assert.equal(sim.operationallyApproved,false);
+const physical=evaluateSpatialFusion(packets,'bench',asOf,[{targetId:'fixture',positionMeters:[0,0,0],referenceClass:'independent_physical'}]);
+assert.equal(physical.referenceMetrics.independentPhysical.meanErrorMeters,1);
+assert.equal(physical.referenceMetrics.simulated.count,0);
+assert.throws(()=>evaluateSpatialFusion(packets,'bench',asOf,[{targetId:'fixture',positionMeters:[0,0,0],referenceClass:'unknown'}]));
+assert.throws(()=>evaluateSpatialFusion(packets,'bench',asOf,[{targetId:'fixture',positionMeters:[0,0,0],referenceClass:'simulated'},{targetId:'fixture',positionMeters:[0,0,0],referenceClass:'simulated'}]));
+console.log('Spatial fusion reference evaluation contracts passed');
