@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
-const milestones = [
-  { id: 'cdc-sbir', status: 'outreach_sent', next: 'await_research_fit_response' },
-  { id: 'innovate-somo', status: 'outreach_sent', next: 'complete_intake_and_schedule_discovery' },
-  { id: 'vipc', status: 'outreach_sent', next: 'schedule_january_meeting' },
-  { id: 'nsf-project-pitch', status: 'not_submitted', next: 'complete_suitability_assessment' },
-];
-const valid = new Set(['outreach_sent','not_submitted','intake_submitted','meeting_scheduled','application_submitted','award_verified']);
-for (const item of milestones) {
-  if (!valid.has(item.status)) throw new Error('Unknown status');
-  if (item.status === 'award_verified') throw new Error('Award requires independent external verification');
+const input = JSON.parse(readFileSync(new URL('../data/funding-milestones.json', import.meta.url), 'utf8'));
+const statuses = new Set(['not_submitted','outreach_sent','intake_submitted','meeting_scheduled','application_submitted','award_verified']);
+if (input.schemaVersion !== 1 || !Array.isArray(input.milestones) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.verifiedAt)) throw Error('Invalid funding record');
+const ids = new Set();
+for (const m of input.milestones) {
+  if (!m.id || ids.has(m.id) || !statuses.has(m.status) || !m.evidence || !m.next) throw Error('Invalid or duplicate milestone');
+  if (m.status === 'award_verified') throw Error('Award status requires separate verified-award review');
+  ids.add(m.id);
 }
-const result = { schemaVersion: 1, generatedAt: new Date().toISOString(), awardVerified: false, fundsReceivedVerified: false, milestones };
-process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+const daysOld = Math.floor((Date.now() - Date.parse(input.verifiedAt + 'T00:00:00Z')) / 86400000);
+const result = { schemaVersion:1, generatedAt:new Date().toISOString(), sourceVerifiedAt:input.verifiedAt, stale:daysOld > 7, awardVerified:false, fundsReceivedVerified:false, milestones:input.milestones };
+process.stdout.write(JSON.stringify(result,null,2)+'\\n');
+if (result.stale) process.stderr.write('WARNING: funding milestones need human verification; no automatic claims of current status.\\n');
