@@ -7,7 +7,9 @@ assert.equal(assessFieldReadiness({softwareContractsPassed:true}).fieldReady,fal
 const complete=Object.fromEntries(empty.gates.map(g=>[g.id,true]));
 assert.equal(assessFieldReadiness(complete).fieldReady,false);
 const withApproval={...complete,safetyCaseApproval:{status:'approved',authority:'test-only',recordId:'fixture',approvedAt:'2026-12-17T20:00:00Z'}};
-assert.equal(assessFieldReadiness(withApproval).fieldReady,true);
+assert.equal(assessFieldReadiness(withApproval).fieldReady,false);
+assert.equal(assessFieldReadiness(withApproval).documentaryPrerequisitesComplete,true);
+assert.equal(assessFieldReadiness(withApproval).operationallyApproved,false);
 assert.equal(assessFieldReadiness({...withApproval,physicalGroundTruthPassed:false}).fieldReady,false);
 assert.equal(assessFieldReadiness({...withApproval,safetyCaseApproval:{status:'pending'}}).fieldReady,false);
 assert.throws(()=>assessFieldReadiness(null));
