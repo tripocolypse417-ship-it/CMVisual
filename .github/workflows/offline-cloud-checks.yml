@@ -2,6 +2,8 @@ name: WaveRadar Offline Cloud Checks
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
   schedule:
     - cron: '17 13 * * *'
 
@@ -37,6 +39,30 @@ jobs:
         run: npm run test:capability-intelligence
       - name: Capability knowledge graph tests
         run: npm run test:capability-knowledge-graph
+      - name: Offline event journal integrity tests
+        run: node scripts/test-offline-event-journal.mjs
+      - name: Incident replay adversarial gates
+        run: node scripts/test-incident-replay.mjs
+      - name: Integrated fusion incident projection contract
+        run: node scripts/test-integrated-incident-projection.mjs
+      - name: Authorized fusion sensor adapter contract
+        run: node scripts/test-authorized-sensor-adapter.mjs
+      - name: Authorized sensor to incident integration
+        run: node scripts/test-authorized-sensor-incident.mjs
+      - name: Funding readiness status (read-only)
+        run: node scripts/funding-readiness.mjs
+      - name: Calibrated spatial fusion prototype contracts
+        run: node scripts/test-spatial-fusion.mjs
+      - name: Spatial fusion reference evaluation contracts
+        run: node scripts/test-spatial-fusion-evaluation.mjs
+      - name: Fusion evidence bundle reproducibility contracts
+        run: node scripts/test-fusion-evidence-bundle.mjs
+      - name: Field readiness fail-closed contract
+        run: node scripts/test-field-readiness.mjs
+      - name: Capture diagnostics contracts
+        run: node scripts/test-capture-diagnostics.mjs
+      - name: Sensor provenance projection contracts
+        run: node scripts/test-sensor-provenance-projection.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review

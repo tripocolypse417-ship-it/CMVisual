@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { buildFusionEvidenceBundle } from '../src/lib/buildFusionEvidenceBundle.js';
+const asOf='2026-12-17T20:00:02Z';
+const packet=(eventId,sourceId,x)=>({eventId,sourceId,incidentId:'fixture',authorized:true,modality:'range',calibrationVersion:'v1',observedAt:'2026-12-17T20:00:01Z',coordinateFrame:'world',uncertainty:1,measurement:{targetId:'target',positionMeters:[x,0,0]}});
+const args={incidentId:'fixture',asOf,packets:[packet('a','s1',0),packet('b','s2',2)],references:[{targetId:'target',positionMeters:[1,0,0],referenceClass:'simulated'}]};
+const first=buildFusionEvidenceBundle(args);
+const second=buildFusionEvidenceBundle(args);
+assert.equal(first.inputDigestSha256,second.inputDigestSha256);
+assert.equal(first.replayDigestSha256,second.replayDigestSha256);
+assert.equal(first.referenceMetrics.simulated.meanErrorMeters,0);
+assert.equal(first.referenceMetrics.independentPhysical.count,0);
+assert.equal(first.independentlyValidated,false);
+assert.equal(first.operationallyApproved,false);
+assert.equal(first.fusedPointCount,1);
+assert.notEqual(buildFusionEvidenceBundle({...args,packets:[packet('a','s1',0),packet('b','s2',3)]}).inputDigestSha256,first.inputDigestSha256);
+assert.throws(()=>buildFusionEvidenceBundle({...args,packets:[{...args.packets[0],authorized:false}]}));
+console.log('Fusion evidence bundle reproducibility contracts passed');
