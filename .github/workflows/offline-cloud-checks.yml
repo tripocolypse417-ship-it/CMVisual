@@ -41,6 +41,8 @@ jobs:
         run: npm run test:capability-knowledge-graph
       - name: Offline event journal integrity tests
         run: node scripts/test-offline-event-journal.mjs
+      - name: Incident replay adversarial gates
+        run: node scripts/test-incident-replay.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
