@@ -61,6 +61,8 @@ jobs:
         run: node scripts/test-field-readiness.mjs
       - name: Capture diagnostics contracts
         run: node scripts/test-capture-diagnostics.mjs
+      - name: Sensor provenance projection contracts
+        run: node scripts/test-sensor-provenance-projection.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
