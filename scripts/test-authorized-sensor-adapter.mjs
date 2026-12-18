@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { normalizeSensorPacket } from '../src/lib/authorizedSensorAdapter.js';
+const packet={modality:'imu',authorized:true,incidentId:'training-1',sourceId:'test-phone',calibrationVersion:'lab-v1',observedAt:'2026-12-17T20:00:00Z',coordinateFrame:'device',measurement:{acceleration:[0,0,9.8]},uncertainty:0.2};
+const result=normalizeSensorPacket(packet);
+assert.equal(result.evidenceClass,'measured');
+assert.equal(result.payload.channel,'worldModel');
+assert.equal(result.source,'test-phone');
+assert.throws(()=>normalizeSensorPacket({...packet,authorized:false}),/authorization/);
+assert.throws(()=>normalizeSensorPacket({...packet,modality:'cell-intercept'}),/Unsupported/);
+assert.throws(()=>normalizeSensorPacket({...packet,calibrationVersion:null}),/provenance/);
+assert.throws(()=>normalizeSensorPacket({...packet,observedAt:'invalid'}),/time/);
+assert.throws(()=>normalizeSensorPacket({...packet,coordinateFrame:'unknown'}),/frame/);
+assert.throws(()=>normalizeSensorPacket({...packet,uncertainty:-1}),/uncertainty/);
+packet.measurement.acceleration[0]=123;
+assert.equal(result.payload.data.measurement.acceleration[0],0);
+console.log('authorized fusion sensor adapter contract passed');
