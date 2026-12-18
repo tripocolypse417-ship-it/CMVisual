@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 const input = JSON.parse(readFileSync(new URL('../data/funding-milestones.json', import.meta.url), 'utf8'));
 const statuses = new Set(['not_submitted','outreach_sent','intake_submitted','meeting_scheduled','application_submitted','award_verified']);
-if (input.schemaVersion !== 1 || !Array.isArray(input.milestones) || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.verifiedAt)) throw Error('Invalid funding record');
+if (input.schemaVersion !== 1 || !Array.isArray(input.milestones) || !/^\d{4}-\d{2}-\d{2}$/.test(input.verifiedAt)) throw Error('Invalid funding record');
 const ids = new Set();
 for (const m of input.milestones) {
   if (!m.id || ids.has(m.id) || !statuses.has(m.status) || !m.evidence || !m.next) throw Error('Invalid or duplicate milestone');
