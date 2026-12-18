@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import { diagnoseCaptureSession } from '../src/lib/diagnoseCaptureSession.js';
+const event=(eventId,observedAt,extra={})=>({eventId,sourceId:'android-1',authorized:true,observedAt,capturedAt:observedAt,calibrationVersion:'v1',coordinateFrame:'device',...extra});
+const a=event('a','2026-12-17T20:00:00Z');
+const b=event('b','2026-12-17T20:00:01Z');
+assert.equal(diagnoseCaptureSession([a,b]).status,'CAPTURE_CONTRACTS_PASSED');
+assert.equal(diagnoseCaptureSession([a,b]).physicalAccuracyVerified,false);
+const bad=diagnoseCaptureSession([a,event('a','2026-12-17T20:01:00Z',{authorized:false,calibrationVersion:null,capturedAt:'2026-12-17T20:01:10Z',coordinateFrame:'unknown'})]);
+for(const code of ['DUPLICATE_EVENT','UNAUTHORIZED','MISSING_CALIBRATION','CLOCK_SKEW','UNKNOWN_FRAME','SENSOR_GAP']) assert.ok(bad.faults.some(f=>f.code===code),code);
+assert.equal(bad.status,'BLOCKED');
+assert.equal(diagnoseCaptureSession([event('c','invalid')]).status,'BLOCKED');
+assert.throws(()=>diagnoseCaptureSession(null));
+console.log('Capture diagnostics contracts passed');
