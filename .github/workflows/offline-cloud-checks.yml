@@ -55,6 +55,8 @@ jobs:
         run: node scripts/test-spatial-fusion.mjs
       - name: Spatial fusion reference evaluation contracts
         run: node scripts/test-spatial-fusion-evaluation.mjs
+      - name: Fusion evidence bundle reproducibility contracts
+        run: node scripts/test-fusion-evidence-bundle.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
