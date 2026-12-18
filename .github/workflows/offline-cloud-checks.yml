@@ -51,6 +51,8 @@ jobs:
         run: node scripts/test-authorized-sensor-incident.mjs
       - name: Funding readiness status (read-only)
         run: node scripts/funding-readiness.mjs
+      - name: Calibrated spatial fusion prototype contracts
+        run: node scripts/test-spatial-fusion.mjs
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
