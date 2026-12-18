@@ -24,11 +24,12 @@ export function assessFieldReadiness(evidence) {
     typeof approval.recordId==='string' && approval.recordId.trim() &&
     typeof approval.approvedAt==='string' && Number.isFinite(Date.parse(approval.approvedAt));
   return {
-    fieldReady: Boolean(allPassed && validApproval),
-    operationallyApproved: Boolean(allPassed && validApproval),
+    fieldReady: false,
+    operationallyApproved: false,
     gates,
     missing:gates.filter(g=>!g.passed).map(g=>g.id),
     approvalRecorded:Boolean(validApproval),
+    documentaryPrerequisitesComplete:Boolean(allPassed && validApproval),
     caveat:'Self-reported records must be independently authenticated before any operational use. This function does not certify a device.'
   };
 }
