@@ -12,6 +12,8 @@ on:
       - 'scripts/test-incident-evidence-loop.mjs'
       - 'src/lib/readinessGate.js'
       - 'scripts/test-readiness-gate.mjs'
+      - 'src/lib/incidentStatusSnapshot.js'
+      - 'scripts/test-incident-status-snapshot.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -26,6 +28,8 @@ on:
       - 'scripts/test-incident-evidence-loop.mjs'
       - 'src/lib/readinessGate.js'
       - 'scripts/test-readiness-gate.mjs'
+      - 'src/lib/incidentStatusSnapshot.js'
+      - 'scripts/test-incident-status-snapshot.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -44,3 +48,4 @@ jobs:
           node scripts/test-active-evidence-planner.mjs
           node scripts/test-incident-evidence-loop.mjs
           node scripts/test-readiness-gate.mjs
+          node scripts/test-incident-status-snapshot.mjs
