@@ -1,5 +1,6 @@
 import React,{useState} from 'react';
 import {saveReadinessSnapshot,loadLatestReadinessSnapshot} from '../lib/readinessLocalStore.js';
+import {sanitizeReadinessSnapshot} from '../lib/readinessPrivacy.js';
 const status=(name,state,detail)=>({name,state,detail});
 async function checkCamera(){
  if(!navigator.mediaDevices?.getUserMedia)return status('Camera','unavailable','Camera API not exposed');
@@ -55,7 +56,9 @@ export default function OneClickReadiness(){
  }
  function exportSnapshot(){
   if(!result)return;
-  const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'}));
+  let safe;
+  try{safe=sanitizeReadinessSnapshot(result);}catch{setStorageStatus('Export blocked: invalid or expired diagnostic');return;}
+  const url=URL.createObjectURL(new Blob([JSON.stringify(safe,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='waveradar-readiness.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
  }
  return <main style={{minHeight:'100vh',background:'#020617',color:'#e2e8f0',padding:20,fontFamily:'system-ui'}}>
