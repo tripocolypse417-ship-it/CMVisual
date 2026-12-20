@@ -1,0 +1,25 @@
+name: Victim evidence gate
+on:
+  pull_request:
+    paths:
+      - 'src/lib/victimEvidenceGate.js'
+      - 'scripts/test-victim-evidence-gate.mjs'
+      - '.github/workflows/victim-evidence-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/victimEvidenceGate.js'
+      - 'scripts/test-victim-evidence-gate.mjs'
+      - '.github/workflows/victim-evidence-gate.yml'
+permissions:
+  contents: read
+jobs:
+  evidence-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reject unsupported victim lock evidence
+        run: node scripts/test-victim-evidence-gate.mjs
