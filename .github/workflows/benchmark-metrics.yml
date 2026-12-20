@@ -11,3 +11,4 @@ jobs:
         with:
           node-version: 22
       - run: node scripts/test-benchmark-metrics.mjs
+      - run: node scripts/test-fusion-evaluation.mjs
