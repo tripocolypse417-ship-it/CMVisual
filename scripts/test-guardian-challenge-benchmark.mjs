@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import {benchmarkGuardianChallenge} from "../src/lib/guardianChallengeBenchmark.js";
+const now=1800000000000;
+const base={eventId:"a",sourceId:"camera",rawEvidenceId:"r1",modality:"camera",evidenceClass:"measured",authorized:true,observedAt:now-1000,coordinateFrame:"lab",position:[0,0,0],uncertaintyMeters:1,integrityStatus:"verified"};
+const radar={...base,eventId:"b",sourceId:"radar",rawEvidenceId:"r2",modality:"radar",independentValidation:"verified"};
+const cases=[{id:"positive",personPresent:true,groundTruthIndependent:true,baselinePositive:true,observations:[base,radar]},{id:"negative",personPresent:false,groundTruthIndependent:true,baselinePositive:true,observations:[]}];
+const result=benchmarkGuardianChallenge(cases,{now});
+assert.equal(result.status,"RESEARCH_BENCHMARK_ONLY");
+assert.equal(result.baseline.fp,1);
+assert.equal(result.challenge.fp,0);
+assert.equal(result.meetsResearchObjective,true);
+assert.equal(result.operationallyReady,false);
+assert.equal(benchmarkGuardianChallenge([{...cases[0],groundTruthIndependent:false}],{now}).status,"INVALID_DATASET");
+assert.equal(benchmarkGuardianChallenge([cases[0],cases[0]],{now}).status,"INVALID_DATASET");
+const missed=benchmarkGuardianChallenge([{...cases[0],observations:[base]},cases[1]],{now});
+assert.equal(missed.missRateGuardrailPassed,false);
+assert.equal(missed.meetsResearchObjective,false);
+console.log("Guardian challenge benchmark assertions passed");

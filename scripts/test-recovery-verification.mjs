@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {verifyRecovery} from "../src/lib/recoveryVerification.js";
+const blockers=[{id:"1",code:"dependency_missing"},{id:"2",code:"ground_truth_missing"}];
+const checks=[{blockerId:"1",action:"VERIFY_LOCKFILE_AND_REPRODUCIBLE_BUILD",sourceId:"ci",evidenceId:"run-1",observedAt:1800000000000,independentOfProposal:true,result:"passed",postconditionVerified:true},{blockerId:"2",action:"COLLECT_INDEPENDENT_GROUND_TRUTH",sourceId:"lab",evidenceId:"lab-1",observedAt:1800000000000,independentOfProposal:true,result:"passed",postconditionVerified:true}];
+const r=verifyRecovery(blockers,checks);
+assert.equal(r.verifiedResolved,1);
+assert.equal(r.remainingOpen,1);
+assert.equal(r.decisions[1].resolution,"OPEN");
+assert.equal(verifyRecovery(blockers,[]).verifiedResolved,0);
+assert.equal(verifyRecovery(blockers,[{...checks[0],independentOfProposal:false}]).verifiedResolved,0);
+console.log("Recovery verification assertions passed");

@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {buildIncidentStatusSnapshot} from "../src/lib/incidentStatusSnapshot.js";
+const now=1800000000000;
+const status=buildIncidentStatusSnapshot({incident:{incidentId:"demo",observations:[]},readinessEvidence:{softwareCi:"passed",physicalGroundTruth:"independently_verified",independentReview:"approved"}},now);
+assert.equal(status.schemaVersion,"waveradar.status.v1");
+assert.equal(status.readinessStatus,"NOT_READY");
+assert.equal(status.readinessEvidenceConnected,false);
+assert.equal(status.operationalTargetLock,false);
+assert.equal(status.physicalValidationStatus,"NOT_VERIFIED");
+assert.equal(status.suggestedMeasurements.length,0);
+assert.equal(status.presentation,"RESEARCH_ONLY");
+console.log("Read-only incident status snapshot assertions passed");

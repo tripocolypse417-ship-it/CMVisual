@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import {evaluateIncidentEvidence} from "../src/lib/incidentEvidenceLoop.js";
+const now=1800000000000;
+const o={incidentId:"incident-A",eventId:"a1",sourceId:"s1",rawEvidenceId:"r1",modality:"thermal",evidenceClass:"measured",authorized:true,observedAt:now-1000,coordinateFrame:"local",position:[0,0,0],uncertaintyMeters:1,integrityStatus:"verified"};
+const s={sourceId:"s2",modality:"radar",authorized:true,available:true,calibrationStatus:"verified",reliability:.8,estimatedCost:1,expectedInformationGain:.9};
+const result=evaluateIncidentEvidence({incidentId:"incident-A",observations:[o,{...o,incidentId:"incident-B",eventId:"b1"}],hypotheses:["victim"],sensors:[s]},now);
+assert.equal(result.status,"CANDIDATE_UNVERIFIED");
+assert.equal(result.rejectedCrossIncident,1);
+assert.deepEqual(result.evidenceIds,["a1"]);
+assert.equal(result.actions.length,1);
+assert.equal(result.actions[0].requiresOperatorAuthorization,true);
+assert.equal(result.lock,false);
+assert.equal(result.replay.immutableLedgerWrite,false);
+assert.equal(evaluateIncidentEvidence({incidentId:"incident-A",observations:[]},now).status,"UNKNOWN");
+assert.equal(evaluateIncidentEvidence({incidentId:"",observations:[o]},now).status,"UNKNOWN");
+console.log("Incident evidence loop regression assertions passed");

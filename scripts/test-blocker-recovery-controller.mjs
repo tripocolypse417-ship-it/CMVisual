@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {triageBlockers} from "../src/lib/blockerRecoveryController.js";
+const x=triageBlockers([{code:"dependency_missing"},{code:"spatial_pose_unavailable"},{code:"ground_truth_missing"},{code:"unknown"}]);
+assert.equal(x.decisions.length,4);
+assert.equal(x.automaticChangesMade,0);
+assert.equal(x.decisions[0].category,"AUTO_PREPARE");
+assert.equal(x.decisions[1].category,"LIMITED_MODE");
+assert.equal(x.decisions[2].requiresApproval,true);
+assert.equal(x.decisions[3].category,"UNCLASSIFIED");
+assert.equal(triageBlockers(null).status,"UNKNOWN");
+console.log("Blocker recovery triage assertions passed");
