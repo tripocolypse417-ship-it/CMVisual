@@ -8,6 +8,7 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
+import ResearchReview from './pages/ResearchReview';
 import PhysicalValidation from './pages/PhysicalValidation';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -62,6 +63,7 @@ const AuthenticatedApp = () => {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/admin" element={<Admin />} />
+      <Route path="/research-review" element={<ResearchReview />} />
       <Route path="/physical-validation" element={<PhysicalValidation />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
