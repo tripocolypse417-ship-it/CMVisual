@@ -7,6 +7,32 @@ assert.equal(result.status,'RESEARCH_ONLY');
 assert.equal(result.ledger.entries.length,12);
 assert.equal(result.operationalReady,false);
 assert.equal((await replayResearchIncident(result.ledger,result.ledger.head,options)).status,'RESEARCH_ONLY');
+const mixed=await buildResearchIncident([
+ ...records,
+ {...records[0],evidenceId:'sim-1',evidenceClass:'SIMULATED',timestamp:15},
+ {...records[0],evidenceId:'derived-1',evidenceClass:'DERIVED',timestamp:16},
+ {...records[0],evidenceId:'offsite',siteId:'B',timestamp:17},
+ {...records[0],evidenceId:'future',timestamp:21},
+ {...records[0],evidenceId:'not-authorized',authorized:false,timestamp:19},
+],options);
+const {command,helmet}=mixed.views;
+assert.equal(command.snapshotKey,helmet.snapshotKey);
+assert.deepEqual(command.measuredIncidentRefs.map(r=>r.evidenceId),['10','11']);
+assert.deepEqual(command.researchRefs.map(r=>[r.evidenceId,r.evidenceClass]),[['sim-1','SIMULATED'],['derived-1','DERIVED']]);
+assert.equal(helmet.measuredIncidentCount,2);
+assert.equal(helmet.researchRefs,undefined);
+assert.equal(helmet.geometry.status,'UNKNOWN');
+assert.equal(helmet.route.status,'UNAVAILABLE');
+assert.equal(helmet.prediction.status,'UNAVAILABLE');
+assert.equal(helmet.operationalReady,false);
+assert.equal(command.operationalReady,false);
+const replayed=await replayResearchIncident(mixed.ledger,mixed.ledger.head,options);
+assert.deepEqual(replayed.views,mixed.views);
+const earlier=await replayResearchIncident(mixed.ledger,mixed.ledger.head,{...options,asOf:12});
+assert.notEqual(earlier.views.command.snapshotKey,command.snapshotKey);
+assert.equal(earlier.views.command.researchRefs.length,0);
 const tampered=structuredClone(result.ledger);tampered.entries[0].payload.value=999;
-assert.equal((await replayResearchIncident(tampered,result.ledger.head,options)).status,'INTEGRITY_FAILED');
+const rejected=await replayResearchIncident(tampered,result.ledger.head,options);
+assert.equal(rejected.status,'INTEGRITY_FAILED');
+assert.equal(rejected.views,undefined);
 console.log('Synthetic incident pipeline contracts passed');
