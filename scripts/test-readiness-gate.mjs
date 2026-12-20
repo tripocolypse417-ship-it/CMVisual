@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {assessWaveRadarReadiness} from "../src/lib/readinessGate.js";
+const empty=assessWaveRadarReadiness();
+assert.equal(empty.status,"NOT_READY");
+assert.equal(empty.missing.length,6);
+const ciOnly=assessWaveRadarReadiness({softwareCi:"passed"});
+assert.equal(ciOnly.status,"NOT_READY");
+assert.equal(ciOnly.missing.length,5);
+const all=assessWaveRadarReadiness({softwareCi:"passed",evidenceContract:"verified",sensorProvenance:"verified",physicalGroundTruth:"independently_verified",accuracyThresholds:"passed",independentReview:"approved"});
+assert.equal(all.status,"GATES_SATISFIED_REVIEW_REQUIRED");
+assert.equal(all.operationalCertification,false);
+console.log("Readiness gate regression assertions passed");
