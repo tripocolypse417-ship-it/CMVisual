@@ -73,27 +73,27 @@ export default function useFederatedWorld() {
   const ingestRemote = useCallback((packet) => {
     if (!packet) return 0;
     if (packet.schema === TEAM_PACKET_SCHEMA && Array.isArray(packet.designations)) {
-      const incoming = packet.designations.filter(d => d?.designationId).map(d => ({ ...d, packetSchema: TEAM_PACKET_SCHEMA, federated: true, receivedAt: Date.now() }));
+      const incoming = packet.designations.filter(d => d?.designationId).map(d => ({ ...d, authorized: false, verified: false, quarantine: true, packetSchema: TEAM_PACKET_SCHEMA, federated: true, receivedAt: Date.now() }));
       if (!incoming.length) return 0;
       setRemoteDesignations(prev => {
         const byId = new Map(prev.map(d => [String(d.designationId), d]));
         incoming.forEach(d => byId.set(String(d.designationId), d));
         return [...byId.values()].slice(-256);
       });
-      incoming.forEach(d => { try { window.dispatchEvent(new CustomEvent('waveradar:team-target-designation', { detail: d })); } catch {} });
+      // Quarantined designations are never dispatched into target-control listeners.
       return incoming.length;
     }
     if (packet.schema !== 'cmvisual-world-observation-v1' || !Array.isArray(packet.events)) return 0;
     if (Array.isArray(packet.designations) && packet.designations.length) {
-      const incomingDesignations = packet.designations.filter(d => d?.designationId).map(d => ({ ...d, packetSchema: TEAM_PACKET_SCHEMA, federated: true, receivedAt: Date.now(), originDeviceId: d.originDeviceId || packet.deviceId || 'remote-device' }));
+      const incomingDesignations = packet.designations.filter(d => d?.designationId).map(d => ({ ...d, authorized: false, verified: false, quarantine: true, packetSchema: TEAM_PACKET_SCHEMA, federated: true, receivedAt: Date.now(), originDeviceId: d.originDeviceId || packet.deviceId || 'remote-device' }));
       setRemoteDesignations(prev => {
         const byId = new Map(prev.map(d => [String(d.designationId), d]));
         incomingDesignations.forEach(d => byId.set(String(d.designationId), d));
         return [...byId.values()].slice(-256);
       });
-      incomingDesignations.forEach(d => { try { window.dispatchEvent(new CustomEvent('waveradar:team-target-designation', { detail: d })); } catch {} });
+      // Quarantined designations are never dispatched into target-control listeners.
     }
-    const incoming = packet.events.filter(e => e && e.eventId && e.deviceId).map(e => ({ ...e, federated: true, receivedAt: Date.now(), coordinateFrame: e.coordinateFrame || packet.coordinateFrame || null }));
+    const incoming = packet.events.filter(e => e && e.eventId && e.deviceId).map(e => ({ ...e, trustedAttestationVerifiedByServer: false, incidentAuthorizationVerifiedByServer: false, evidenceClass: 'UNVERIFIED_REMOTE', federated: true, receivedAt: Date.now(), coordinateFrame: e.coordinateFrame || packet.coordinateFrame || null }));
     if (!incoming.length) return packet.designations?.length || 0;
     setRemoteEvents(prev => {
       const byId = new Map(prev.map(e => [String(e.eventId), e]));
@@ -145,7 +145,7 @@ export default function useFederatedWorld() {
     const tz = Number.isFinite(Number(transform.translationZ)) ? Number(transform.translationZ) : 0;
     const a = rotationDeg * Math.PI / 180;
     const cos = Math.cos(a), sin = Math.sin(a);
-    return remoteEvents.filter(e => String(e.coordinateFrame || '') === frame && e.worldPosition && Number.isFinite(Number(e.worldPosition.x)) && Number.isFinite(Number(e.worldPosition.z))).map(e => {
+    // SECURITY HOLD: remote packets lack verified sender/incident authorization.\n    // Keep them in remoteEvents for research review, never in spatial projection.\n    return remoteEvents.filter(e => e.trustedAttestationVerifiedByServer === true && e.incidentAuthorizationVerifiedByServer === true && String(e.coordinateFrame || '') === frame && e.worldPosition && Number.isFinite(Number(e.worldPosition.x)) && Number.isFinite(Number(e.worldPosition.z))).map(e => {
       const x0 = Number(e.worldPosition.x) * scale;
       const z0 = Number(e.worldPosition.z) * scale;
       return {
