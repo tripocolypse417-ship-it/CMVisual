@@ -18,7 +18,7 @@ export default function ResearchReview(){
  setResult(next);
  const time=replay?cursor:20;
  const packets=[0,1].filter(i=>time>=8+i).map(i=>({eventId:'synthetic-range-'+i,sourceId:'fixture-'+i,incidentId:'synthetic-demo',authorized:true,modality:'range',calibrationVersion:'synthetic-only',observedAt:new Date((8+i)*1000).toISOString(),coordinateFrame:'world',uncertainty:1,measurement:{targetId:'fixture',positionMeters:[i,1,0]}}));
- setSpatial(projectSpatialFusion(packets,'synthetic-demo',new Date(time*1000).toISOString()));
+ setSpatial(projectSpatialFusion(packets,'synthetic-demo',new Date(time*1000).toISOString(),{simulation:true}));
  if(!replay){setLedger(next.ledger??null);setCursor(20);}
  }catch{setError('Research review unavailable');}finally{setBusy(false);}
  }

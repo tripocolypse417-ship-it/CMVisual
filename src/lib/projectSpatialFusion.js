@@ -7,7 +7,8 @@ import { projectAuthorizedSensorIncident } from './projectAuthorizedSensorIncide
  * automatic identity association, or operational approval.
  */
 export function projectSpatialFusion(packets, incidentId, asOf, options = {}) {
-  const base = projectAuthorizedSensorIncident(packets, incidentId, asOf);
+  const { simulation = false } = options;
+  const base = projectAuthorizedSensorIncident(packets, incidentId, asOf, { simulation });
   const maxSkewMs = options.maxSkewMs ?? 1000;
   const maxDistanceMeters = options.maxDistanceMeters ?? 2;
   if (!Number.isFinite(maxSkewMs) || maxSkewMs < 0 || !Number.isFinite(maxDistanceMeters) || maxDistanceMeters <= 0) throw new TypeError('Invalid fusion bounds');
@@ -56,7 +57,7 @@ export function projectSpatialFusion(packets, incidentId, asOf, options = {}) {
     const weights=g.items.map(i=>1/i.variance);
     const sum=weights.reduce((a,b)=>a+b,0);
     const positionMeters=[0,1,2].map(j=>g.items.reduce((s,i,k)=>s+i.xyz[j]*weights[k],0)/sum);
-    return { id:g.targetId+':'+index, targetId:g.targetId, positionMeters, uncertaintyMeters:Math.sqrt(1/sum), contributingEventIds:g.items.map(i=>i.eventId), distinctSources:g.items.length, evidenceClass:'derived', independentlyVerified:false, stale:g.items.some(i=>i.stale), coordinateFrame:'world', method:'inverse_variance_weighted_prototype' };
+    return { id:g.targetId+':'+index, targetId:g.targetId, positionMeters, uncertaintyMeters:Math.sqrt(1/sum), contributingEventIds:g.items.map(i=>i.eventId), distinctSources:g.items.length, evidenceClass:simulation?'simulated':'derived', inputEvidenceClass:simulation?'simulated':'measured', independentlyVerified:false, stale:g.items.some(i=>i.stale), coordinateFrame:'world', method:'inverse_variance_weighted_prototype' };
   });
   return { ...base, spatial, excluded, fusionValidated:false, operationallyApproved:false };
 }
