@@ -6,6 +6,8 @@ on:
       - 'scripts/test-victim-evidence-gate.mjs'
       - 'src/lib/victimChallengeLab.js'
       - 'scripts/test-victim-challenge-lab.mjs'
+      - 'src/lib/activeEvidencePlanner.js'
+      - 'scripts/test-active-evidence-planner.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -14,6 +16,8 @@ on:
       - 'scripts/test-victim-evidence-gate.mjs'
       - 'src/lib/victimChallengeLab.js'
       - 'scripts/test-victim-challenge-lab.mjs'
+      - 'src/lib/activeEvidencePlanner.js'
+      - 'scripts/test-active-evidence-planner.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -29,3 +33,4 @@ jobs:
         run: |
           node scripts/test-victim-evidence-gate.mjs
           node scripts/test-victim-challenge-lab.mjs
+          node scripts/test-active-evidence-planner.mjs
