@@ -91,6 +91,11 @@ export default function useSensorBridge(enabled = true) {
           d && Number.isFinite(Number(d.angle)) && Number.isFinite(Number(d.distance))
         ).map((d, i) => ({
           ...d,
+          // Unauthenticated bridge frames are research telemetry, not verified evidence.
+          integrityStatus: 'unverified',
+          authorized: false,
+          independentValidation: 'not_verified',
+          evidenceClass: 'UNVERIFIED_EXTERNAL',
           id: d.id ?? `${frame.deviceId ?? 'sensor'}-${timestamp}-${i}`,
           source: d.source ?? frame.source ?? frame.technology ?? 'external-sensor',
           confidence: Number.isFinite(Number(d.confidence)) ? Math.max(0, Math.min(1, Number(d.confidence))) : null,
@@ -103,6 +108,9 @@ export default function useSensorBridge(enabled = true) {
         }));
         setLastFrame({
           ...frame,
+          integrityStatus: 'unverified',
+          authorized: false,
+          evidenceClass: 'UNVERIFIED_EXTERNAL',
           timestamp,
           sequence,
           receivedAt,
@@ -129,7 +137,7 @@ export default function useSensorBridge(enabled = true) {
     window.addEventListener('waveradar:ranging-capabilities', onCapabilities);
 
     const url = window.localStorage.getItem('waveradar.sensorUrl')?.trim();
-    if (url && /^wss?:\/\//i.test(url)) {
+    if (url && /^wss:\/\//i.test(url)) {
       try {
         const ws = new WebSocket(url);
         socketRef.current = ws;
