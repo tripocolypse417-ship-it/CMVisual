@@ -24,6 +24,8 @@ on:
       - 'scripts/test-wireless-medical-evidence.mjs'
       - 'src/lib/researchSensorAdapter.js'
       - 'scripts/test-research-sensor-adapter.mjs'
+      - 'src/lib/guardianChallengeBenchmark.js'
+      - 'scripts/test-guardian-challenge-benchmark.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -50,6 +52,8 @@ on:
       - 'scripts/test-wireless-medical-evidence.mjs'
       - 'src/lib/researchSensorAdapter.js'
       - 'scripts/test-research-sensor-adapter.mjs'
+      - 'src/lib/guardianChallengeBenchmark.js'
+      - 'scripts/test-guardian-challenge-benchmark.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -74,3 +78,4 @@ jobs:
           node scripts/test-diagnostic-recovery-adapter.mjs
           node scripts/test-wireless-medical-evidence.mjs
           node scripts/test-research-sensor-adapter.mjs
+          node scripts/test-guardian-challenge-benchmark.mjs
