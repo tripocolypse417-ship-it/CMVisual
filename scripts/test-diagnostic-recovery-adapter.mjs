@@ -1,0 +1,11 @@
+import assert from "node:assert/strict";
+import {planFromDiagnostics} from "../src/lib/diagnosticRecoveryAdapter.js";
+const result=planFromDiagnostics([{id:"a",code:"native_pose_unavailable",status:"blocked"},{id:"b",code:"network_offline",status:"blocked"},{id:"c",code:"camera_permission_denied",status:"blocked"},{id:"d",code:"reference_missing",status:"blocked"},{id:"e",code:"missing_dependency",status:"healthy"}]);
+assert.equal(result.blockedCount,4);
+assert.equal(result.automaticChangesMade,0);
+assert.equal(result.decisions[0].category,"LIMITED_MODE");
+assert.equal(result.decisions[1].action,"QUEUE_IMMUTABLE_EVIDENCE");
+assert.equal(result.decisions[2].requiresApproval,true);
+assert.equal(result.decisions[3].category,"VALIDATION_REQUIRED");
+assert.equal(planFromDiagnostics(null).status,"UNKNOWN");
+console.log("Diagnostic recovery adapter assertions passed");
