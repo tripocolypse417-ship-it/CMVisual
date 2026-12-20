@@ -22,6 +22,8 @@ on:
       - 'scripts/test-diagnostic-recovery-adapter.mjs'
       - 'src/lib/wirelessMedicalEvidence.js'
       - 'scripts/test-wireless-medical-evidence.mjs'
+      - 'src/lib/researchSensorAdapter.js'
+      - 'scripts/test-research-sensor-adapter.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -46,6 +48,8 @@ on:
       - 'scripts/test-diagnostic-recovery-adapter.mjs'
       - 'src/lib/wirelessMedicalEvidence.js'
       - 'scripts/test-wireless-medical-evidence.mjs'
+      - 'src/lib/researchSensorAdapter.js'
+      - 'scripts/test-research-sensor-adapter.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -69,3 +73,4 @@ jobs:
           node scripts/test-recovery-verification.mjs
           node scripts/test-diagnostic-recovery-adapter.mjs
           node scripts/test-wireless-medical-evidence.mjs
+          node scripts/test-research-sensor-adapter.mjs
