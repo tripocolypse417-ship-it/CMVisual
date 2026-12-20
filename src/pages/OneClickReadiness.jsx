@@ -1,5 +1,5 @@
 import React,{useState} from 'react';
-import {saveReadinessSnapshot,loadLatestReadinessSnapshot} from '../lib/readinessLocalStore.js';
+import {saveReadinessSnapshot,loadLatestReadinessSnapshot,clearReadinessSnapshots} from '../lib/readinessLocalStore.js';
 import {sanitizeReadinessSnapshot} from '../lib/readinessPrivacy.js';
 const status=(name,state,detail)=>({name,state,detail});
 async function checkCamera(){
@@ -66,6 +66,7 @@ export default function OneClickReadiness(){
   <p>One tap checks camera, location and motion access. Android may ask for permissions. No photos, audio or precise coordinates are saved.</p>
   <button disabled={running} onClick={start} style={{background:'#0d9488',color:'white',padding:'16px 22px',border:0,borderRadius:12,fontSize:18,width:'100%',opacity:running?.6:1}}>{running?'Checking sensors…':'Start WaveRadar Check'}</button>
   <button onClick={async()=>{try{const latest=await loadLatestReadinessSnapshot();if(latest){setResult(latest);setStorageStatus('Loaded local record');}else setStorageStatus('No local record found');}catch(e){setStorageStatus('Local read failed: '+(e?.message||'unknown'));}}} style={{marginTop:12,padding:10,borderRadius:8}}>Review saved check</button>
+  <button onClick={async()=>{if(!window.confirm('Delete all local WaveRadar diagnostic snapshots on this device? This cannot be undone.'))return;try{await clearReadinessSnapshots();setResult(null);setStorageStatus('Local diagnostics deleted');}catch(e){setStorageStatus('Deletion failed: '+(e?.message||'unknown'));}}} style={{marginTop:12,padding:10,borderRadius:8}}>Delete local diagnostics</button>
   {result&&<section aria-live="polite"><h2>Readiness: NOT VERIFIED</h2>{result.checks.map(c=><p key={c.name} style={{borderBottom:'1px solid #334155',paddingBottom:8}}>{c.state==='available'?'✓':'○'} {c.name} — {c.state}<small style={{display:'block',color:'#94a3b8'}}>{c.detail}</small></p>)}
   <p>Offline record: {storageStatus}</p>
   <button onClick={exportSnapshot} style={{padding:12,borderRadius:8}}>Export diagnostic snapshot</button>
