@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {analyzePeriodicity,physiologicalAvailability} from '../src/lib/fusion/omniVitals.mjs';
+const samples=Array.from({length:601},(_,i)=>({t:i/10,value:Math.sin(2*Math.PI*0.25*i/10),authorized:true}));
+const result=analyzePeriodicity(samples);
+assert.equal(result.status,'CANDIDATE');
+assert.ok(Math.abs(result.cyclesPerMinute-15)<1);
+assert.equal(result.physiologicalAttribution,'UNVERIFIED');
+assert.equal(analyzePeriodicity(samples.map(s=>({...s,value:1}))).status,'UNAVAILABLE');
+assert.equal(analyzePeriodicity(samples.map(s=>({...s,authorized:false}))).status,'UNAVAILABLE');
+assert.equal(analyzePeriodicity(samples.slice(0,20)).status,'UNAVAILABLE');
+assert.equal(physiologicalAvailability().bloodPressure,'UNAVAILABLE');
+console.log('Synthetic OmniVitals contracts passed');
