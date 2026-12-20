@@ -20,3 +20,5 @@ jobs:
           node-version: 22
       - name: Run dependency-free operational runtime audit
         run: node scripts/audit-operational-runtime.mjs
+      - name: Test forecast evidence cutoff and research safeguards
+        run: node --test src/lib/forecastResearchGates.test.js
