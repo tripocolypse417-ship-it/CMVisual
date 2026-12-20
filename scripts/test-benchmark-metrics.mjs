@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {scorePositions,compareFusion} from '../src/lib/fusion/benchmarkMetrics.mjs';
+const baseline=[{id:'a',reference:[0,0,0],estimate:[3,4,0]}];
+const fused=[{id:'a',reference:[0,0,0],estimate:[0,0,0]}];
+assert.equal(scorePositions(baseline).rmse,5);
+assert.equal(compareFusion(baseline,fused).rmseReduction,5);
+assert.throws(()=>scorePositions([]));
+assert.throws(()=>scorePositions([{reference:[0,0,0],estimate:[NaN,0,0]}]));
+assert.throws(()=>compareFusion(baseline,[{...fused[0],id:'b'}]));
+console.log('Synthetic benchmark metric tests passed; no physical validation.');
