@@ -8,4 +8,6 @@ assert.equal(buildVictimCandidate([base],now).lock,false);
 assert.equal(buildVictimCandidate([base,{...base,eventId:"e2",sourceId:"s2",modality:"radar",independentValidation:"verified"}],now).status,"CORROBORATED_CANDIDATE");
 assert.equal(buildVictimCandidate([base,{...base,eventId:"e2",sourceId:"s2",coordinateFrame:"another"}],now).status,"UNKNOWN");
 assert.equal(buildVictimCandidate([base,{...base,eventId:"e1",sourceId:"s2"}],now).sourceCount,1);
-console.log("victim evidence admission: 12 checks passed");
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e3",sourceId:"s3",position:[100,100,100],independentValidation:"verified"}],now).status,"UNKNOWN");
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e4",sourceId:"s4",correlationGroup:"s1",independentValidation:"verified"}],now).status,"CANDIDATE_UNVERIFIED");
+console.log("victim evidence admission: regression assertions passed");
