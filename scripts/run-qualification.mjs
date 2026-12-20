@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const cwd = fileURLToPath(new URL('../', import.meta.url));
-const tests = ["scripts/test-omni-network.mjs","scripts/test-omni-pipeline.mjs","scripts/test-omni-research.mjs","scripts/test-omni-stac.mjs","scripts/test-omni-vitals.mjs","scripts/test-omni-world.mjs","scripts/test-physical-validation-evidence.mjs","scripts/test-physical-validation-queue.mjs"];
+const tests = ["scripts/test-omni-network.mjs","scripts/test-omni-pipeline.mjs","scripts/test-omni-research.mjs","scripts/test-omni-stac.mjs","scripts/test-omni-vitals.mjs","scripts/test-omni-world.mjs","scripts/test-physical-validation-evidence.mjs","scripts/test-physical-validation-queue.mjs","scripts/test-benchmark-metrics.mjs","scripts/test-fusion-evaluation.mjs","scripts/test-dataset-admission.mjs"];
 const results = tests.map(test => {
   const run = spawnSync(process.execPath, [test], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 4*1024*1024 });
   return { test, status: run.status === 0 && !run.error ? 'PASS' : 'FAIL', exitCode: run.status, signal: run.signal, error: run.error?.message ?? null, stdout: run.stdout ?? '', stderr: run.stderr ?? '' };
