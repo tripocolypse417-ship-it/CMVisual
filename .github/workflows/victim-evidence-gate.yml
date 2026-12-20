@@ -29,6 +29,9 @@ on:
       - 'src/lib/readinessPrivacy.js'
       - 'src/lib/readinessLocalStore.js'
       - 'scripts/test-readiness-privacy.mjs'
+      - 'scripts/test-untrusted-ingress-isolation.mjs'
+      - 'src/hooks/useSensorBridge.js'
+      - 'src/hooks/useFederatedWorld.js'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -60,6 +63,9 @@ on:
       - 'src/lib/readinessPrivacy.js'
       - 'src/lib/readinessLocalStore.js'
       - 'scripts/test-readiness-privacy.mjs'
+      - 'scripts/test-untrusted-ingress-isolation.mjs'
+      - 'src/hooks/useSensorBridge.js'
+      - 'src/hooks/useFederatedWorld.js'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -86,3 +92,4 @@ jobs:
           node scripts/test-research-sensor-adapter.mjs
           node scripts/test-guardian-challenge-benchmark.mjs
           node scripts/test-readiness-privacy.mjs
+          node scripts/test-untrusted-ingress-isolation.mjs
