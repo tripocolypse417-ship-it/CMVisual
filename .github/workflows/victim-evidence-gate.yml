@@ -4,12 +4,16 @@ on:
     paths:
       - 'src/lib/victimEvidenceGate.js'
       - 'scripts/test-victim-evidence-gate.mjs'
+      - 'src/lib/victimChallengeLab.js'
+      - 'scripts/test-victim-challenge-lab.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
     paths:
       - 'src/lib/victimEvidenceGate.js'
       - 'scripts/test-victim-evidence-gate.mjs'
+      - 'src/lib/victimChallengeLab.js'
+      - 'scripts/test-victim-challenge-lab.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -22,4 +26,6 @@ jobs:
         with:
           node-version: '22'
       - name: Reject unsupported victim lock evidence
-        run: node scripts/test-victim-evidence-gate.mjs
+        run: |
+          node scripts/test-victim-evidence-gate.mjs
+          node scripts/test-victim-challenge-lab.mjs
