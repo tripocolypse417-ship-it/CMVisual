@@ -1,3 +1,4 @@
+import {sanitizeReadinessSnapshot,isReadinessSnapshotExpired} from './readinessPrivacy.js';
 // Local-only diagnostic snapshot store. Never stores raw camera, audio or GPS coordinates.
 const DB_NAME='waveradar-readiness-local', STORE='snapshots';
 export function saveReadinessSnapshot(snapshot){
@@ -10,7 +11,7 @@ export function saveReadinessSnapshot(snapshot){
    const db=request.result;
    try{
     const tx=db.transaction(STORE,'readwrite');
-    tx.objectStore(STORE).put(snapshot);
+    tx.objectStore(STORE).put(sanitizeReadinessSnapshot(snapshot));
     tx.oncomplete=()=>{db.close();resolve(true);};
     tx.onerror=()=>{db.close();reject(tx.error||new Error('snapshot_write_failed'));};
     tx.onabort=()=>{db.close();reject(tx.error||new Error('snapshot_write_aborted'));};
@@ -28,7 +29,7 @@ export function loadLatestReadinessSnapshot(){
    const db=request.result;
    const tx=db.transaction(STORE,'readonly');
    const cursor=tx.objectStore(STORE).openCursor(null,'prev');
-   cursor.onsuccess=()=>{resolve(cursor.result?.value||null);};
+   cursor.onsuccess=()=>{const row=cursor.result;if(!row){resolve(null);return;}if(isReadinessSnapshotExpired(row.value)){row.continue();return;}try{resolve(sanitizeReadinessSnapshot(row.value));}catch{resolve(null);}};
    cursor.onerror=()=>reject(cursor.error||new Error('snapshot_read_failed'));
    tx.oncomplete=()=>db.close();
    tx.onerror=()=>{db.close();reject(tx.error||new Error('snapshot_read_failed'));};
