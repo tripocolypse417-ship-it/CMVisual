@@ -18,6 +18,8 @@ on:
       - 'scripts/test-blocker-recovery-controller.mjs'
       - 'src/lib/recoveryVerification.js'
       - 'scripts/test-recovery-verification.mjs'
+      - 'src/lib/diagnosticRecoveryAdapter.js'
+      - 'scripts/test-diagnostic-recovery-adapter.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
   push:
     branches: [main]
@@ -38,6 +40,8 @@ on:
       - 'scripts/test-blocker-recovery-controller.mjs'
       - 'src/lib/recoveryVerification.js'
       - 'scripts/test-recovery-verification.mjs'
+      - 'src/lib/diagnosticRecoveryAdapter.js'
+      - 'scripts/test-diagnostic-recovery-adapter.mjs'
       - '.github/workflows/victim-evidence-gate.yml'
 permissions:
   contents: read
@@ -59,3 +63,4 @@ jobs:
           node scripts/test-incident-status-snapshot.mjs
           node scripts/test-blocker-recovery-controller.mjs
           node scripts/test-recovery-verification.mjs
+          node scripts/test-diagnostic-recovery-adapter.mjs
