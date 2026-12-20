@@ -19,6 +19,10 @@ export function buildVictimCandidate(observations, now = Date.now()) {
   const frames = new Set(unique.map(o => o.coordinateFrame));
   if (!unique.length || frames.size !== 1) return { status: "UNKNOWN", lock: false, reason: unique.length ? "coordinate_frame_conflict" : "no_admissible_observations" };
   const groups = new Set(unique.map(o => o.correlationGroup || o.sourceId));
+  const spatiallyConsistent = unique.every((a, i) => unique.slice(i + 1).every(b =>
+    Math.hypot(...a.position.map((v, k) => v - b.position[k])) <= a.uncertaintyMeters + b.uncertaintyMeters
+  ));
+  if (!spatiallyConsistent) return { status: "UNKNOWN", lock: false, reason: "spatial_conflict", eventIds: unique.map(o => o.eventId) };
   const independentlyValidated = unique.some(o => o.independentValidation === "verified");
   // Correlated reports and unvalidated spatial estimates cannot establish a lock.
   return { status: groups.size >= 2 && independentlyValidated ? "CORROBORATED_CANDIDATE" : "CANDIDATE_UNVERIFIED", lock: false,
