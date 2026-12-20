@@ -1,0 +1,27 @@
+name: OmniFusion research contracts
+on:
+  pull_request:
+    paths:
+      - 'src/lib/fusion/omni*.mjs'
+      - 'scripts/test-omni-*.mjs'
+      - '.github/workflows/omni-research.yml'
+permissions:
+  contents: read
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute all research contracts
+        shell: bash
+        run: |
+          failed=0
+          for test in scripts/test-omni-*.mjs; do
+            echo "Running $test"
+            node "$test" || failed=1
+          done
+          exit "$failed"
