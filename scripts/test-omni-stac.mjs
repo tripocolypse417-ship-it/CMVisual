@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {discoverStac} from '../src/lib/fusion/omniStac.mjs';
+const endpoint='https://example.invalid/search',source={id:'copernicus'},review={sourceId:source.id,authorized:true,licenseVerified:true,licenseReference:'synthetic fixture',expiresAt:Date.now()+60000,schemaVerified:true,noCost:true,approvedEndpoint:endpoint};
+let calls=0;
+const fetcher=async()=>{calls++;return {ok:true,json:async()=>({type:'FeatureCollection',features:[{type:'Feature',id:'fixture',properties:{datetime:'2026-01-01T00:00:00Z'}}]})}};
+const args={source,review,endpoint,bbox:[-93,37,-92,38],datetime:'2026-01-01/2026-02-01',fetcher};
+assert.equal((await discoverStac({...args,review:{}})).status,'BLOCKED');
+assert.equal((await discoverStac({...args,endpoint:'https://other.invalid/search'})).status,'BLOCKED');
+assert.equal(calls,0);
+const result=await discoverStac(args);
+assert.equal(result.status,'DISCOVERED_METADATA');
+assert.equal(result.items[0].geometryVerified,false);
+assert.equal(result.operationalReady,false);
+assert.equal(calls,1);
+console.log('Synthetic STAC contracts passed');

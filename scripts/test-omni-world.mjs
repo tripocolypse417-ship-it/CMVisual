@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {buildSiteSnapshot} from '../src/lib/fusion/omniWorld.mjs';
+const records=Array.from({length:11},(_,i)=>({siteId:'fixture',authorized:true,calibrated:true,evidenceClass:'MEASURED',timestamp:i+1,value:i===10?100:20+i%3,source:'fixture',metric:'temperature',unit:'C',evidenceId:String(i)}));
+const s=buildSiteSnapshot(records,{siteId:'fixture',baselineEnd:11,asOf:12});
+assert.equal(s.changes.results[0].status,'ANOMALY_CANDIDATE');
+assert.equal(s.cause,'UNDETERMINED');
+assert.equal(s.route.status,'UNAVAILABLE');
+assert.equal(s.geometry.status,'UNKNOWN');
+assert.equal(buildSiteSnapshot([],{siteId:'fixture',baselineEnd:11,asOf:12}).changes.status,'INSUFFICIENT_EVIDENCE');
+console.log('Synthetic world snapshot contracts passed');
