@@ -29,7 +29,34 @@ assert.equal(bounded.loadedCount, 4);
 assert.equal(bounded.hasMore, true);
 const stalled = createEvidenceJournalRepository({ read: async ({ afterSequence }) => ({ available: true, events: [rows[0]], nextSequence: afterSequence }) });
 const stalledResult = await stalled.loadIncident('incident-1');
-assert.equal(stalledResult.error, 'PAGINATION_CURSOR_DID_NOT_ADVANCE');
+assert.equal(stalledResult.reason, 'PAGINATION_CURSOR_DID_NOT_ADVANCE');
+assert.equal(stalledResult.ledger, null);
+
+async function assertBlocked(page, reason) {
+  const seen = [];
+  const journal = createEvidenceJournalRepository({
+    async read(request) {
+      seen.push(request.afterSequence);
+      return request.afterSequence === 0
+        ? { available: true, events: rows.slice(0, 2), nextSequence: 5 }
+        : page;
+    },
+  });
+  const result = await journal.loadIncident('incident-1', { pageSize: 2 });
+  assert.equal(result.available, false);
+  assert.equal(result.ledger, null);
+  assert.equal(result.loadedCount, 2);
+  assert.equal(result.reason, reason);
+  assert.deepEqual(seen, [0, 5]);
+}
+await assertBlocked(
+  { available: true, events: [{ ...rows[2], incidentId: 'different-incident' }], nextSequence: 6 },
+  'JOURNAL_INCIDENT_MISMATCH',
+);
+await assertBlocked({ available: true, events: null, nextSequence: 5 }, 'JOURNAL_INVALID_PAGE');
+await assertBlocked({ available: true, events: rows.slice(2, 5), nextSequence: 8 }, 'JOURNAL_INVALID_PAGE');
+await assertBlocked({ available: true, events: [], nextSequence: 6 }, 'JOURNAL_INVALID_PAGE');
+await assertBlocked({ available: true, events: [rows[2]], nextSequence: '6' }, 'JOURNAL_INVALID_PAGE');
 const unavailable = createEvidenceJournalRepository({});
 assert.equal((await unavailable.listIncidents()).available, false);
 assert.equal((await unavailable.loadIncident('incident-1')).available, false);

@@ -41,6 +41,7 @@ export default function EvidenceReplay() {
   useEffect(() => {
     if (!incidentId) {
       setLedger(null);
+      setHasMore(false);
       return undefined;
     }
     let active = true;
@@ -50,7 +51,8 @@ export default function EvidenceReplay() {
       if (!active) return;
       if (!result.available || !result.ledger) {
         setLedger(null);
-        setStatus('LOCAL JOURNAL COULD NOT BE READ');
+        setHasMore(false);
+        setStatus('LOCAL JOURNAL COULD NOT BE READ · REPLAY WITHHELD');
         return;
       }
       setLedger(result.ledger);
@@ -63,9 +65,11 @@ export default function EvidenceReplay() {
       const times = result.ledger.events.filter(event => event.clockDomain === firstDomain && event.capturedAt != null).map(event => event.capturedAt);
       setCursorMs(times.length ? Math.max(...times) : null);
       setStatus(`LOADED ${result.loadedCount} EVENT(S)${result.hasMore ? ' · LOAD LIMIT REACHED' : ''}`);
-    }).catch(error => {
-      if (active) setStatus('READ ERROR · ' + (error?.message || 'UNKNOWN'));
+    }).catch(() => {
+      if (!active) return;
+      setStatus('LOCAL JOURNAL COULD NOT BE READ · REPLAY WITHHELD');
       setLedger(null);
+      setHasMore(false);
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [incidentId]);
@@ -110,6 +114,7 @@ export default function EvidenceReplay() {
   const selectIncident = value => {
     setIncidentId(value);
     setLedger(null);
+    setHasMore(false);
     setCursorMs(null);
     setKnowledgeTimeMs(null);
   };

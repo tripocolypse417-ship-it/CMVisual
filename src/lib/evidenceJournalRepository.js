@@ -20,22 +20,27 @@ export function createEvidenceJournalRepository(store) {
       if (!store?.read) return { available: false, ledger: null, loadedCount: 0, hasMore: false, reason: 'STORE_UNAVAILABLE' };
       const events = [];
       let afterSequence = 0;
-      let hasMore = false;
+      const blocked = reason => ({ available: false, ledger: null, loadedCount: events.length, hasMore: false, reason });
       while (events.length < maxEvents) {
         const limit = Math.min(pageSize, maxEvents - events.length);
         const page = await store.read({ incidentId, afterSequence, limit });
-        if (!page?.available) return { available: false, ledger: null, loadedCount: events.length, hasMore: false, reason: page?.reason || 'STORE_UNAVAILABLE' };
-        const batch = Array.isArray(page.events) ? page.events : [];
-        if (batch.length === 0) break;
-        events.push(...batch);
-        const next = Number(page.nextSequence);
-        if (!Number.isSafeInteger(next) || next <= afterSequence) {
-          return { available: true, ledger: createEvidenceLedger(events), loadedCount: events.length, hasMore: true, error: 'PAGINATION_CURSOR_DID_NOT_ADVANCE' };
+        if (!page?.available) return blocked(page?.reason || 'STORE_UNAVAILABLE');
+        const batch = page.events;
+        const next = page.nextSequence;
+        if (!Array.isArray(batch) || batch.length > limit || !Number.isSafeInteger(next)) {
+          return blocked('JOURNAL_INVALID_PAGE');
         }
+        if (!batch.length) {
+          if (next !== afterSequence) return blocked('JOURNAL_INVALID_PAGE');
+          break;
+        }
+        if (next <= afterSequence) return blocked('PAGINATION_CURSOR_DID_NOT_ADVANCE');
+        if (batch.some(event => event?.incidentId !== incidentId)) return blocked('JOURNAL_INCIDENT_MISMATCH');
+        events.push(...batch);
         afterSequence = next;
         if (batch.length < limit) break;
       }
-      if (events.length >= maxEvents) hasMore = true;
+      const hasMore = events.length >= maxEvents;
       return {
         available: true,
         ledger: createEvidenceLedger(events),
