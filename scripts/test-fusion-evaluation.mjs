@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {evaluateFusion} from '../src/lib/fusion/fusionEvaluation.mjs';
+const row=x=>[{id:'a',reference:[0,0,0],estimate:[x,0,0]}];
+const limits={maxRmse:2,maxP95:2,minSamples:1};
+assert.equal(evaluateFusion(row(3),row(1),limits).status,'RESEARCH_THRESHOLD_MET');
+assert.equal(evaluateFusion(row(1),row(3),limits).status,'HOLD');
+assert.ok(evaluateFusion(row(3),row(1),{...limits,minSamples:2}).reasons.includes('INSUFFICIENT_SAMPLES'));
+assert.equal(evaluateFusion(row(3),row(3),limits).status,'HOLD');
+assert.throws(()=>evaluateFusion(row(3),row(1),{...limits,maxRmse:NaN}));
+console.log('Synthetic research evaluation passed; operational acceptance not established.');
