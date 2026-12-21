@@ -16,3 +16,22 @@ for(const [kind,expected] of [['browser-estimate','DERIVED'],['direct-measuremen
  const result=await collectNetworkObservation({...adapter,read:async()=>({value:-55,unit:'dBm',timestamp:1,clock:'fixture',measurementKind:kind})},grant,'rssi');
  assert.equal(result.evidenceClass,expected);
 }
+
+ // Deterministic concurrency check: neither probe can finish before both start.
+ let started=0;
+ let release;
+ const barrier=new Promise(resolve=>{release=resolve;});
+ const probe=async()=>{if(++started===2)release();await barrier;return {available:true,authorized:false,metrics:['rssi',42]};};
+ let timeout;
+ try{
+ const results=await Promise.race([
+ discoverNetworkCapabilities([{family:'wifi',probe},{family:'bluetooth',probe},{family:'mesh',probe:async()=>{throw Error('fixture');}},{family:'invalid',probe}]),
+ new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Concurrent discovery timed out')),2000);})
+ ]);
+ assert.equal(started,2);
+ assert.deepEqual(results.map(x=>x.family),['wifi','bluetooth','mesh']);
+ assert.deepEqual(results.map(x=>x.authorized),[false,false,false]);
+ assert.deepEqual(results[0].metrics,['rssi']);
+ assert.equal(results[2].status,'UNAVAILABLE');
+ }finally{clearTimeout(timeout);release();}
+ console.log('Concurrent discovery contracts passed');
