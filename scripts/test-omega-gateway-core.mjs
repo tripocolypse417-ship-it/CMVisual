@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {SharedGateway} from '../src/lib/omega-gateway-core.mjs';
+const g=new SharedGateway();
+const row=t=>({t,position:[1,2,3],operationalPromotion:false,independentlyValidated:false});
+assert.equal(g.ingest(row(0)).wis.position,null);
+assert.equal(g.ingest(row(20)).wis.position,null);
+const e=g.ingest(row(40));assert.deepEqual(e.wis.position,[1,2,3]);assert.equal(e.guardian.navigationEnabled,false);
+e.wis.position[0]=99;assert.equal(e.guardian.position[0],1);
+assert.throws(()=>g.ingest(row(40)));
+assert.throws(()=>g.ingest({...row(60),operationalPromotion:true}));
+assert.equal(g.ingest(row(200)).wis.position,null);
+assert.equal(g.ingest(row(220)).wis.position,null);
+assert.deepEqual(g.ingest(row(240)).wis.position,[1,2,3]);
+assert.equal(g.ingest({...row(260),position:[NaN,0,0]}).wis.position,null);
+assert.equal(new SharedGateway().ingest(row(0)).wis.position,null);
+console.log('Shared gateway regression assertions passed');
