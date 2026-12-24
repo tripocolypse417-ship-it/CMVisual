@@ -3,7 +3,7 @@ export function screenChanges(records,{siteId,baselineEnd,asOf,minBaseline=10}={
  if(typeof siteId!=='string'||!siteId||!Number.isFinite(baselineEnd)||!Number.isFinite(asOf)||baselineEnd>=asOf||!Number.isInteger(minBaseline)||minBaseline<10)return {status:'UNAVAILABLE'};
  const groups=new Map(),seen=new Set(),duplicates=new Set();
  for(const r of records??[]){
- if(r?.siteId!==siteId||r.authorized!==true||r.calibrated!==true||r.evidenceClass!=='MEASURED'||!Number.isFinite(r.timestamp)||r.timestamp>asOf||!Number.isFinite(r.value)||!['source','metric','unit','evidenceId'].every(k=>typeof r[k]==='string'&&r[k]))continue;
+ if(r?.siteId!==siteId||r.authorized!==true||r.calibrated!==true||r.evidenceClass!=='MEASURED'||!Number.isFinite(r.timestamp)||r.timestamp>asOf||(r.receivedAt!==undefined&&(!Number.isFinite(r.receivedAt)||r.receivedAt>asOf))||!Number.isFinite(r.value)||!['source','metric','unit','evidenceId'].every(k=>typeof r[k]==='string'&&r[k]))continue;
  if(seen.has(r.evidenceId))duplicates.add(r.evidenceId);seen.add(r.evidenceId);
  const key=JSON.stringify([r.source,r.metric,r.unit]);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(r);
  }
