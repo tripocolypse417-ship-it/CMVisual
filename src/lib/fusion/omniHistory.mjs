@@ -1,5 +1,5 @@
 // Research-only timeline. Earliest observation is not ignition or cause.
-export function buildIncidentTimeline(records,{incidentAt,siteId,asOf=Date.now()}={}){
+export function buildIncidentTimeline(records,{incidentAt,siteId,asOf}={}){
  if(typeof siteId!=='string'||!siteId||!Number.isFinite(incidentAt)||!Number.isFinite(asOf)||incidentAt>asOf)return {status:'UNAVAILABLE'};
  const accepted=[],seen=new Set(),conflicts=new Set();
  for(const r of records??[]){
