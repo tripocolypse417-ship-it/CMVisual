@@ -8,3 +8,13 @@ assert.equal(s.route.status,'UNAVAILABLE');
 assert.equal(s.geometry.status,'UNKNOWN');
 assert.equal(buildSiteSnapshot([],{siteId:'fixture',baselineEnd:11,asOf:12}).changes.status,'INSUFFICIENT_EVIDENCE');
 console.log('Synthetic world snapshot contracts passed');
+
+import {buildIncidentTimeline} from '../src/lib/fusion/omniHistory.mjs';
+import {screenChanges} from '../src/lib/fusion/omniWatch.mjs';
+for(const asOf of [undefined,null,NaN,Infinity,'12']){
+ const opts={siteId:'fixture',baselineEnd:11,incidentAt:11,asOf};
+ assert.equal(buildSiteSnapshot(records,opts).status,'UNAVAILABLE');
+ assert.equal(buildIncidentTimeline(records,opts).status,'UNAVAILABLE');
+ assert.equal(screenChanges(records,opts).status,'UNAVAILABLE');
+}
+assert.equal(buildSiteSnapshot(records,{siteId:'fixture',baselineEnd:12,asOf:12}).status,'UNAVAILABLE');
