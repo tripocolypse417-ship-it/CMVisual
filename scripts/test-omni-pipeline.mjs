@@ -36,3 +36,10 @@ const rejected=await replayResearchIncident(tampered,result.ledger.head,options)
 assert.equal(rejected.status,'INTEGRITY_FAILED');
 assert.equal(rejected.views,undefined);
 console.log('Synthetic incident pipeline contracts passed');
+
+// Missing or invalid reconstruction time must fail closed, including replay.
+for(const asOf of [undefined,NaN,Infinity,null,'20']){
+ const invalid={...options,asOf};
+ assert.equal((await buildResearchIncident(records,invalid)).status,'UNAVAILABLE');
+ assert.equal((await replayResearchIncident(result.ledger,result.ledger.head,invalid)).status,'UNAVAILABLE');
+}
