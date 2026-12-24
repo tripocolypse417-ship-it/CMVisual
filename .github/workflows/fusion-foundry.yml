@@ -18,9 +18,14 @@ jobs:
       - run: node scripts/test-fusion-consensus.mjs
       - run: node scripts/test-range-multilateration.mjs
       - run: node scripts/benchmark-fusion-foundry.mjs > fusion-benchmark.json
-      - run: cat fusion-benchmark.json
+      - run: node scripts/research-correlation-fusion.mjs > correlation-research.json
+      - run: node scripts/research-active-evidence.mjs > active-evidence-research.json
+      - run: cat fusion-benchmark.json correlation-research.json active-evidence-research.json
       - uses: actions/upload-artifact@v4
         with:
           name: simulated-fusion-benchmark
-          path: fusion-benchmark.json
+          path: |
+            fusion-benchmark.json
+            correlation-research.json
+            active-evidence-research.json
           retention-days: 3
