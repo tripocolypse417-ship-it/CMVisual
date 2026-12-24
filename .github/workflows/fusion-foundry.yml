@@ -21,6 +21,8 @@ jobs:
       - run: node scripts/research-correlation-fusion.mjs > correlation-research.json
       - run: node scripts/research-active-evidence.mjs > active-evidence-research.json
       - run: node scripts/research-fusion-tournament.mjs > tournament-research.json
+      - run: node scripts/qualify-fusion-tournament.mjs tournament-research.json > qualification-research.json
+      - run: cat qualification-research.json
       - run: cat fusion-benchmark.json correlation-research.json active-evidence-research.json
       - uses: actions/upload-artifact@v4
         with:
@@ -30,4 +32,5 @@ jobs:
             correlation-research.json
             active-evidence-research.json
             tournament-research.json
+            qualification-research.json
           retention-days: 3
