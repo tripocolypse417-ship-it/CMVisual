@@ -1,0 +1,26 @@
+name: Fusion Foundry research checks
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fusion-foundry-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/test-fusion-consensus.mjs
+      - run: node scripts/test-range-multilateration.mjs
+      - run: node scripts/benchmark-fusion-foundry.mjs > fusion-benchmark.json
+      - run: cat fusion-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulated-fusion-benchmark
+          path: fusion-benchmark.json
+          retention-days: 3
