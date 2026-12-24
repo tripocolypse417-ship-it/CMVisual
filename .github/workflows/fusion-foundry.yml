@@ -29,6 +29,7 @@ jobs:
       - run: node scripts/research-shared-bias-reference.mjs > bias-research.json
       - run: node scripts/research-evidence-lineage.mjs > lineage-research.json
       - run: node scripts/research-spatial-observability.mjs > observability-research.json
+      - run: node scripts/test-research-evidence-planner.mjs > planner-research.json
       - uses: actions/upload-artifact@v4
         with:
           name: simulated-fusion-benchmark
@@ -43,4 +44,5 @@ jobs:
             bias-research.json
             lineage-research.json
             observability-research.json
+            planner-research.json
           retention-days: 3
