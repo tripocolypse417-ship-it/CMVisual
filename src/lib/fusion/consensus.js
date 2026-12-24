@@ -117,7 +117,8 @@ export function fusePositionObservations(observations, options = {}) {
     return { status: 'UNAVAILABLE', reason: 'INSUFFICIENT_INLIERS', evidenceClass: 'UNAVAILABLE', rejected };
   }
 
-  const weights = inliers.map(({ observation }) => 1 / (observation.uncertainty ** 2));
+  const scale = Math.min(...inliers.map(({ observation }) => observation.uncertainty));
+  const weights = inliers.map(({ observation }) => (scale / observation.uncertainty) ** 2);
   const totalWeight = weights.reduce((sum, value) => sum + value, 0);
   const position = { x: 0, y: 0, z: 0 };
   for (let index = 0; index < inliers.length; index += 1) {
@@ -130,14 +131,15 @@ export function fusePositionObservations(observations, options = {}) {
 
   const residualVariance = inliers.reduce((sum, item, index) =>
     sum + (weights[index] / totalWeight) * item.residual ** 2, 0);
-  const nominalVariance = 1 / totalWeight;
+  const nominalSigma = scale / Math.sqrt(totalWeight);
 
   // Descriptive leave-one-source-out sensitivity: this exposes whether the
   // candidate depends heavily on one provider. It is not an integrity verdict.
   const leaveOneOutSensitivity = inliers.length >= 3
     ? inliers.map(({ observation: omitted }, omittedIndex) => {
       const remaining = inliers.filter((_, index) => index !== omittedIndex);
-      const remainingWeights = remaining.map(({ observation }) => 1 / (observation.uncertainty ** 2));
+      const remainingScale = Math.min(...remaining.map(({ observation }) => observation.uncertainty));
+      const remainingWeights = remaining.map(({ observation }) => (remainingScale / observation.uncertainty) ** 2);
       const remainingTotal = remainingWeights.reduce((sum, value) => sum + value, 0);
       const estimate = { x: 0, y: 0, z: 0 };
       for (let index = 0; index < remaining.length; index += 1) {
@@ -153,6 +155,10 @@ export function fusePositionObservations(observations, options = {}) {
     })
     : null;
 
+  const uncertainty = Math.hypot(nominalSigma, Math.sqrt(residualVariance));
+  if (![position.x, position.y, position.z, uncertainty].every(finite) || uncertainty <= 0 || (leaveOneOutSensitivity && leaveOneOutSensitivity.some(s => !finite(s.shift)))) {
+    return { status: 'UNAVAILABLE', reason: 'NUMERICAL_LIMIT', evidenceClass: 'UNAVAILABLE', rejected };
+  }
   return {
     status: 'CANDIDATE',
     evidenceClass: 'DERIVED',
@@ -163,7 +169,7 @@ export function fusePositionObservations(observations, options = {}) {
     timestampWindow: { earliestMs: Math.min(...timestamps), latestMs: Math.max(...timestamps) },
     sourceIds: inliers.map(({ observation }) => observation.sourceId),
     excludedSourceIds: rejected.map(({ sourceId }) => sourceId).filter(Boolean),
-    uncertainty: Math.sqrt(nominalVariance + residualVariance),
+    uncertainty,
     leaveOneOutSensitivity,
     sensitivityKind: leaveOneOutSensitivity ? 'DESCRIPTIVE_NOT_VALIDATION' : 'INSUFFICIENT_SOURCES',
     uncertaintyKind: 'HEURISTIC_NOT_CALIBRATED',
