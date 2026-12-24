@@ -2,7 +2,7 @@ import {sealEvidence,verifyEvidence} from './omniVault.mjs';
 import {buildSiteSnapshot} from './omniWorld.mjs';
 import {projectResearchViews} from './omniReviewViews.mjs';
 // Trusted ingestion and external head anchoring are required outside this module.
-export async function buildResearchIncident(records,{siteId,asOf=Date.now(),baselineEnd}={}){
+export async function buildResearchIncident(records,{siteId,asOf,baselineEnd}={}){
  if(!Array.isArray(records)||typeof siteId!=='string'||!siteId||!Number.isFinite(asOf)||!Number.isFinite(baselineEnd)||baselineEnd>=asOf)return {status:'UNAVAILABLE'};
  try{
  const scoped=records.filter(r=>r?.authorized===true&&r.siteId===siteId&&Number.isFinite(r.timestamp)&&r.timestamp<=asOf);
