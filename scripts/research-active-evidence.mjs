@@ -19,7 +19,9 @@ const candidates=[
 ];
 const ranked=rank(16,candidates,2);
 assert.equal(ranked.length,2);
-assert.equal(ranked[0].id,'independent-reference');
+assert.equal(ranked[0].id,'cheap-reference');
+assert.ok(ranked[0].utility > ranked[1].utility);
+assert.ok(ranked[1].gain > ranked[0].gain);
 assert.equal(rank(16,candidates,0).length,0);
 assert.throws(()=>rank(-1,candidates,2));
 console.log(JSON.stringify({evidenceClass:'SIMULATED',independentlyValidated:false,action:'RECOMMEND_ONLY',ranked},null,2));
