@@ -18,3 +18,14 @@ for(const asOf of [undefined,null,NaN,Infinity,'12']){
  assert.equal(screenChanges(records,opts).status,'UNAVAILABLE');
 }
 assert.equal(buildSiteSnapshot(records,{siteId:'fixture',baselineEnd:12,asOf:12}).status,'UNAVAILABLE');
+
+// A historical view must not admit observations received after its cutoff.
+const delayed=records.map(r=>({...r,receivedAt:r.timestamp}));
+delayed[10]={...delayed[10],receivedAt:13};
+const historical=buildSiteSnapshot(delayed,{siteId:'fixture',baselineEnd:11,asOf:12});
+assert.equal(historical.status,'RESEARCH_SNAPSHOT');
+assert.equal(historical.changes.status,'INSUFFICIENT_EVIDENCE');
+assert.equal(historical.timeline.incident.length,0);
+const invalidReceipt=records.map(r=>({...r,receivedAt:r.timestamp}));
+invalidReceipt[10]={...invalidReceipt[10],receivedAt:'invalid'};
+assert.equal(buildSiteSnapshot(invalidReceipt,{siteId:'fixture',baselineEnd:11,asOf:12}).timeline.incident.length,0);
