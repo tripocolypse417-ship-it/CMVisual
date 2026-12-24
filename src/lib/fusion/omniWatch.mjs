@@ -1,5 +1,5 @@
 // Research screening only; no ignition, emergency or causal determination.
-export function screenChanges(records,{siteId,baselineEnd,asOf=Date.now(),minBaseline=10}={}){
+export function screenChanges(records,{siteId,baselineEnd,asOf,minBaseline=10}={}){
  if(typeof siteId!=='string'||!siteId||!Number.isFinite(baselineEnd)||!Number.isFinite(asOf)||baselineEnd>=asOf||!Number.isInteger(minBaseline)||minBaseline<10)return {status:'UNAVAILABLE'};
  const groups=new Map(),seen=new Set(),duplicates=new Set();
  for(const r of records??[]){
