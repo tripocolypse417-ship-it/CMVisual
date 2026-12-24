@@ -8,8 +8,13 @@ export function scorePositions(rows) {
  return {count:errors.length,rmse:Math.sqrt(errors.reduce((s,e)=>s+e*e,0)/errors.length),mean:errors.reduce((s,e)=>s+e,0)/errors.length,p95:errors[Math.ceil(.95*errors.length)-1]};
 }
 export function compareFusion(baseline,fused){
- if(!baseline.length||baseline.length!==fused.length) throw new Error("Unpaired samples");
+ if(!Array.isArray(baseline)||!Array.isArray(fused)||!baseline.length||baseline.length!==fused.length) throw new Error("Unpaired samples");
  for(let i=0;i<baseline.length;i++) if(JSON.stringify(baseline[i].reference)!==JSON.stringify(fused[i].reference)||!baseline[i].id||baseline[i].id!==fused[i].id) throw new Error("Reference mismatch");
+ const ids=new Set();
+ for(const row of baseline){
+  if(typeof row.id!=='string'||!row.id.trim()||ids.has(row.id)) throw new Error("Invalid or duplicate sample ID");
+  ids.add(row.id);
+ }
  const b=scorePositions(baseline),f=scorePositions(fused);
  return {baseline:b,fused:f,rmseReduction:b.rmse-f.rmse};
 }
