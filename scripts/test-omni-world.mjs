@@ -29,3 +29,11 @@ assert.equal(historical.timeline.incident.length,0);
 const invalidReceipt=records.map(r=>({...r,receivedAt:r.timestamp}));
 invalidReceipt[10]={...invalidReceipt[10],receivedAt:'invalid'};
 assert.equal(buildSiteSnapshot(invalidReceipt,{siteId:'fixture',baselineEnd:11,asOf:12}).timeline.incident.length,0);
+
+// Strict historical qualification rejects missing receipt times without breaking legacy research views.
+const strictMissing=buildSiteSnapshot(records,{siteId:'fixture',baselineEnd:11,asOf:12,requireReceiptTime:true});
+assert.equal(strictMissing.timeline.incident.length,0);
+assert.equal(strictMissing.changes.status,'INSUFFICIENT_EVIDENCE');
+const strictComplete=buildSiteSnapshot(records.map(r=>({...r,receivedAt:r.timestamp})),{siteId:'fixture',baselineEnd:11,asOf:12,requireReceiptTime:true});
+assert.equal(strictComplete.timeline.incident.length,1);
+assert.equal(strictComplete.changes.results[0].status,'ANOMALY_CANDIDATE');
