@@ -2,7 +2,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdirSync,writeFileSync,renameSync,mkdtempSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
-const tasks=['benchmark-fusion-foundry','research-correlation-fusion','research-active-evidence','research-fusion-tournament','research-cooperative-recovery','research-pilot-alignment','research-shared-bias-reference','research-evidence-lineage','research-spatial-observability','test-research-evidence-planner','research-world-class-gate','research-performance-challenge','research-paired-uncertainty'];
+const tasks=['research-network-admission','benchmark-fusion-foundry','research-correlation-fusion','research-active-evidence','research-fusion-tournament','research-cooperative-recovery','research-pilot-alignment','research-shared-bias-reference','research-evidence-lineage','research-spatial-observability','test-research-evidence-planner','research-world-class-gate','research-performance-challenge','research-paired-uncertainty'];
 const root=resolve('omega-local-results');mkdirSync(root,{recursive:true});
 const dir=mkdtempSync(resolve(root,'run-'));
 const results=[];
