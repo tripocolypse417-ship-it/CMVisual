@@ -7,6 +7,15 @@ import { Camera, Cuboid, Map, ScanLine, Layers3, Eye, EyeOff, Activity, Crosshai
 import useTargetLockStyle from '../hooks/useTargetLockStyle';
 import DaredevilVisionHUD from './DaredevilVisionHUD';
 
+// Display classification is not an independent evidence attestation.
+function displayEvidenceClass(detection) {
+  const value = detection?.evidenceClass ?? detection?.evidence_class;
+  if (typeof value !== 'string') return 'UNAVAILABLE';
+  const normalized = value.trim().toUpperCase();
+  return ['MEASURED', 'DERIVED', 'INFERRED', 'PREDICTED', 'SIMULATED', 'UNKNOWN', 'UNAVAILABLE'].includes(normalized)
+    ? normalized : 'UNKNOWN';
+}
+
 /**
  * CMVisual's single-screen spatial workspace.
  *
@@ -82,10 +91,7 @@ export default function UnifiedSpatialWorkspace({
     const idsB = [b.trackId, b.id].filter((v) => v != null).map(String);
     return idsA.some((id) => idsB.includes(id));
   };
-  const evidenceClass = selected?.evidenceClass || selected?.evidence_class || (
-    selected?.corroborated ? 'DERIVED' : selected?.source ? 'MEASURED' : 'UNAVAILABLE'
-  );
-  const evidenceLabel = String(evidenceClass).toUpperCase();
+  const evidenceLabel = displayEvidenceClass(selected);
   const lockTone = selected?.type === 'human' ? '#00ff88' : selected?.type === 'animal' ? '#00ccff' : '#ffaa00';
   const lockSizePx = lockVisual.settings.size === 'large' ? 30 : lockVisual.settings.size === 'small' ? 16 : 22;
   const motionLabel = selected?.moving == null ? 'UNAVAILABLE' : selected.moving ? 'MOVING' : 'STATIONARY';
@@ -110,7 +116,7 @@ export default function UnifiedSpatialWorkspace({
     return items.map((d, index) => ({
       ...d,
       uiId: d.displayId || (d.type === 'human' ? `PERSON ${String(index + 1).padStart(2, '0')}` : String(d.type || 'UNKNOWN').toUpperCase()),
-      evidence: String(d.evidenceClass || d.evidence_class || (d.corroborated ? 'DERIVED' : d.source ? 'MEASURED' : 'UNAVAILABLE')).toUpperCase(),
+      evidence: displayEvidenceClass(d),
       confidencePct: Number.isFinite(Number(d.confidence)) ? Math.round(Number(d.confidence) * 100) : null,
       distanceM: Number.isFinite(Number(d.distance)) ? Number(d.distance) : null,
       angleDeg: Number.isFinite(Number(d.angle)) ? Number(d.angle) : null,
@@ -151,7 +157,7 @@ export default function UnifiedSpatialWorkspace({
     if (stale) return { label: 'INTEGRITY DEGRADED', tone: 'STALE INPUT' };
     if (conflicts > 0) return { label: 'INTEGRITY REVIEW', tone: `${conflicts} SENSOR CONFLICT${conflicts === 1 ? '' : 'S'}` };
     if (!liveCount && !cameraActive) return { label: 'READY · NO LIVE TARGETS', tone: 'REAL INPUT REQUIRED' };
-    return { label: 'INTEGRITY OK', tone: 'PROVENANCE + UNCERTAINTY ACTIVE' };
+    return { label: 'INPUT AVAILABLE', tone: 'INTEGRITY NOT INDEPENDENTLY VERIFIED' };
   }, [telemetry.ageMs, telemetry.conflicts, liveDetections, cameraActive, trainingMode]);
 
   const modeMeta = {
@@ -220,7 +226,7 @@ export default function UnifiedSpatialWorkspace({
             onSelectDetection={onSelectDetection}
           />
           <div className="absolute top-2 left-2 rounded-md border border-white/10 bg-black/65 px-2 py-1 font-mono text-[8px] tracking-wider text-white/75 pointer-events-none">
-            <Cuboid className="inline w-3 h-3 mr-1" />3D SPATIAL · LIVE
+            <Cuboid className="inline w-3 h-3 mr-1" />3D SPATIAL · RECONSTRUCTION
           </div>
         </div>
       </div>}
