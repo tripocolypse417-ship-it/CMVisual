@@ -28,7 +28,8 @@ const tests = [
   "scripts/test-native-sensor-lifecycle.mjs",
   "scripts/test-capability-intelligence.mjs",
   "scripts/test-capability-knowledge-graph.mjs",
-  "scripts/test-array-boundaries.mjs"
+  "scripts/test-array-boundaries.mjs",
+  "scripts/test-cooperative-notice-projection.mjs"
 ];
 const results = tests.map(test => {
   const run = spawnSync(process.execPath, [test], { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 4*1024*1024 });
