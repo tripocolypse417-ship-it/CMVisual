@@ -10,13 +10,16 @@ export function projectCriticalNotices(events, {incidentId, recipientId, asOf}) 
         e.recipients.includes(recipientId) && Number.isFinite(e.expiresAt) && e.expiresAt > e.knownAt &&
         ['critical','urgent','advisory'].includes(e.priority)) {
       const key = JSON.stringify([e.knownAt,e.expiresAt,e.priority,e.evidenceClass,e.sourceId,e.recipients.slice().sort()]);
-      if (notices.has(e.id) && notices.get(e.id).key !== key) conflicts.add(e.id);
+      if (notices.has(e.id) && notices.get(e.id).key !== key) {
+        conflicts.add(e.id);
+        if (key < notices.get(e.id).key) notices.set(e.id,{key,e});
+      }
       else notices.set(e.id,{key,e});
     }
     if (e.kind === 'ack' && e.actorId === recipientId && e.evidenceClass === 'measured') acknowledgments.push(e);
   }
   return [...notices.values()].map(({e}) => ({
-    id:e.id, priority:e.priority, evidenceClass:e.evidenceClass, sourceId:e.sourceId ?? null,
+    id:e.id, priority:conflicts.has(e.id)?'critical':e.priority, evidenceClass:conflicts.has(e.id)?null:e.evidenceClass, sourceId:conflicts.has(e.id)?null:e.sourceId ?? null,
     knownAt:e.knownAt, expiresAt:e.expiresAt,
     state:conflicts.has(e.id)?'CONFLICT':e.expiresAt<=asOf?'EXPIRED':
       acknowledgments.some(a=>a.noticeId===e.id && a.knownAt>=e.knownAt && a.knownAt<e.expiresAt)?'ACK_RECORDED':'ACK_UNKNOWN',
