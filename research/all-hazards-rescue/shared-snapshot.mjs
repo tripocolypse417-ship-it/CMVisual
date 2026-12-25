@@ -11,6 +11,10 @@ export function sharedSnapshot(events,{incidentId,knowledgeAtMs,maxAgeMs,clockDo
   if(e.receivedAtMs<=knowledgeAtMs) admitted.push(e);
  }
  // Preserve original admission order; do not silently reorder conflicting lifecycle events.
- const view=incidentView(admitted,incidentId,knowledgeAtMs,maxAgeMs);
- return {schema:'research-shared-incident-v1',knowledgeAtMs,clockDomain,view,unavailableEventIds:unavailable,geometryStatus:'UNAVAILABLE',routeStatus:'UNAVAILABLE',operationallyValidated:false};
+ let view, integrityStatus='PROJECTED';
+ try {view=incidentView(admitted,incidentId,knowledgeAtMs,maxAgeMs);} catch {
+  integrityStatus='BLOCKED_EVENT_CONFLICT';
+  view={incidentId,victims:[],unresolved:null,requiresReacquisition:null,recoveredAwaitingHandoff:null,confirmedHandoffs:null,searchCoverage:'UNKNOWN',incidentClearance:'NOT_ESTABLISHED',operationallyValidated:false};
+ }
+ return {schema:'research-shared-incident-v1',knowledgeAtMs,clockDomain,integrityStatus,view,unavailableEventIds:unavailable,geometryStatus:'UNAVAILABLE',routeStatus:'UNAVAILABLE',operationallyValidated:false};
 }
