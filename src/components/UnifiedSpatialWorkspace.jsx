@@ -8,6 +8,10 @@ import useTargetLockStyle from '../hooks/useTargetLockStyle';
 import DaredevilVisionHUD from './DaredevilVisionHUD';
 
 // Display classification is not an independent evidence attestation.
+function finiteMeasurement(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
 function displayEvidenceClass(detection) {
   const value = detection?.evidenceClass ?? detection?.evidence_class;
   if (typeof value !== 'string') return 'UNAVAILABLE';
@@ -117,9 +121,9 @@ export default function UnifiedSpatialWorkspace({
       ...d,
       uiId: d.displayId || (d.type === 'human' ? `PERSON ${String(index + 1).padStart(2, '0')}` : String(d.type || 'UNKNOWN').toUpperCase()),
       evidence: displayEvidenceClass(d),
-      confidencePct: Number.isFinite(Number(d.confidence)) ? Math.round(Number(d.confidence) * 100) : null,
-      distanceM: Number.isFinite(Number(d.distance)) ? Number(d.distance) : null,
-      angleDeg: Number.isFinite(Number(d.angle)) ? Number(d.angle) : null,
+      confidencePct: finiteMeasurement(d.confidence) !== null ? Math.round(Number(d.confidence) * 100) : null,
+      distanceM: finiteMeasurement(d.distance) !== null ? Number(d.distance) : null,
+      angleDeg: finiteMeasurement(d.angle) !== null ? Number(d.angle) : null,
       trackSpeed: Number.isFinite(Number(d.derivedTrack?.speedMps)) ? Number(d.derivedTrack.speedMps) : null,
       trackHeading: Number.isFinite(Number(d.derivedTrack?.headingDeg)) ? Number(d.derivedTrack.headingDeg) : null,
     }));
@@ -138,9 +142,9 @@ export default function UnifiedSpatialWorkspace({
   const federatedMapDetections = useMemo(() => {
     const remote = Array.isArray(worldProjection?.federatedMeasured) ? worldProjection.federatedMeasured : [];
     return remote.map((d) => {
-      const x = Number(d?.position?.x);
-      const z = Number(d?.position?.z);
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+      const x = finiteMeasurement(d?.position?.x);
+      const z = finiteMeasurement(d?.position?.z);
+      if (x === null || z === null) return null;
       const distance = Math.hypot(x, z);
       if (!Number.isFinite(distance)) return null;
       return { ...d, id: `federated-${String(d.id)}`, angle: Math.atan2(z, x) * 180 / Math.PI, distance, source: d.source || 'FEDERATED', federation: true };
