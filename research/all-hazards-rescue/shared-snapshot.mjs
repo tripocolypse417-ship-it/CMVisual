@@ -6,6 +6,7 @@ export function sharedSnapshot(events,{incidentId,knowledgeAtMs,maxAgeMs,clockDo
  const scoped=events.filter(e=>e?.incidentId===incidentId);
  const admitted=[], unavailable=[];
  for(const e of scoped){
+  if(e.clockDomain===clockDomain&&Number.isSafeInteger(e.receivedAtMs)&&e.receivedAtMs>knowledgeAtMs) continue;
   if(e.clockDomain!==clockDomain||!Number.isSafeInteger(e.receivedAtMs)||e.receivedAtMs<0||(e.position&&(!Number.isSafeInteger(e.position.observedAtMs)||e.position.observedAtMs>e.receivedAtMs))){unavailable.push(e.id??null);continue;}
   if(e.receivedAtMs<=knowledgeAtMs) admitted.push(e);
  }
