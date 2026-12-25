@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {projectCriticalNotices as project} from '../src/lib/cooperativeNoticeProjection.js';
+const context={incidentId:'i',recipientId:'r',asOf:20};
+const n={id:'n',kind:'notice',incidentId:'i',authorized:true,evidenceClass:'measured',knownAt:10,expiresAt:30,priority:'critical',recipients:['r'],sourceId:'s'};
+const a={kind:'ack',incidentId:'i',authorized:true,evidenceClass:'measured',knownAt:15,actorId:'r',noticeId:'n'};
+assert.equal(project([n],context)[0].state,'ACK_UNKNOWN');
+assert.equal(project([n,a],context)[0].state,'ACK_RECORDED');
+assert.equal(project([n,{...a,actorId:'other'}],context)[0].state,'ACK_UNKNOWN');
+assert.equal(project([n,{...a,knownAt:21}],context)[0].state,'ACK_UNKNOWN');
+assert.equal(project([n,n],context).length,1);
+assert.equal(project([n,{...n,priority:'urgent'}],context)[0].state,'CONFLICT');
+assert.equal(project([n,a],{...context,asOf:30})[0].state,'EXPIRED');
+for(const change of [{authorized:false},{evidenceClass:'simulated'},{incidentId:'other'},{recipients:['other']},{knownAt:21}]) assert.equal(project([{...n,...change}],context).length,0);
+assert.equal(project([n,a],context)[0].deliveryVerified,false);
+console.log('Cooperative notice projection checks passed');
