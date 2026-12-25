@@ -18,4 +18,5 @@ assert.equal(live.geometryStatus,'UNAVAILABLE');
 assert.equal(live.routeStatus,'UNAVAILABLE');
 assert.equal(live.operationallyValidated,false);
 assert.deepEqual(sharedSnapshot(events,policy),live);
-console.log('11 synthetic shared snapshot assertions passed');
+assert.deepEqual(sharedSnapshot([...events,{...o,id:'future-invalid',receivedAtMs:150,position:{...o.position,observedAtMs:160}}],policy),live);
+console.log('12 synthetic shared snapshot assertions passed');
