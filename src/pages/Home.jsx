@@ -668,6 +668,7 @@ export default function Home() {
         PROTOTYPE · PHYSICAL VALIDATION PENDING · NOT FOR LIFE-SAFETY USE
       </div>
 
+      <div className="relative z-10 mx-3 mt-2"><Link to="/research/rescue" className="inline-flex rounded-md border border-slate-500 px-3 py-2 text-xs font-medium">Rescue integration lab · synthetic only</Link></div>
       {/* Single coherent dashboard — every view live at once, nothing to switch on */}
       <div className="relative z-10 flex-1 overflow-y-auto p-3 space-y-3">
         {/* Unified visual workspace: camera, 3D spatial reconstruction, map and scan floorplan occupy one coordinated viewport. */}
