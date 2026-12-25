@@ -23,7 +23,7 @@ export function projectIncident(events, incidentId, asOf, {recipientId, noticeEv
     layers[channel].push(item);
   }
   return { incidentId, asOf, layers, counts: replay.counts,
-    cooperativeNotices: recipientId ? projectCriticalNotices(noticeEvents, {incidentId, recipientId, asOf}) : [],
+    cooperativeNotices: recipientId ? projectCriticalNotices(noticeEvents, {incidentId, recipientId, asOf: Date.parse(asOf)}) : [],
     noticeContextAvailable: Boolean(recipientId),
     independentlyValidated: false, operationallyApproved: false };
 }
