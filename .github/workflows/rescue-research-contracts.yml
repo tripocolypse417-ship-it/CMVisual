@@ -1,0 +1,21 @@
+name: Rescue Research Contracts
+on:
+  pull_request:
+    paths:
+      - 'research/all-hazards-rescue/**'
+      - '.github/workflows/rescue-research-contracts.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run synthetic rescue contracts
+        run: node research/all-hazards-rescue/run-contracts.mjs
