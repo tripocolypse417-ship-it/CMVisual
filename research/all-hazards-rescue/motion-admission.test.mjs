@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import {assessMotion} from './motion-admission.mjs';
+const p={active:true,startedAt:100,now:200,maxAgeMs:50};
+const s={x:0,y:1,z:2,timestamp:180};
+assert.equal(assessMotion(s,p).status,'RECENT');
+assert.equal(assessMotion(s,p).victimEvidence,false);
+assert.equal(assessMotion({...s,timestamp:100},p).status,'AWAITING_SAMPLE');
+assert.equal(assessMotion({...s,timestamp:201},p).status,'CLOCK_INVALID');
+assert.equal(assessMotion({...s,x:null},p).status,'AWAITING_SAMPLE');
+assert.equal(assessMotion({...s,timestamp:120},p).axes,null);
+assert.equal(assessMotion(s,{...p,active:false}).status,'OFF');
+assert.equal(assessMotion(s,{...p,now:90}).status,'CLOCK_INVALID');

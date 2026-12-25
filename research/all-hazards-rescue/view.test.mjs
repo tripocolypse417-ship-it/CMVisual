@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import {rescueView} from './view.mjs';
+import {projectRescue} from './lifecycle.mjs';
+const base={incidentId:'synthetic',victimId:'v'};
+const d={...base,id:'d',sequence:0,type:'DISCOVER'};
+const o={...base,id:'o',sequence:1,type:'OBSERVE_POSITION',evidenceRef:'fixture',position:{xyz:[1,2,3],units:'m',frame:'local',uncertaintyM:2,observedAtMs:100,evidenceClass:'MEASURED'}};
+const l={...base,id:'l',sequence:2,type:'TRACK_LOST'};
+const [r]=projectRescue([d,o]);
+assert.equal(rescueView(r,110,20).locationStatus,'RECENT_OBSERVATION');
+assert.equal(rescueView(r,121,20).currentPosition,null);
+assert.equal(rescueView(r,99,20).currentPosition,null);
+assert.equal(rescueView(projectRescue([d,o,l])[0],110,20).requiresReacquisition,true);
+assert.equal(rescueView(projectRescue([d])[0],110,20).locationStatus,'UNKNOWN');
+assert.equal(rescueView(r,121,20).unresolved,true);
+assert.equal(rescueView(r,110,20).operationallyValidated,false);
+assert.throws(()=>rescueView(r,110,0),/INVALID_CLOCK_POLICY/);
+console.log('8 synthetic display assertions passed');

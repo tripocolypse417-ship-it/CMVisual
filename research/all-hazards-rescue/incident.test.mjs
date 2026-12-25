@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {incidentView} from './incident.mjs';
+const e=(id,incidentId,victimId,type,sequence,extra={})=>({id,incidentId,victimId,type,sequence,...extra});
+const events=[e('a','A','v','DISCOVER',0),e('b','B','v','DISCOVER',0),e('c','A','w','DISCOVER',0),e('d','A','w','RECOVERED',1,{confirmation:'HUMAN_ATTESTED',evidenceRef:'fixture'}),e('e','A','w','SAFE_HANDOFF',2,{confirmation:'HUMAN_ATTESTED',evidenceRef:'fixture2'})];
+const a=incidentView(events,'A',100,20);
+assert.equal(a.victims.length,2);
+assert.equal(a.unresolved,1);
+assert.equal(a.confirmedHandoffs,1);
+assert.equal(a.requiresReacquisition,1);
+assert.equal(incidentView(events,'B',100,20).unresolved,1);
+assert.equal(incidentView(events,'C',100,20).incidentClearance,'NOT_ESTABLISHED');
+assert.equal(a.searchCoverage,'UNKNOWN');
+assert.equal(a.operationallyValidated,false);
+console.log('8 synthetic incident assertions passed');
