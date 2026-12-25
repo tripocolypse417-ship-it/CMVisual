@@ -1,19 +1,23 @@
 name: Software qualification
 on:
   pull_request:
+  push:
+    branches: [codex/cmvisual-reconciled-20261217]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   qualification:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Run eight qualification suites
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run unified qualification suites
         run: node scripts/run-qualification.mjs > qualification.json
       - name: Preserve qualification report
         if: always()
