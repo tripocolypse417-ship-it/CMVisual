@@ -13,3 +13,8 @@ assert.equal(project([n,a],{...context,asOf:30})[0].state,'EXPIRED');
 for(const change of [{authorized:false},{evidenceClass:'simulated'},{incidentId:'other'},{recipients:['other']},{knownAt:21}]) assert.equal(project([{...n,...change}],context).length,0);
 assert.equal(project([n,a],context)[0].deliveryVerified,false);
 console.log('Cooperative notice projection checks passed');
+
+const conflict={...n,priority:'urgent',sourceId:'other'};
+assert.deepEqual(project([n,conflict],context),project([conflict,n],context));
+assert.equal(project([n,conflict],context)[0].sourceId,null);
+assert.equal(project([n,conflict],context)[0].priority,'critical');
