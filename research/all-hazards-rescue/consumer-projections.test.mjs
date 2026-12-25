@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {projectConsumers} from './consumer-projections.mjs';
+const p={incidentId:'A',knowledgeAtMs:100,maxAgeMs:20,clockDomain:'fixture'};
+const d={id:'d',incidentId:'A',victimId:'v',type:'DISCOVER',sequence:0,clockDomain:'fixture',receivedAtMs:50};
+const c=projectConsumers([d],p);
+assert.deepEqual(c.wis,c.helmet);
+assert.deepEqual(c.wis,c.replay);
+assert.equal(c.wis.view.unresolved,1);
+assert.equal(c.helmet.operationallyValidated,false);
+assert.equal(c.replay.routeStatus,'UNAVAILABLE');
+c.wis.view.victims[0].stage='changed';
+assert.equal(c.helmet.view.victims[0].stage,'UNRESOLVED');
+assert.equal(c.replay.view.victims[0].stage,'UNRESOLVED');
+console.log('7 synthetic consumer assertions passed');
