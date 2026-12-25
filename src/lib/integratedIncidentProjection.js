@@ -1,10 +1,11 @@
 import { replayIncident } from './incidentReplay.js';
+import { projectCriticalNotices } from './cooperativeNoticeProjection.js';
 
 /**
  * Single, read-only incident projection consumed by WIS, world-model, sensing,
  * coordination and HUD prototypes. This is not a victim-detection system.
  */
-export function projectIncident(events, incidentId, asOf) {
+export function projectIncident(events, incidentId, asOf, {recipientId, noticeEvents = []} = {}) {
   const replay = replayIncident(events, incidentId, asOf);
   const layers = { worldModel: [], activeSensing: [], coordination: [], hud: [] };
   const allowed = new Set(Object.keys(layers));
@@ -22,5 +23,7 @@ export function projectIncident(events, incidentId, asOf) {
     layers[channel].push(item);
   }
   return { incidentId, asOf, layers, counts: replay.counts,
+    cooperativeNotices: recipientId ? projectCriticalNotices(noticeEvents, {incidentId, recipientId, asOf}) : [],
+    noticeContextAvailable: Boolean(recipientId),
     independentlyValidated: false, operationallyApproved: false };
 }
