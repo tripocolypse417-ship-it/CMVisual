@@ -19,6 +19,8 @@ jobs:
         run: npm ci
       - name: Run unified qualification suites
         run: node scripts/run-qualification.mjs > qualification.json
+      - name: Verify production bundle
+        run: npm run build
       - name: Preserve qualification report
         if: always()
         uses: actions/upload-artifact@v4
