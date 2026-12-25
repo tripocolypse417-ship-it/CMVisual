@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import EnvironmentMap from './EnvironmentMap';
 import AutoFloorplanMap from './AutoFloorplanMap';
 import WallVisionScene from './WallVisionScene';
@@ -72,6 +72,11 @@ export default function UnifiedSpatialWorkspace({
   sensorConflicts = null,
   cellular,
 }) {
+  const [clockMs, setClockMs] = useState(() => performance.now());
+  useEffect(() => {
+    const timer = setInterval(() => setClockMs(performance.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
   const [layers, setLayers] = useState({ camera: true, spatial: true, map: true, floorplan: true, tracks: true, coverage: false });
   // PDF visual baseline: the scene is unobstructed at launch; detail rails open on demand.
   const [inspectorOpen, setInspectorOpen] = useState(false);
@@ -103,7 +108,8 @@ export default function UnifiedSpatialWorkspace({
     const external = Array.isArray(detections) ? detections.length : 0;
     const camera = Array.isArray(cameraDetections) ? cameraDetections.length : 0;
     const measurements = Array.isArray(lastFrame?.measurements) ? lastFrame.measurements.length : 0;
-    const ageMs = lastFrame?.receivedAt ? Math.max(0, performance.now() - lastFrame.receivedAt) : null;
+    const receivedAt = finiteMeasurement(lastFrame?.receivedAt);
+    const ageMs = receivedAt !== null && receivedAt >= 0 && receivedAt <= clockMs ? clockMs - receivedAt : null;
     const hz = Number(bridgeStats?.hz) || 0;
     const latency = Number.isFinite(Number(bridgeStats?.lastLatencyMs)) ? Number(bridgeStats.lastLatencyMs) : null;
     const quality = Number.isFinite(Number(bridgeStats?.rangeQuality)) ? Math.round(Number(bridgeStats.rangeQuality) * 100) : null;
@@ -113,7 +119,7 @@ export default function UnifiedSpatialWorkspace({
     const reliability = Number.isFinite(Number(sensorReliability?.overall)) ? Number(sensorReliability.overall) : null;
     const conflicts = Number(sensorConflicts?.conflicts?.length) || 0;
     return { external, camera, measurements, ageMs, hz, latency, quality, agreement, cellularCells, cellularAgeMs, reliability, conflicts };
-  }, [detections, cameraDetections, lastFrame, bridgeStats, sensorReliability, sensorConflicts, cellular]);
+  }, [detections, cameraDetections, lastFrame, bridgeStats, sensorReliability, sensorConflicts, cellular, clockMs]);
 
   const targetSummary = useMemo(() => {
     const items = Array.isArray(liveDetections) ? liveDetections : [];
@@ -121,7 +127,7 @@ export default function UnifiedSpatialWorkspace({
       ...d,
       uiId: d.displayId || (d.type === 'human' ? `PERSON ${String(index + 1).padStart(2, '0')}` : String(d.type || 'UNKNOWN').toUpperCase()),
       evidence: displayEvidenceClass(d),
-      confidencePct: finiteMeasurement(d.confidence) !== null ? Math.round(Number(d.confidence) * 100) : null,
+      confidencePct: finiteMeasurement(d.confidence) !== null && d.confidence >= 0 && d.confidence <= 1 ? Math.round(d.confidence * 100) : null,
       distanceM: finiteMeasurement(d.distance) !== null ? Number(d.distance) : null,
       angleDeg: finiteMeasurement(d.angle) !== null ? Number(d.angle) : null,
       trackSpeed: Number.isFinite(Number(d.derivedTrack?.speedMps)) ? Number(d.derivedTrack.speedMps) : null,
@@ -154,15 +160,16 @@ export default function UnifiedSpatialWorkspace({
   const mapDetections = useMemo(() => [...(Array.isArray(liveDetections) ? liveDetections : []), ...federatedMapDetections], [liveDetections, federatedMapDetections]);
 
   const integrityStatus = useMemo(() => {
-    const stale = Number.isFinite(Number(telemetry.ageMs)) && Number(telemetry.ageMs) > 15000;
+    const stale = telemetry.ageMs !== null && telemetry.ageMs > 15000;
     const conflicts = Number(telemetry.conflicts) || 0;
     const liveCount = Array.isArray(liveDetections) ? liveDetections.length : 0;
     if (trainingMode) return { label: 'TRAINING · SIMULATION', tone: 'TRAINING DATA ONLY' };
+    if (lastFrame && telemetry.ageMs === null) return { label: 'FRESHNESS UNKNOWN', tone: 'INVALID OR UNALIGNED CLOCK' };
     if (stale) return { label: 'INTEGRITY DEGRADED', tone: 'STALE INPUT' };
     if (conflicts > 0) return { label: 'INTEGRITY REVIEW', tone: `${conflicts} SENSOR CONFLICT${conflicts === 1 ? '' : 'S'}` };
     if (!liveCount && !cameraActive) return { label: 'READY · NO LIVE TARGETS', tone: 'REAL INPUT REQUIRED' };
     return { label: 'INPUT AVAILABLE', tone: 'INTEGRITY NOT INDEPENDENTLY VERIFIED' };
-  }, [telemetry.ageMs, telemetry.conflicts, liveDetections, cameraActive, trainingMode]);
+  }, [telemetry.ageMs, telemetry.conflicts, liveDetections, cameraActive, trainingMode, lastFrame]);
 
   const modeMeta = {
     live: { label: 'LIVE', detail: 'CURRENT SENSOR + CAMERA OBSERVATIONS' },
