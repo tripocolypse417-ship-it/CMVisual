@@ -19,14 +19,14 @@ export default function CMVisualCommandDeck({
   cameraActive,
   heading,
 }) {
-  const activeCount = detections.length + cameraDetections.length;
+  const activeCount = (Array.isArray(detections) ? detections.length : 0) + (Array.isArray(cameraDetections) ? cameraDetections.length : 0);
   const confidence = useMemo(() => {
-    const all = [...detections, ...cameraDetections];
+    const all = [...(Array.isArray(detections) ? detections : []), ...(Array.isArray(cameraDetections) ? cameraDetections : [])];
     if (!all.length) return null;
-    const values = all.map(d => Number(d.confidence)).filter(Number.isFinite);
+    const values = all.map(d => d?.confidence).filter(v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1);
     if (!values.length) return null;
     const avg = values.reduce((a, b) => a + b, 0) / values.length;
-    return avg <= 1 ? Math.round(avg * 100) : Math.round(avg);
+    return Math.round(avg * 100);
   }, [detections, cameraDetections]);
 
   return (
@@ -60,7 +60,7 @@ export default function CMVisualCommandDeck({
           <span className="cm-stat"><Radio className="w-3 h-3" />{sensorConnected ? 'BRIDGE' : 'LOCAL'}</span>
           <span className="cm-stat"><Crosshair className="w-3 h-3" />{activeCount} OBS</span>
           <span className="cm-stat hidden sm:flex">HDG {Number.isFinite(heading) ? `${Math.round(heading)}°` : '—'}</span>
-          <span className="cm-stat hidden md:flex">CONF {confidence == null ? '—' : `${confidence}%`}</span>
+          <span className="cm-stat hidden md:flex">MEAN CONF {confidence == null ? '—' : `${confidence}%`}</span>
           <span className="cm-camera-dot" data-on={cameraActive} title={cameraActive ? 'Camera active' : 'Camera inactive'} />
         </div>
       </div>
