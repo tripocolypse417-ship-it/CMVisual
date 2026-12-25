@@ -18,3 +18,13 @@ assert.deepEqual(projectIncident([...events].reverse(),'training-1',now),p);
 assert.throws(()=>projectIncident([...events,mk('w','hud')],'training-1',now),/duplicate/);
 assert.throws(()=>projectIncident([mk('bad','hud','measured')].map(x=>({...x,calibrationVersion:null})),'training-1',now),/Calibration/);
 console.log('integrated incident projection gates passed');
+
+const spatial = {...mk('spatial','worldModel'),coordinateFrame:'local',payload:{channel:'worldModel',data:{position:[1,2,3],units:'m'}}};
+const scene = projectIncident([spatial],'training-1',now,{sceneOptions:{frame:'local',simulation:true}}).spatialScene;
+assert.deepEqual(scene.geometry[0].position,[1,2,3]);
+assert.equal(scene.operationallyApproved,false);
+assert.equal(projectIncident([spatial],'training-1',now,{sceneOptions:{frame:'other',simulation:true}}).spatialScene.unavailable[0].reason,'FRAME_MISMATCH');
+assert.equal(projectIncident([spatial],'training-1',now,{sceneOptions:{frame:'local'}}).spatialScene.unavailable[0].reason,'MODE_MISMATCH');
+const notice={id:'n1',kind:'notice',incidentId:'training-1',authorized:true,evidenceClass:'measured',knownAt:Date.parse(now)-1000,expiresAt:Date.parse(now)+1000,priority:'critical',recipients:['chief']};
+assert.equal(projectIncident([],'training-1',now,{recipientId:'chief',noticeEvents:[notice]}).cooperativeNotices[0].state,'ACK_UNKNOWN');
+console.log('shared spatial and cooperative projection gates passed');
