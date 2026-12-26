@@ -97,6 +97,9 @@ describe('WaveRadar Verified Development Engine', () => {
     const failing = { run_id: 'fail', capability_id: 'core', gate_id: 'schema', status: 'FAIL', exit_code: 1, commit, command: 'node --test', test_artifact: artifact };
     const result = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, { ...failing, attestation: signed(failing) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: commit });
     assert.equal(result.capabilities.core.gates[0].test_status, 'FAIL');
+    const blocked = { run_id: 'blocked', capability_id: 'core', gate_id: 'schema', status: 'BLOCKED', commit, command: 'node --test' };
+    const mixed = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, blocked], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: commit });
+    assert.equal(mixed.capabilities.core.gates[0].test_status, 'BLOCKED');
   });
   it('refuses test attestations from a different commit', async t => {
     const { root, artifact } = await fixture(t);
