@@ -18,7 +18,8 @@
     "test:capability-intelligence": "node scripts/test-capability-intelligence.mjs",
     "test:capability-knowledge-graph": "node scripts/test-capability-knowledge-graph.mjs",
     "test:verified-engine": "node --test waveradar-engine/test/*.test.mjs",
-    "audit:verified-engine": "node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json"
+    "audit:verified-engine": "node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json",
+    "agent:scheduler": "node waveradar-engine/src/scheduler-cli.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
