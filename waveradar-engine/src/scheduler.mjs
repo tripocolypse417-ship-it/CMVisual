@@ -73,6 +73,8 @@ export async function claimNextTask({ report, workerId, workerRole, ledgerPath, 
       }, new Date(timestamp).toISOString());
       return {
         status: 'CLAIMED',
+        worker_id: workerId,
+        worker_role: workerRole,
         task: structuredClone(task),
         lease: { lease_id: leaseId, token, expires_at: expiresAt, lease_ms: leaseMs },
         policy: { merge_authorized: false, deploy_authorized: false, evidence_promotion_authorized: false }
