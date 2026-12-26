@@ -7,7 +7,7 @@ export const EVIDENCE_CLASSES = new Set(['MEASURED','DERIVED','INFERRED','PREDIC
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 function isRfc3339(value) {
   if (typeof value !== 'string') return false;
-  const m = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!m) return false;
   const [, ys, mos, ds, hs, mis, ss, zone, , offsetHours, offsetMinutes] = m;
   const [y, mo, d, h, mi, s] = [ys, mos, ds, hs, mis, ss].map(Number);
