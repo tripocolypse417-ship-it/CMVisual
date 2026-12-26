@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { describe, it } from 'node:test';
-import { canonicalJson, evaluateProject, proposeCapability, transitionTask, validateRegistry, verifyArtifact } from '../src/engine.mjs';
+import { canonicalJson, digestObject, evaluateProject, proposeCapability, transitionTask, validateRegistry, verifyArtifact } from '../src/engine.mjs';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
@@ -107,10 +107,21 @@ describe('WaveRadar Verified Development Engine', () => {
     const result = await evaluateProject({ registry: registry(), testRuns: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'expected-commit' });
     assert.equal(result.capabilities.core.gates[0].test_status, 'NOT_TESTED');
   });
-  it('requires a different independent reviewer and verified artifacts before task acceptance', () => {
-    const task = { status: 'INDEPENDENT_REVIEW', implementer_id: 'agent-1' };
-    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-1', test_attestation_verified: true, acceptance_criteria_verified: true }).reason, 'INDEPENDENT_REVIEWER_REQUIRED');
-    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-2', test_attestation_verified: true, review_attestation_verified: true, acceptance_criteria_verified: true }).accepted, true);
+  it('requires cryptographically signed independent review before task acceptance', () => {
+    const { privateKey: reviewerPrivate, publicKey: reviewerPublic } = generateKeyPairSync('ed25519');
+    const reviewerPem = reviewerPublic.export({ type: 'spki', format: 'pem' }).toString();
+    const trustStore = { 'test-ci-key': publicPem, 'reviewer-2': { public_key: reviewerPem, role: 'independent_reviewer', organization: 'External Lab' } };
+    const commit = 'a'.repeat(40);
+    const testRun = { run_id: 'review-test', status: 'PASS', exit_code: 0, commit, command: 'node --test', test_artifact: { path: 'artifacts/test.tap', sha256: 'b'.repeat(64) } };
+    const task = { task_id: 'core.schema', status: 'INDEPENDENT_REVIEW', implementer_id: 'builder-1', implementer_organization: 'WaveRadar', head_commit: commit, test_run: testRun, test_attestation: signed(testRun) };
+    const reviewedAt = '2026-12-26T12:10:00Z';
+    const reviewSubject = { task_id: task.task_id, reviewer_id: 'reviewer-2', commit, decision: 'ACCEPT', acceptance_criteria_verified: true, test_run_digest: digestObject(testRun), reviewed_at: reviewedAt };
+    const reviewStatement = { ...reviewSubject, algorithm: 'Ed25519', key_id: 'reviewer-2' };
+    const reviewAttestation = { ...reviewStatement, signature: sign(null, Buffer.from(canonicalJson(reviewStatement)), reviewerPrivate).toString('base64') };
+    const actor = { role: 'Independent Reviewer', reviewer_id: 'reviewer-2', reviewed_at: reviewedAt, review_attestation: reviewAttestation };
+    assert.equal(transitionTask(task, 'ACCEPTED', { ...actor, reviewer_id: 'builder-1' }, trustStore).reason, 'INDEPENDENT_REVIEWER_REQUIRED');
+    assert.equal(transitionTask(task, 'ACCEPTED', actor, trustStore).accepted, true);
+    assert.equal(transitionTask(task, 'ACCEPTED', { ...actor, review_attestation: { ...reviewAttestation, decision: 'REJECT' } }, trustStore).reason, 'REVIEW_ATTESTATION_ATTESTATION_SUBJECT_MISMATCH');
     assert.equal(transitionTask({ status: 'IMPLEMENTED' }, 'TESTED', { exit_code: 0, commit: 'abc' }).reason, 'VERIFIED_TEST_ARTIFACT_REQUIRED');
   });
   it('allows capability proposals without activating them', () => {
