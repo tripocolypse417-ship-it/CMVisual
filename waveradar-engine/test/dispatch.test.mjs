@@ -17,7 +17,7 @@ const task = status => ({
   assigned_role: 'Implementation Builder',
   scope: { base_commit: commit, allowed_paths: ['schemas/**','scripts/**'] },
   acceptance_criteria: ['positive fixtures pass','unknown fields fail'],
-  forbidden_actions: ['MERGE','DEPLOY']
+  forbidden_actions: ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT']
 });
 const report = status => ({ engine_version: '1.1.0', operational_eligible: false, development_queue: [task(status)] });
 
@@ -43,5 +43,9 @@ describe('WaveRadar deterministic agent dispatch packet', () => {
     incomplete.development_queue[0].scope.allowed_paths = [];
     const noScope = buildAgentDispatchPacket({ report: incomplete, taskId: task('READY_FOR_AGENT').task_id, promptsMarkdown: prompts });
     assert.equal(noScope.reason, 'TASK_SCOPE_OR_BASE_COMMIT_INVALID');
+    const unsafe = report('READY_FOR_AGENT');
+    unsafe.development_queue[0].forbidden_actions = ['MERGE','DEPLOY'];
+    const missingProhibitions = buildAgentDispatchPacket({ report: unsafe, taskId: task('READY_FOR_AGENT').task_id, promptsMarkdown: prompts });
+    assert.equal(missingProhibitions.reason, 'MANDATORY_SAFETY_PROHIBITIONS_MISSING');
   });
 });
