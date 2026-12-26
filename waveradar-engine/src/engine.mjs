@@ -142,14 +142,14 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
     const status = failures.length ? 'FAIL' : blockers.length ? 'BLOCKED' : 'PASS';
     capabilities[cap.id] = { id: cap.id, name: cap.name, status, gates, blockers: [...new Set(blockers)], failures: [...new Set(failures)], dependencies: dependencyStates, operational_eligible: false };
   }
-  const tasks = planWork({ capabilities: registryCheck.ordered }, capabilities);
+  const tasks = planWork({ capabilities: registryCheck.ordered }, capabilities, targetCommit);
   const summary = Object.values(capabilities).reduce((a, c) => { a[c.status.toLowerCase()]++; return a; }, { pass: 0, blocked: 0, fail: 0 });
   const report = { engine_version: ENGINE_VERSION, registry_errors: [], generated_at: new Date().toISOString(), status: summary.fail ? 'FAIL' : summary.blocked ? 'BLOCKED' : 'PASS', summary, operational_eligible: false, capabilities, development_queue: tasks, policy: { simulations_are_not_field_evidence: true, independent_validation_requires_external_assessor: true, no_automatic_evidence_promotion: true, no_automatic_merge_or_deploy: true } };
   report.report_digest = digestObject({ ...report, generated_at: undefined, report_digest: undefined });
   return report;
 }
 
-export function planWork(registry, states) {
+export function planWork(registry, states, targetCommit = null) {
   const tasks = [];
   for (const cap of registry.capabilities) {
     const state = states[cap.id];
@@ -157,7 +157,10 @@ export function planWork(registry, states) {
     for (const gate of state.gates) {
       if (gate.evidence_status === 'PASS' && gate.test_status === 'PASS') continue;
       const spec = cap.gates.find(g => g.id === gate.gate_id);
-      tasks.push({ task_id: `${cap.id}.${spec.id}`, capability_id: cap.id, gate_id: spec.id, title: spec.remediation, assigned_role: spec.agent_role, status: state.dependencies.some(d => d.status !== 'PASS') ? 'BLOCKED_BY_DEPENDENCY' : 'READY_FOR_AGENT', blocked_by: state.dependencies.filter(d => d.status !== 'PASS').map(d => d.id), acceptance_criteria: spec.acceptance_criteria, required_artifacts: ['commit_sha','changed_files','test_command','exit_code','test_artifact_sha256','reviewer_id','evidence_refs'], forbidden_actions: ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT'] });
+      const dependencyBlocked = state.dependencies.some(d => d.status !== 'PASS');
+      const allowedPaths = spec.allowed_paths ?? [];
+      const taskStatus = dependencyBlocked ? 'BLOCKED_BY_DEPENDENCY' : !targetCommit ? 'BLOCKED_BY_BASE_COMMIT' : !allowedPaths.length ? 'BLOCKED_BY_SCOPE' : 'READY_FOR_AGENT';
+      tasks.push({ task_id: `${cap.id}.${spec.id}`, capability_id: cap.id, gate_id: spec.id, title: spec.remediation, assigned_role: spec.agent_role, status: taskStatus, blocked_by: state.dependencies.filter(d => d.status !== 'PASS').map(d => d.id), scope: { allowed_paths: allowedPaths, base_commit: targetCommit }, acceptance_criteria: spec.acceptance_criteria, required_artifacts: ['commit_sha','changed_files','test_command','exit_code','test_artifact_sha256','reviewer_id','evidence_refs'], forbidden_actions: ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT'] });
     }
   }
   return tasks;
