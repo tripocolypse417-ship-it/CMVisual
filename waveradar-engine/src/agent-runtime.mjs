@@ -10,6 +10,7 @@ function globMatch(path, pattern) {
 export async function validateAgentResult({ task, result, artifactRoot = '.', trustStore = {} }) {
   const errors = [], blockers = [];
   if (!task || !result || result.task_id !== task.task_id) errors.push('TASK_ID_MISMATCH');
+  if (task?.status !== 'READY_FOR_AGENT') blockers.push('TASK_NOT_DISPATCHABLE');
   if (result?.worker_role !== task?.assigned_role) errors.push('WORKER_ROLE_MISMATCH');
   if (!result?.worker_id || !/^[a-f0-9]{40}$/i.test(result?.base_commit ?? '') || !/^[a-f0-9]{40}$/i.test(result?.head_commit ?? '')) errors.push('WORKER_ID_OR_COMMIT_MISSING_OR_INVALID');
   if (result?.base_commit !== task?.scope?.base_commit) errors.push('BASE_COMMIT_MISMATCH');
