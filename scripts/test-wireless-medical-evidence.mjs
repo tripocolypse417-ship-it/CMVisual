@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {classifyResearchEvidence} from "../src/lib/wirelessMedicalEvidence.js";
+const now=1800000000000;
+const base={kind:"wireless",modality:"wifi_csi",authorized:true,sourceId:"sensor",rawEvidenceId:"raw",incidentId:"case",observedAt:now-1000,integrityStatus:"verified"};
+assert.equal(classifyResearchEvidence(base,now).accepted,true);
+assert.equal(classifyResearchEvidence(base,now).diagnosis,false);
+assert.equal(classifyResearchEvidence({...base,authorized:false},now).accepted,false);
+assert.equal(classifyResearchEvidence({...base,modality:"satellite_body_scan"},now).accepted,false);
+assert.equal(classifyResearchEvidence({...base,kind:"physiology",measurement:"blood_pressure",referenceMethod:"cuff"},now).accepted,false);
+assert.equal(classifyResearchEvidence({...base,kind:"physiology",measurement:"respiration_motion"},now).accepted,false);
+assert.equal(classifyResearchEvidence({...base,kind:"physiology",measurement:"respiration_motion",referenceMethod:"reference_belt",simulated:true},now).classification,"simulated");
+console.log("Wireless medical evidence contract assertions passed");

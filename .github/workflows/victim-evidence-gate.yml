@@ -1,0 +1,100 @@
+name: Victim evidence gate
+on:
+  pull_request:
+    paths:
+      - 'src/lib/victimEvidenceGate.js'
+      - 'scripts/test-victim-evidence-gate.mjs'
+      - 'src/lib/victimChallengeLab.js'
+      - 'scripts/test-victim-challenge-lab.mjs'
+      - 'src/lib/activeEvidencePlanner.js'
+      - 'scripts/test-active-evidence-planner.mjs'
+      - 'src/lib/incidentEvidenceLoop.js'
+      - 'scripts/test-incident-evidence-loop.mjs'
+      - 'src/lib/readinessGate.js'
+      - 'scripts/test-readiness-gate.mjs'
+      - 'src/lib/incidentStatusSnapshot.js'
+      - 'scripts/test-incident-status-snapshot.mjs'
+      - 'src/lib/blockerRecoveryController.js'
+      - 'scripts/test-blocker-recovery-controller.mjs'
+      - 'src/lib/recoveryVerification.js'
+      - 'scripts/test-recovery-verification.mjs'
+      - 'src/lib/diagnosticRecoveryAdapter.js'
+      - 'scripts/test-diagnostic-recovery-adapter.mjs'
+      - 'src/lib/wirelessMedicalEvidence.js'
+      - 'scripts/test-wireless-medical-evidence.mjs'
+      - 'src/lib/researchSensorAdapter.js'
+      - 'scripts/test-research-sensor-adapter.mjs'
+      - 'src/lib/guardianChallengeBenchmark.js'
+      - 'scripts/test-guardian-challenge-benchmark.mjs'
+      - 'src/lib/readinessPrivacy.js'
+      - 'src/lib/readinessLocalStore.js'
+      - 'scripts/test-readiness-privacy.mjs'
+      - 'scripts/test-untrusted-ingress-isolation.mjs'
+      - 'src/lib/unifiedIncidentView.js'
+      - 'scripts/test-unified-incident-view.mjs'
+      - 'src/hooks/useSensorBridge.js'
+      - 'src/hooks/useFederatedWorld.js'
+      - '.github/workflows/victim-evidence-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'src/lib/victimEvidenceGate.js'
+      - 'scripts/test-victim-evidence-gate.mjs'
+      - 'src/lib/victimChallengeLab.js'
+      - 'scripts/test-victim-challenge-lab.mjs'
+      - 'src/lib/activeEvidencePlanner.js'
+      - 'scripts/test-active-evidence-planner.mjs'
+      - 'src/lib/incidentEvidenceLoop.js'
+      - 'scripts/test-incident-evidence-loop.mjs'
+      - 'src/lib/readinessGate.js'
+      - 'scripts/test-readiness-gate.mjs'
+      - 'src/lib/incidentStatusSnapshot.js'
+      - 'scripts/test-incident-status-snapshot.mjs'
+      - 'src/lib/blockerRecoveryController.js'
+      - 'scripts/test-blocker-recovery-controller.mjs'
+      - 'src/lib/recoveryVerification.js'
+      - 'scripts/test-recovery-verification.mjs'
+      - 'src/lib/diagnosticRecoveryAdapter.js'
+      - 'scripts/test-diagnostic-recovery-adapter.mjs'
+      - 'src/lib/wirelessMedicalEvidence.js'
+      - 'scripts/test-wireless-medical-evidence.mjs'
+      - 'src/lib/researchSensorAdapter.js'
+      - 'scripts/test-research-sensor-adapter.mjs'
+      - 'src/lib/guardianChallengeBenchmark.js'
+      - 'scripts/test-guardian-challenge-benchmark.mjs'
+      - 'src/lib/readinessPrivacy.js'
+      - 'src/lib/readinessLocalStore.js'
+      - 'scripts/test-readiness-privacy.mjs'
+      - 'scripts/test-untrusted-ingress-isolation.mjs'
+      - 'src/lib/unifiedIncidentView.js'
+      - 'scripts/test-unified-incident-view.mjs'
+      - 'src/hooks/useSensorBridge.js'
+      - 'src/hooks/useFederatedWorld.js'
+      - '.github/workflows/victim-evidence-gate.yml'
+permissions:
+  contents: read
+jobs:
+  evidence-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reject unsupported victim lock evidence
+        run: |
+          node scripts/test-victim-evidence-gate.mjs
+          node scripts/test-victim-challenge-lab.mjs
+          node scripts/test-active-evidence-planner.mjs
+          node scripts/test-incident-evidence-loop.mjs
+          node scripts/test-readiness-gate.mjs
+          node scripts/test-incident-status-snapshot.mjs
+          node scripts/test-blocker-recovery-controller.mjs
+          node scripts/test-recovery-verification.mjs
+          node scripts/test-diagnostic-recovery-adapter.mjs
+          node scripts/test-wireless-medical-evidence.mjs
+          node scripts/test-research-sensor-adapter.mjs
+          node scripts/test-guardian-challenge-benchmark.mjs
+          node scripts/test-readiness-privacy.mjs
+          node scripts/test-untrusted-ingress-isolation.mjs
+          node scripts/test-unified-incident-view.mjs

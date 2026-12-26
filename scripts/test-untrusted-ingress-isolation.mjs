@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const sensor=readFileSync('src/hooks/useSensorBridge.js','utf8');
+const federation=readFileSync('src/hooks/useFederatedWorld.js','utf8');
+assert.match(sensor,/integrityStatus:\s*'unverified'/);
+assert.match(sensor,/authorized:\s*false/);
+assert.match(sensor,/evidenceClass:\s*'UNVERIFIED_EXTERNAL'/);
+assert.match(sensor,/\^wss:/);
+assert.doesNotMatch(sensor,/\^wss\?:/);
+assert.match(federation,/trustedAttestationVerifiedByServer:\s*false/);
+assert.match(federation,/incidentAuthorizationVerifiedByServer:\s*false/);
+assert.match(federation,/evidenceClass:\s*'UNVERIFIED_REMOTE'/);
+assert.match(federation,/trustedAttestationVerifiedByServer === true && e.incidentAuthorizationVerifiedByServer === true/);
+assert.doesNotMatch(federation,/window\.dispatchEvent\(new CustomEvent\('waveradar:team-target-designation'/);
+console.log('Untrusted ingress isolation checks passed');

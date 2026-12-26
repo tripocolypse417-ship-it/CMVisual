@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+import { admitVictimObservation, buildVictimCandidate } from "../src/lib/victimEvidenceGate.js";
+const now = 1800000000000;
+const base = { eventId:"e1",sourceId:"s1",rawEvidenceId:"raw1",modality:"thermal",evidenceClass:"measured",authorized:true,observedAt:now-1000,coordinateFrame:"incident-local",position:[1,2,3],uncertaintyMeters:2,integrityStatus:"verified" };
+assert.equal(admitVictimObservation(base,now).admitted,true);
+for (const change of [{simulated:true},{evidenceClass:"predicted"},{authorized:false},{integrityStatus:"unverified"},{observedAt:now-40000},{uncertaintyMeters:0},{position:null},{rawEvidenceId:null}]) assert.equal(admitVictimObservation({...base,...change},now).admitted,false);
+assert.equal(buildVictimCandidate([base],now).lock,false);
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e2",sourceId:"s2",modality:"radar",independentValidation:"verified"}],now).status,"CORROBORATED_CANDIDATE");
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e2",sourceId:"s2",coordinateFrame:"another"}],now).status,"UNKNOWN");
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e1",sourceId:"s2"}],now).sourceCount,1);
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e3",sourceId:"s3",position:[100,100,100],independentValidation:"verified"}],now).status,"UNKNOWN");
+assert.equal(buildVictimCandidate([base,{...base,eventId:"e4",sourceId:"s4",correlationGroup:"s1",independentValidation:"verified"}],now).status,"CANDIDATE_UNVERIFIED");
+console.log("victim evidence admission: regression assertions passed");

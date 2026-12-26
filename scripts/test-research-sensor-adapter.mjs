@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import {ingestResearchSensorSample} from "../src/lib/researchSensorAdapter.js";
+const now=1800000000000;
+const base={kind:"wireless",modality:"wifi_csi",authorized:true,sourceId:"s",rawEvidenceId:"r",incidentId:"i",observedAt:now-1000,integrityStatus:"verified",unit:"complex_channel_sample",sampleId:"sample",quality:.9,hardwareModel:"compatible-adapter"};
+assert.equal(ingestResearchSensorSample(base,now).accepted,true);
+assert.equal(ingestResearchSensorSample(base,now).clinicalDiagnosis,false);
+assert.equal(ingestResearchSensorSample({...base,unit:"meters"},now).reason,"unit_mismatch");
+assert.equal(ingestResearchSensorSample({...base,hardwareModel:null},now).reason,"hardware_identity_missing");
+assert.equal(ingestResearchSensorSample({...base,quality:1.1},now).accepted,false);
+const physiological={...base,kind:"physiology",measurement:"respiration_motion",unit:"breaths_per_minute",referenceMethod:"reference_belt",value:15};
+assert.equal(ingestResearchSensorSample(physiological,now).accepted,true);
+assert.equal(ingestResearchSensorSample({...physiological,quality:.3},now).accepted,false);
+assert.equal(ingestResearchSensorSample({...physiological,measurement:"blood_pressure",unit:"celsius"},now).accepted,false);
+console.log("Research sensor adapter assertions passed");

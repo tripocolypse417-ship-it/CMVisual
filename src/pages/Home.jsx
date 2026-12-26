@@ -866,6 +866,8 @@ export default function Home() {
           <span className="font-mono text-[9px] text-muted-foreground">WALLSIGHT v2.4.1</span>
           <span className="w-px h-3 bg-border" />
           <span className="font-mono text-[9px] text-muted-foreground hidden sm:block">LIVE SENSOR DATA · DEVICE-DEPENDENT RANGE/RESOLUTION</span>
+          <Link to="/one-click" className="font-mono text-[11px] font-semibold text-emerald-300 hover:text-emerald-100 transition-colors" aria-label="Start one-click WaveRadar readiness check">START ONE-CLICK CHECK</Link>
+          <span className="w-px h-3 bg-border" />
           <Link to="/how-it-works" className="font-mono text-[9px] text-muted-foreground hover:text-primary transition-colors">HOW IT WORKS</Link>
           <span className="w-px h-3 bg-border" />
           <Link to="/about" className="font-mono text-[9px] text-muted-foreground hover:text-primary transition-colors">ABOUT</Link>
