@@ -22,6 +22,7 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
 - Task lifecycle separates implementation and independent review; an implementer cannot accept their own work.
 - Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
+- Provider-neutral system prompts and JSON schemas define task and signed worker-result contracts for seven specialist roles.
 
 ## Evidence semantics
 
