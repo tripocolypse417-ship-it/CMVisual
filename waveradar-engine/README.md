@@ -31,7 +31,7 @@ SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot
 
 The core does not call a hosted AI service. It emits provider-neutral tasks and defines role contracts. A local or separately governed worker can consume a task envelope and return a structured result. This avoids a mandatory dependency on Super, Base44 or any external model provider. Actual autonomous worker execution is not included in v1; the interface and policy are.
 
-Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. The agent-result verifier rejects out-of-scope changes, mismatched base commits, forbidden actions, missing test artifacts and untrusted test attestations. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
+Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. The agent-result verifier requires a trusted worker signature keyed to the worker identity and binds it to the exact task result; it rejects out-of-scope changes, mismatched base/head commits, forbidden actions, missing test artifacts, and untrusted test attestations. A task that is still dependency-blocked cannot be dispatched. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
 
 ## Security boundaries
 
