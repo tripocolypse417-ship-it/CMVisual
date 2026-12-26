@@ -25,7 +25,7 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
 - Task lifecycle separates implementation and independent review; acceptance requires a CI-signed test run plus a separate reviewer signature bound to the exact task, commit, test digest and review time.
 - Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
-- Provider-neutral system prompts and JSON schemas define task and signed worker-result contracts for seven specialist roles.
+- Provider-neutral prompts now cover every capability-gate specialty plus architecture, evidence audit, test design, implementation, independent review, validation and release governance.
 - Deterministic dispatch-packet builder turns an eligible task into a repeatable, role-specific handoff packet with a content digest; it refuses blocked or unscoped work and does not call an external model.
 
 ## Evidence semantics
