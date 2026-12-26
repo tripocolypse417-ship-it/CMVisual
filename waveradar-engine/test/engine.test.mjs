@@ -36,7 +36,7 @@ describe('WaveRadar Verified Development Engine', () => {
     const { root, artifact } = await fixture(t);
     for (const observed_at of ['2026-12-26T12:00:00', '2026-02-30T12:00:00Z']) {
       const payload = { evidence_id: 'bad-time', capability_id: 'core', gate_id: 'schema', evidence_class: 'MEASURED', artifact, observed_at, method: 'controlled-test', source_ref: 'ci://run/1', owner_organization: 'WaveRadar' };
-      const result = await evaluateProject({ registry: registry(), evidence: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem } });
+      const result = await evaluateProject({ registry: registry(), evidence: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } } });
       assert.equal(result.capabilities.core.gates[0].evidence_status, 'BLOCKED');
       assert.equal(result.capabilities.core.gates[0].evidence_reason, 'VALID_OBSERVATION_TIME_REQUIRED');
     }
@@ -47,7 +47,7 @@ describe('WaveRadar Verified Development Engine', () => {
     const evidence = { ...evidencePayload, attestation: signed(evidencePayload) };
     const runPayload = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', command: 'node --test', test_artifact: artifact };
     const testRun = { ...runPayload, attestation: signed(runPayload) };
-    const result = await evaluateProject({ registry: registry(), evidence: [evidence], testRuns: [testRun], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
+    const result = await evaluateProject({ registry: registry(), evidence: [evidence], testRuns: [testRun], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } }, targetCommit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
     assert.equal(result.capabilities.core.status, 'PASS');
     assert.equal(result.capabilities.scene.status, 'BLOCKED');
     assert.equal(result.operational_eligible, false);
@@ -56,7 +56,7 @@ describe('WaveRadar Verified Development Engine', () => {
     const { root, artifact } = await fixture(t);
     const { privateKey: assessorPrivate, publicKey: assessorPublic } = generateKeyPairSync('ed25519');
     const assessorPem = assessorPublic.export({ type: 'spki', format: 'pem' }).toString();
-    const assessorTrust = { 'test-ci-key': publicPem, 'assessor-1': { public_key: assessorPem, role: 'independent_assessor', organization: 'External Lab' } };
+    const assessorTrust = { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' }, 'assessor-1': { public_key: assessorPem, role: 'independent_assessor', organization: 'External Lab' } };
     const p = { evidence_id: 'independent-1', capability_id: 'scene', gate_id: 'spatial', evidence_class: 'INDEPENDENTLY_VALIDATED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'pre-registered spatial trial', source_ref: 'lab://trial/1', owner_organization: 'WaveRadar', independent_assessor: 'assessor-1', assessor_organization: 'External Lab' };
     const statement = { ...p, algorithm: 'Ed25519', key_id: 'assessor-1' };
     const evidence = { ...statement, attestation: { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), assessorPrivate).toString('base64') } };
@@ -72,7 +72,7 @@ describe('WaveRadar Verified Development Engine', () => {
   it('does not allow simulated evidence to satisfy independent field validation', async t => {
     const { root, artifact } = await fixture(t);
     const p = { evidence_id: 'sim', capability_id: 'scene', gate_id: 'spatial', evidence_class: 'SIMULATED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'simulation', source_ref: 'fixture://sim', owner_organization: 'WaveRadar', independent_assessor: 'self', assessor_organization: 'WaveRadar' };
-    const result = await evaluateProject({ registry: registry(), evidence: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem } });
+    const result = await evaluateProject({ registry: registry(), evidence: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } } });
     assert.equal(result.capabilities.scene.gates[0].evidence_status, 'BLOCKED');
     assert.equal(result.capabilities.scene.operational_eligible, false);
   });
@@ -86,7 +86,7 @@ describe('WaveRadar Verified Development Engine', () => {
     const { root, artifact } = await fixture(t);
     for (const exitCode of [undefined, 1]) {
       const payload = { run_id: 'incomplete-' + String(exitCode), capability_id: 'core', gate_id: 'schema', status: 'PASS', ...(exitCode === undefined ? {} : { exit_code: exitCode }), commit: 'a'.repeat(40), command: 'node --test', test_artifact: artifact };
-      const result = await evaluateProject({ registry: registry(), testRuns: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'a'.repeat(40) });
+      const result = await evaluateProject({ registry: registry(), testRuns: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } }, targetCommit: 'a'.repeat(40) });
       assert.equal(result.capabilities.core.gates[0].test_status, 'FAIL');
     }
   });
@@ -95,22 +95,22 @@ describe('WaveRadar Verified Development Engine', () => {
     const commit = 'a'.repeat(40);
     const passing = { run_id: 'pass', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit, command: 'node --test', test_artifact: artifact };
     const failing = { run_id: 'fail', capability_id: 'core', gate_id: 'schema', status: 'FAIL', exit_code: 1, commit, command: 'node --test', test_artifact: artifact };
-    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, { ...failing, attestation: signed(failing) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: commit });
+    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, { ...failing, attestation: signed(failing) }], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } }, targetCommit: commit });
     assert.equal(result.capabilities.core.gates[0].test_status, 'FAIL');
     const blocked = { run_id: 'blocked', capability_id: 'core', gate_id: 'schema', status: 'BLOCKED', commit, command: 'node --test' };
-    const mixed = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, blocked], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: commit });
+    const mixed = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, blocked], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } }, targetCommit: commit });
     assert.equal(mixed.capabilities.core.gates[0].test_status, 'BLOCKED');
   });
   it('refuses test attestations from a different commit', async t => {
     const { root, artifact } = await fixture(t);
     const p = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'other-commit', command: 'node --test', test_artifact: artifact };
-    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'expected-commit' });
+    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' } }, targetCommit: 'expected-commit' });
     assert.equal(result.capabilities.core.gates[0].test_status, 'NOT_TESTED');
   });
   it('requires cryptographically signed independent review before task acceptance', () => {
     const { privateKey: reviewerPrivate, publicKey: reviewerPublic } = generateKeyPairSync('ed25519');
     const reviewerPem = reviewerPublic.export({ type: 'spki', format: 'pem' }).toString();
-    const trustStore = { 'test-ci-key': publicPem, 'reviewer-2': { public_key: reviewerPem, role: 'independent_reviewer', organization: 'External Lab' } };
+    const trustStore = { 'test-ci-key': { public_key: publicPem, role: 'ci_attestor', organization: 'WaveRadar CI' }, 'reviewer-2': { public_key: reviewerPem, role: 'independent_reviewer', organization: 'External Lab' } };
     const commit = 'a'.repeat(40);
     const testRun = { run_id: 'review-test', status: 'PASS', exit_code: 0, commit, command: 'node --test', test_artifact: { path: 'artifacts/test.tap', sha256: 'b'.repeat(64) } };
     const task = { task_id: 'core.schema', status: 'INDEPENDENT_REVIEW', implementer_id: 'builder-1', implementer_organization: 'WaveRadar', head_commit: commit, test_run: testRun, test_attestation: signed(testRun) };
