@@ -19,27 +19,34 @@ async function setup(t) {
   await writeFile(join(root, 'artifacts/test.tap'), bytes);
   return { root, artifact: { path: 'artifacts/test.tap', sha256: createHash('sha256').update(bytes).digest('hex') } };
 }
-const task = { task_id: 'evidence_ingestion.event_contract', assigned_role: 'Implementation Builder', scope: { base_commit: 'a'.repeat(40), allowed_paths: ['src/lib/**'] }, forbidden_actions: ['MERGE','DEPLOY'] };
+const task = () => ({ task_id: 'evidence_ingestion.event_contract', status: 'READY_FOR_AGENT', assigned_role: 'Implementation Builder', scope: { base_commit: 'a'.repeat(40), allowed_paths: ['src/lib/**'] }, forbidden_actions: ['MERGE','DEPLOY'] });
 function result(artifact) {
   const testRun = { run_id: 'run-1', status: 'PASS', exit_code: 0, commit: 'b'.repeat(40), command: 'node --test', artifact };
-  const payload = { task_id: task.task_id, worker_id: 'builder-1', worker_role: 'Implementation Builder', base_commit: 'a'.repeat(40), head_commit: 'b'.repeat(40), changed_files: ['src/lib/dataContract.js'], performed_actions: [], test_runs: [{ ...testRun, attestation: signed(testRun) }] };
+  const payload = { task_id: 'evidence_ingestion.event_contract', worker_id: 'builder-1', worker_role: 'Implementation Builder', base_commit: 'a'.repeat(40), head_commit: 'b'.repeat(40), changed_files: ['src/lib/dataContract.js'], performed_actions: [], test_runs: [{ ...testRun, attestation: signed(testRun) }] };
   return { ...payload, attestation: signed(payload, 'builder-1') };
 }
 
 describe('WaveRadar agent result boundary', () => {
   it('accepts only a scoped patch with exact commits and a trusted test artifact', async t => {
     const { root, artifact } = await setup(t);
-    const report = await validateAgentResult({ task, result: result(artifact), artifactRoot: root, trustStore });
+    const report = await validateAgentResult({ task: task(), result: result(artifact), artifactRoot: root, trustStore });
     assert.equal(report.status, 'PASS');
     assert.equal(report.accepted_for_review, true);
     assert.equal(report.merge_authorized, false);
+  });
+  it('does not execute a task that is still blocked by prerequisites', async t => {
+    const { root, artifact } = await setup(t);
+    const blockedTask = { ...task(), status: 'BLOCKED_BY_DEPENDENCY' };
+    const report = await validateAgentResult({ task: blockedTask, result: result(artifact), artifactRoot: root, trustStore });
+    assert.equal(report.status, 'BLOCKED');
+    assert.ok(report.blockers.includes('TASK_NOT_DISPATCHABLE'));
   });
   it('rejects out-of-scope file changes and forbidden actions', async t => {
     const { root, artifact } = await setup(t);
     const candidate = result(artifact);
     candidate.changed_files.push('src/pages/Home.jsx');
     candidate.performed_actions.push('DEPLOY');
-    const report = await validateAgentResult({ task, result: candidate, artifactRoot: root, trustStore });
+    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore });
     assert.equal(report.status, 'FAIL');
     assert.ok(report.errors.some(e => e.includes('CHANGED_FILE_OUTSIDE_SCOPE')));
     assert.ok(report.errors.includes('FORBIDDEN_ACTION_REPORTED:DEPLOY'));
@@ -47,7 +54,7 @@ describe('WaveRadar agent result boundary', () => {
   it('blocks mismatched base commits and untrusted test attestations', async t => {
     const { root, artifact } = await setup(t);
     const candidate = result(artifact); candidate.base_commit = 'c'.repeat(40);
-    const report = await validateAgentResult({ task, result: candidate, artifactRoot: root, trustStore: {} });
+    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore: {} });
     assert.equal(report.status, 'FAIL');
     assert.ok(report.errors.includes('BASE_COMMIT_MISMATCH'));
   });
