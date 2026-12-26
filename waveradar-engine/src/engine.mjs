@@ -191,15 +191,23 @@ export function planWork(registry, states, targetCommit = null) {
 }
 
 const TASK_TRANSITIONS = { READY_FOR_AGENT: ['IN_PROGRESS','BLOCKED'], IN_PROGRESS: ['IMPLEMENTED','BLOCKED'], IMPLEMENTED: ['TESTED','BLOCKED'], TESTED: ['INDEPENDENT_REVIEW','BLOCKED'], INDEPENDENT_REVIEW: ['ACCEPTED','IMPLEMENTED','BLOCKED'], ACCEPTED: [], BLOCKED: ['READY_FOR_AGENT'] };
-export function transitionTask(task, nextStatus, actor) {
+export function transitionTask(task, nextStatus, actor, trustStore = {}) {
   if (!TASK_TRANSITIONS[task.status]?.includes(nextStatus)) return { accepted: false, reason: 'INVALID_TASK_STATE_TRANSITION' };
   if (nextStatus === 'IN_PROGRESS' && actor?.role !== task.assigned_role) return { accepted: false, reason: 'ASSIGNED_AGENT_ROLE_REQUIRED' };
   if (nextStatus === 'ACCEPTED') {
     if (actor?.role !== 'Independent Reviewer' || !actor?.reviewer_id || actor.reviewer_id === task.implementer_id) return { accepted: false, reason: 'INDEPENDENT_REVIEWER_REQUIRED' };
-    if (!actor.test_attestation_verified || !actor.review_attestation_verified || !actor.acceptance_criteria_verified) return { accepted: false, reason: 'ACCEPTANCE_EVIDENCE_INCOMPLETE' };
+    if (!task.task_id || !/^[a-f0-9]{40}$/i.test(task.head_commit ?? '') || !task.test_run || !task.test_attestation || !actor.review_attestation) return { accepted: false, reason: 'SIGNED_REVIEW_PACKAGE_REQUIRED' };
+    if (task.test_run.commit !== task.head_commit || task.test_run.status !== 'PASS' || task.test_run.exit_code !== 0 || !task.test_run.test_artifact?.path || !/^[a-f0-9]{64}$/i.test(task.test_run.test_artifact?.sha256 ?? '')) return { accepted: false, reason: 'VERIFIED_TEST_RUN_REQUIRED' };
+    const testCheck = verifyAttestation(task.test_attestation, trustStore, task.test_run);
+    if (testCheck.status !== 'PASS') return { accepted: false, reason: 'TEST_ATTESTATION_' + testCheck.reason };
+    if (actor.review_attestation.key_id !== actor.reviewer_id || !isRfc3339(actor.reviewed_at)) return { accepted: false, reason: 'REVIEWER_IDENTITY_OR_TIME_INVALID' };
+    const reviewSubject = { task_id: task.task_id, reviewer_id: actor.reviewer_id, commit: task.head_commit, decision: 'ACCEPT', acceptance_criteria_verified: true, test_run_digest: digestObject(task.test_run), reviewed_at: actor.reviewed_at };
+    const reviewCheck = verifyAttestation(actor.review_attestation, trustStore, reviewSubject);
+    if (reviewCheck.status !== 'PASS') return { accepted: false, reason: 'REVIEW_ATTESTATION_' + reviewCheck.reason };
+    if (reviewCheck.identity?.role !== 'independent_reviewer' || !reviewCheck.identity?.organization || reviewCheck.identity.organization === task.implementer_organization) return { accepted: false, reason: 'REVIEWER_TRUST_ANCHOR_NOT_INDEPENDENT' };
   }
   if (nextStatus === 'TESTED' && (!actor?.test_artifact_verified || !actor?.test_attestation_verified || actor?.exit_code !== 0 || !actor?.commit)) return { accepted: false, reason: 'VERIFIED_TEST_ARTIFACT_REQUIRED' };
-  return { accepted: true, task: { ...task, status: nextStatus, ...(nextStatus === 'ACCEPTED' ? { reviewer_id: actor.reviewer_id, accepted_at: actor.reviewed_at ?? null } : {}) } };
+  return { accepted: true, task: { ...task, status: nextStatus, ...(nextStatus === 'ACCEPTED' ? { reviewer_id: actor.reviewer_id, reviewer_organization: trustStore[actor.reviewer_id].organization, accepted_at: actor.reviewed_at, accepted_commit: task.head_commit } : {}) } };
 }
 
 export function proposeCapability(registry, proposal) {
