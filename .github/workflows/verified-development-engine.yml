@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Run verified engine tests
-        run: node --test --test-reporter=tap waveradar-engine/test/*.test.mjs > verified-engine-tests.tap
+        run: node --test --test-reporter=tap waveradar-engine/test/*.test.mjs > verified-engine-tests.tap 2>&1 || { cat verified-engine-tests.tap; exit 1; }
       - name: Audit canonical data contract
         run: npm run audit:data
       - name: Test array and timeline boundaries
