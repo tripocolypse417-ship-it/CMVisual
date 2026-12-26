@@ -53,13 +53,19 @@ jobs:
         run: |
           node waveradar-engine/src/dispatch-cli.mjs waveradar-engine-project-report.json evidence_ingestion.event_contract waveradar-engine/agents/prompts.md waveradar-agent-task.json
           node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('waveradar-agent-task.json','utf8')); if(p.status!=='READY_TO_DISPATCH'||p.packet.task.status!=='READY_FOR_AGENT'||p.packet.non_negotiable_controls.merge_authorized!==false||p.packet.non_negotiable_controls.deploy_authorized!==false||!/^[a-f0-9]{64}$/.test(p.packet_sha256)) process.exit(1);"
-      - name: Exercise durable agent scheduler end-to-end
+      - name: Exercise durable authenticated agent scheduler end-to-end
         run: |
           ROLE=$(node -e "const r=require('./waveradar-engine-project-report.json'); console.log(r.development_queue.find(t=>t.status==='READY_FOR_AGENT').assigned_role)")
-          node waveradar-engine/src/scheduler-cli.mjs claim waveradar-engine-project-report.json ci-scheduler-worker "$ROLE" waveradar-agent-ledger.jsonl 90000 waveradar-agent-claim.private.json
+          node --input-type=module -e "import {generateKeyPairSync,sign,randomBytes} from 'node:crypto'; import {writeFileSync} from 'node:fs'; import {canonicalJson} from './waveradar-engine/src/engine.mjs'; const id='ci-scheduler-worker'; const {publicKey,privateKey}=generateKeyPairSync('ed25519'); const subject={algorithm:'Ed25519',key_id:id,worker_id:id,requested_role:process.env.WORKER_ROLE,nonce:randomBytes(32).toString('hex'),requested_at:new Date().toISOString()}; const proof={...subject,signature:sign(null,Buffer.from(canonicalJson(subject)),privateKey).toString('base64')}; writeFileSync('ci-worker-proof.json',JSON.stringify(proof)); writeFileSync('ci-worker-trust.json',JSON.stringify({[id]:{public_key:publicKey.export({type:'spki',format:'pem'}),role:'implementation_builder',organization:'Ephemeral CI Test Identity'}}));" 
+        env:
+          WORKER_ROLE: ${{ env.WORKER_ROLE }}
+      - name: Claim and submit a bounded worker proposal
+        run: |
+          ROLE=$(node -e "const r=require('./waveradar-engine-project-report.json'); console.log(r.development_queue.find(t=>t.status==='READY_FOR_AGENT').assigned_role)")
+          node waveradar-engine/src/scheduler-cli.mjs claim waveradar-engine-project-report.json ci-scheduler-worker "$ROLE" waveradar-agent-ledger.jsonl 90000 waveradar-agent-claim.private.json ci-worker-proof.json ci-worker-trust.json
           node waveradar-engine/src/scheduler-cli.mjs proposal waveradar-agent-claim.private.json bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb waveradar-agent-ledger.jsonl
-          node --input-type=module -e "import {verifyLedger} from './waveradar-engine/src/ledger.mjs'; const r=await verifyLedger('waveradar-agent-ledger.jsonl'); if(r.status!=='PASS'||r.records.length!==2||r.records[1].record_type!=='AGENT_TASK_RESULT_RECORDED'||r.records[1].payload.review_status!=='AWAITING_AUTHORITATIVE_DIFF_AND_CI') process.exit(1);"
-          rm -f waveradar-agent-claim.private.json
+          node --input-type=module -e "import {verifyLedger} from './waveradar-engine/src/ledger.mjs'; const r=await verifyLedger('waveradar-agent-ledger.jsonl'); if(r.status!=='PASS'||r.records.length!==2||r.records[0].payload.worker_nonce_sha256?.length!==64||r.records[1].record_type!=='AGENT_TASK_RESULT_RECORDED'||r.records[1].payload.review_status!=='AWAITING_AUTHORITATIVE_DIFF_AND_CI') process.exit(1);"
+          rm -f waveradar-agent-claim.private.json ci-worker-proof.json ci-worker-trust.json
       - name: Upload inspectable test and project reports
         uses: actions/upload-artifact@v4
         with:
