@@ -11,8 +11,13 @@ export async function validateAgentResult({ task, result, artifactRoot = '.', tr
   const errors = [], blockers = [];
   if (!task || !result || result.task_id !== task.task_id) errors.push('TASK_ID_MISMATCH');
   if (result?.worker_role !== task?.assigned_role) errors.push('WORKER_ROLE_MISMATCH');
-  if (!result?.worker_id || !result?.base_commit || !result?.head_commit) errors.push('WORKER_ID_OR_COMMIT_MISSING');
+  if (!result?.worker_id || !/^[a-f0-9]{40}$/i.test(result?.base_commit ?? '') || !/^[a-f0-9]{40}$/i.test(result?.head_commit ?? '')) errors.push('WORKER_ID_OR_COMMIT_MISSING_OR_INVALID');
   if (result?.base_commit !== task?.scope?.base_commit) errors.push('BASE_COMMIT_MISMATCH');
+  const { attestation: workerAttestation, ...workerSubject } = result ?? {};
+  if (workerAttestation?.key_id !== result?.worker_id) errors.push('WORKER_IDENTITY_KEY_MISMATCH');
+  const workerCheck = verifyAttestation(workerAttestation, trustStore, workerSubject);
+  if (workerCheck.status === 'FAIL') errors.push(workerCheck.reason);
+  else if (workerCheck.status !== 'PASS') blockers.push(workerCheck.reason);
   const allowed = task?.scope?.allowed_paths ?? [];
   if (!allowed.length) blockers.push('TASK_SCOPE_NOT_CONFIGURED');
   if (!Array.isArray(result?.changed_files) || !result.changed_files.length) errors.push('CHANGED_FILES_MISSING');
