@@ -1,0 +1,35 @@
+name: WaveRadar Verified Test Mirror
+
+on:
+  pull_request:
+    paths:
+      - 'src/lib/verifiedTestMirror.js'
+      - 'src/lib/verifiedTestMirror.test.js'
+      - 'scripts/run-verified-test-mirror.mjs'
+      - 'test/fixtures/verified-test-mirror/**'
+      - 'docs/WAVERADAR_VERIFIED_TEST_MIRROR_V1.md'
+      - '.github/workflows/verified-test-mirror.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verified-test-mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Run mirror regression tests
+        run: node --test src/lib/verifiedTestMirror.test.js
+      - name: Evaluate committed simulated fixture
+        run: node scripts/run-verified-test-mirror.mjs test/fixtures/verified-test-mirror/simulated-observation.jsonl artifacts/verified-test-mirror-report.json
+      - name: Upload mirror report
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-test-mirror-report
+          path: artifacts/verified-test-mirror-report.json
+          if-no-files-found: error
