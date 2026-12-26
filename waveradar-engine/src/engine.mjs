@@ -146,7 +146,7 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
           if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else sawBlockedRun = true; continue; }
           const { attestation, ...subject } = run;
           const attestationCheck = verifyAttestation(attestation, trustStore, subject);
-          if (attestationCheck.status === 'PASS') sawVerifiedPass = true;
+          if (attestationCheck.status === 'PASS' && attestationCheck.identity?.role === 'ci_attestor') sawVerifiedPass = true;
           else if (attestationCheck.status === 'FAIL') sawMatchingFailure = true;
           else sawBlockedRun = true;
         }
@@ -199,7 +199,7 @@ export function transitionTask(task, nextStatus, actor, trustStore = {}) {
     if (!task.task_id || !/^[a-f0-9]{40}$/i.test(task.head_commit ?? '') || !task.test_run || !task.test_attestation || !actor.review_attestation) return { accepted: false, reason: 'SIGNED_REVIEW_PACKAGE_REQUIRED' };
     if (task.test_run.commit !== task.head_commit || task.test_run.status !== 'PASS' || task.test_run.exit_code !== 0 || !task.test_run.test_artifact?.path || !/^[a-f0-9]{64}$/i.test(task.test_run.test_artifact?.sha256 ?? '')) return { accepted: false, reason: 'VERIFIED_TEST_RUN_REQUIRED' };
     const testCheck = verifyAttestation(task.test_attestation, trustStore, task.test_run);
-    if (testCheck.status !== 'PASS') return { accepted: false, reason: 'TEST_ATTESTATION_' + testCheck.reason };
+    if (testCheck.status !== 'PASS' || testCheck.identity?.role !== 'ci_attestor') return { accepted: false, reason: 'TRUSTED_CI_TEST_ATTESTATION_REQUIRED' };
     if (actor.review_attestation.key_id !== actor.reviewer_id || !isRfc3339(actor.reviewed_at)) return { accepted: false, reason: 'REVIEWER_IDENTITY_OR_TIME_INVALID' };
     const reviewSubject = { task_id: task.task_id, reviewer_id: actor.reviewer_id, commit: task.head_commit, decision: 'ACCEPT', acceptance_criteria_verified: true, test_run_digest: digestObject(task.test_run), reviewed_at: actor.reviewed_at };
     const reviewCheck = verifyAttestation(actor.review_attestation, trustStore, reviewSubject);
