@@ -50,7 +50,7 @@ describe('WaveRadar agent result boundary', () => {
     const candidate = result(artifact);
     candidate.changed_files.push('src/pages/Home.jsx');
     candidate.performed_actions.push('DEPLOY');
-    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore });
+    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore, authoritativeDiff: diff(['src/lib/dataContract.js','src/pages/Home.jsx']) });
     assert.equal(report.status, 'FAIL');
     assert.ok(report.errors.some(e => e.includes('CHANGED_FILE_OUTSIDE_SCOPE')));
     assert.ok(report.errors.includes('FORBIDDEN_ACTION_REPORTED:DEPLOY'));
