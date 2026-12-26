@@ -134,18 +134,25 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
       if (gate.requires_test) {
         testStatus = 'NOT_TESTED';
         let sawMatchingFailure = false;
+        let sawBlockedRun = false;
+        let sawVerifiedPass = false;
         for (const run of testCandidates) {
           if (!targetCommit || run.commit !== targetCommit) continue;
           if (run.status === 'FAIL' || (run.status === 'PASS' && run.exit_code !== 0)) { sawMatchingFailure = true; continue; }
-          if (run.status !== 'PASS' || run.exit_code !== 0 || !/^[a-f0-9]{40}$/i.test(run.commit ?? '') || !run.command || !run.test_artifact?.path || !/^[a-f0-9]{64}$/i.test(run.test_artifact?.sha256 ?? '')) continue;
+          if (run.status === 'NOT_TESTED') continue;
+          if (run.status !== 'PASS') { sawBlockedRun = true; continue; }
+          if (run.exit_code !== 0 || !/^[a-f0-9]{40}$/i.test(run.commit ?? '') || !run.command || !run.test_artifact?.path || !/^[a-f0-9]{64}$/i.test(run.test_artifact?.sha256 ?? '')) { sawBlockedRun = true; continue; }
           const artifactCheck = await verifyArtifact(artifactRoot, run.test_artifact);
-          if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED'; continue; }
+          if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else sawBlockedRun = true; continue; }
           const { attestation, ...subject } = run;
           const attestationCheck = verifyAttestation(attestation, trustStore, subject);
-          if (attestationCheck.status === 'PASS') { testStatus = 'PASS'; break; }
-          if (attestationCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED';
+          if (attestationCheck.status === 'PASS') sawVerifiedPass = true;
+          else if (attestationCheck.status === 'FAIL') sawMatchingFailure = true;
+          else sawBlockedRun = true;
         }
         if (sawMatchingFailure) testStatus = 'FAIL';
+        else if (sawBlockedRun) testStatus = 'BLOCKED';
+        else if (sawVerifiedPass) testStatus = 'PASS';
       }
       if (evidenceStatus === 'FAIL' || testStatus === 'FAIL') failures.push(gate.id);
       else if (evidenceStatus !== 'PASS' || testStatus !== 'PASS') blockers.push(gate.id);
