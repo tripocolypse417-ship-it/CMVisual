@@ -17,8 +17,10 @@ export function buildAgentDispatchPacket({ report, taskId, promptsMarkdown }) {
   const task = report.development_queue.find(item => item.task_id === taskId);
   if (!task) return { status: 'BLOCKED', reason: 'TASK_NOT_FOUND' };
   if (task.status !== 'READY_FOR_AGENT') return { status: 'BLOCKED', reason: 'TASK_NOT_READY:' + task.status };
-  if (!/^[a-f0-9]{40}$/i.test(task.scope?.base_commit ?? '') || !Array.isArray(task.scope?.allowed_paths) || !task.scope.allowed_paths.length) return { status: 'BLOCKED', reason: 'TASK_SCOPE_OR_BASE_COMMIT_INVALID' };
+  if (!/^[a-f0-9]{40}$/i.test(task.scope?.base_commit ?? '') || !Array.isArray(task.scope?.allowed_paths) || !task.scope.allowed_paths.length || task.scope.allowed_paths.some(path => typeof path !== 'string' || !path || path.startsWith('/') || path.includes('\\') || path.split('/').includes('..'))) return { status: 'BLOCKED', reason: 'TASK_SCOPE_OR_BASE_COMMIT_INVALID' };
   if (!Array.isArray(task.acceptance_criteria) || !task.acceptance_criteria.length) return { status: 'BLOCKED', reason: 'ACCEPTANCE_CRITERIA_MISSING' };
+  const requiredForbidden = ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT'];
+  if (!Array.isArray(task.forbidden_actions) || requiredForbidden.some(action => !task.forbidden_actions.includes(action))) return { status: 'BLOCKED', reason: 'MANDATORY_SAFETY_PROHIBITIONS_MISSING' };
   const sections = extractSections(promptsMarkdown);
   const shared = sections['Shared instructions for every role'];
   const rolePrompt = sections[task.assigned_role];
