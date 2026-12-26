@@ -33,6 +33,13 @@ describe('WaveRadar append-only evidence ledger', () => {
     await writeFile(path, [lines[1], lines[0]].join('\n') + '\n');
     assert.equal((await verifyLedger(path)).reason, 'LEDGER_SEQUENCE_MISMATCH');
   });
+  it('rejects timestamps without an explicit timezone or with impossible dates', async t => {
+    const root = await mkdtemp(join(tmpdir(), 'waveradar-ledger-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const path = join(root, 'events.jsonl');
+    await assert.rejects(() => appendLedgerRecord(path, 'EVIDENCE_REGISTERED', { evidence_id: 'e1' }, '2026-12-26T12:00:00'), /LEDGER_TIMESTAMP_INVALID/);
+    await assert.rejects(() => appendLedgerRecord(path, 'EVIDENCE_REGISTERED', { evidence_id: 'e1' }, '2026-02-30T12:00:00Z'), /LEDGER_TIMESTAMP_INVALID/);
+  });
   it('fails closed when a concurrent writer lock exists', async t => {
     const root = await mkdtemp(join(tmpdir(), 'waveradar-ledger-'));
     t.after(() => rm(root, { recursive: true, force: true }));
