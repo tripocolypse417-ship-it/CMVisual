@@ -53,6 +53,13 @@ jobs:
         run: |
           node waveradar-engine/src/dispatch-cli.mjs waveradar-engine-project-report.json evidence_ingestion.event_contract waveradar-engine/agents/prompts.md waveradar-agent-task.json
           node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('waveradar-agent-task.json','utf8')); if(p.status!=='READY_TO_DISPATCH'||p.packet.task.status!=='READY_FOR_AGENT'||p.packet.non_negotiable_controls.merge_authorized!==false||p.packet.non_negotiable_controls.deploy_authorized!==false||!/^[a-f0-9]{64}$/.test(p.packet_sha256)) process.exit(1);"
+      - name: Exercise durable agent scheduler end-to-end
+        run: |
+          ROLE=$(node -e "const r=require('./waveradar-engine-project-report.json'); console.log(r.development_queue.find(t=>t.status==='READY_FOR_AGENT').assigned_role)")
+          node waveradar-engine/src/scheduler-cli.mjs claim waveradar-engine-project-report.json ci-scheduler-worker "$ROLE" waveradar-agent-ledger.jsonl 90000 waveradar-agent-claim.private.json
+          node waveradar-engine/src/scheduler-cli.mjs proposal waveradar-agent-claim.private.json bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb waveradar-agent-ledger.jsonl
+          node --input-type=module -e "import {verifyLedger} from './waveradar-engine/src/ledger.mjs'; const r=await verifyLedger('waveradar-agent-ledger.jsonl'); if(r.status!=='PASS'||r.records.length!==2||r.records[1].record_type!=='AGENT_TASK_RESULT_RECORDED'||r.records[1].payload.review_status!=='AWAITING_AUTHORITATIVE_DIFF_AND_CI') process.exit(1);"
+          rm -f waveradar-agent-claim.private.json
       - name: Upload inspectable test and project reports
         uses: actions/upload-artifact@v4
         with:
@@ -61,4 +68,5 @@ jobs:
             verified-engine-tests.tap
             waveradar-engine-project-report.json
             waveradar-agent-task.json
+            waveradar-agent-ledger.jsonl
           if-no-files-found: error
