@@ -119,7 +119,7 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
         let sawMatchingFailure = false;
         for (const run of testCandidates) {
           if (!targetCommit || run.commit !== targetCommit) continue;
-          if (run.status === 'FAIL' || run.exit_code !== 0) { sawMatchingFailure = true; continue; }
+          if (run.status === 'FAIL' || (run.status === 'PASS' && run.exit_code !== 0)) { sawMatchingFailure = true; continue; }
           if (run.status !== 'PASS' || run.exit_code !== 0 || !/^[a-f0-9]{40}$/i.test(run.commit ?? '') || !run.command || !run.test_artifact?.path || !/^[a-f0-9]{64}$/i.test(run.test_artifact?.sha256 ?? '')) continue;
           const artifactCheck = await verifyArtifact(artifactRoot, run.test_artifact);
           if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED'; continue; }
