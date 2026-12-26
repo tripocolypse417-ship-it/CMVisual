@@ -46,6 +46,10 @@ describe('durable WaveRadar agent task scheduler', () => {
     unsafe.development_queue[0].forbidden_actions = ['MERGE'];
     const refused = await claimNextTask({ report: unsafe, workerId: 'builder', workerRole: 'Implementation Builder', ledgerPath });
     assert.equal(refused.status, 'NO_ELIGIBLE_TASK');
+    const traversal = report();
+    traversal.development_queue[0].scope.allowed_paths = ['../../.github/workflows/**'];
+    const unsafeScope = await claimNextTask({ report: traversal, workerId: 'builder', workerRole: 'Implementation Builder', ledgerPath });
+    assert.equal(unsafeScope.status, 'NO_ELIGIBLE_TASK');
   });
 
   it('expires and safely reassigns a lease without accepting stale worker results', async t => {
