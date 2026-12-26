@@ -1,0 +1,35 @@
+name: WaveRadar Verified Development Engine
+
+on:
+  pull_request:
+    paths:
+      - 'waveradar-engine/**'
+      - '.github/workflows/verified-development-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run deterministic engine tests
+        run: node --test --test-reporter=tap waveradar-engine/test/*.test.mjs > waveradar-engine-test-results.tap
+      - name: Evaluate empty example (BLOCKED is expected)
+        run: |
+          node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json waveradar-engine-project-report.json
+          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('waveradar-engine-project-report.json','utf8')); if(r.status!=='BLOCKED') process.exit(1); if(r.operational_eligible!==false) process.exit(1);"
+      - name: Upload test and project reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveradar-verified-development-engine
+          path: |
+            waveradar-engine-test-results.tap
+            waveradar-engine-project-report.json
+          if-no-files-found: error
