@@ -66,6 +66,12 @@ const validEnvelope = {
   evidence: { raw_payload_ref: null, raw_payload_sha256: null, retention_class: 'RESEARCH', redaction_applied: true }
 };
 assert.deepEqual(validateJsonSchema(validEnvelope, envelopeSchema), []);
+const missingPayloadData = structuredClone(validEnvelope);
+delete missingPayloadData.payload.data;
+assert.ok(validateJsonSchema(missingPayloadData, envelopeSchema).some(e => e.path === '$.payload.data' && e.code === 'REQUIRED'));
+const wrongPayloadType = structuredClone(validEnvelope);
+wrongPayloadType.payload.data = [];
+assert.ok(validateJsonSchema(wrongPayloadType, envelopeSchema).some(e => e.path === '$.payload.data' && e.code === 'TYPE_MISMATCH'));
 const unknownTopLevel = structuredClone(validEnvelope);
 unknownTopLevel.operationally_validated = true;
 assert.ok(validateJsonSchema(unknownTopLevel, envelopeSchema).some(e => e.code === 'ADDITIONAL_PROPERTY'));
