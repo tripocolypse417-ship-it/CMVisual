@@ -25,11 +25,15 @@ function result(artifact) {
   const payload = { task_id: 'evidence_ingestion.event_contract', worker_id: 'builder-1', worker_role: 'Implementation Builder', base_commit: 'a'.repeat(40), head_commit: 'b'.repeat(40), changed_files: ['src/lib/dataContract.js'], performed_actions: [], test_runs: [{ ...testRun, attestation: signed(testRun) }] };
   return { ...payload, attestation: signed(payload, 'builder-1') };
 }
+function diff(files = ['src/lib/dataContract.js']) {
+  const subject = { base_commit: 'a'.repeat(40), head_commit: 'b'.repeat(40), base_is_ancestor: true, changed_files: files };
+  return { ...subject, attestation: signed(subject) };
+}
 
 describe('WaveRadar agent result boundary', () => {
   it('accepts only a scoped patch with exact commits and a trusted test artifact', async t => {
     const { root, artifact } = await setup(t);
-    const report = await validateAgentResult({ task: task(), result: result(artifact), artifactRoot: root, trustStore });
+    const report = await validateAgentResult({ task: task(), result: result(artifact), artifactRoot: root, trustStore, authoritativeDiff: diff() });
     assert.equal(report.status, 'PASS');
     assert.equal(report.accepted_for_review, true);
     assert.equal(report.merge_authorized, false);
@@ -51,10 +55,23 @@ describe('WaveRadar agent result boundary', () => {
     assert.ok(report.errors.some(e => e.includes('CHANGED_FILE_OUTSIDE_SCOPE')));
     assert.ok(report.errors.includes('FORBIDDEN_ACTION_REPORTED:DEPLOY'));
   });
+  it('blocks self-reported changed-file lists without a signed authoritative diff', async t => {
+    const { root, artifact } = await setup(t);
+    const candidate = result(artifact);
+    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore });
+    assert.equal(report.status, 'BLOCKED');
+    assert.ok(report.blockers.includes('AUTHORITATIVE_DIFF_REQUIRED'));
+  });
+  it('rejects a worker that omits a file from the authoritative diff', async t => {
+    const { root, artifact } = await setup(t);
+    const report = await validateAgentResult({ task: task(), result: result(artifact), artifactRoot: root, trustStore, authoritativeDiff: diff(['src/lib/dataContract.js','src/lib/hidden-change.js']) });
+    assert.equal(report.status, 'FAIL');
+    assert.ok(report.errors.includes('WORKER_CHANGED_FILES_DO_NOT_MATCH_AUTHORITATIVE_DIFF'));
+  });
   it('blocks mismatched base commits and untrusted test attestations', async t => {
     const { root, artifact } = await setup(t);
     const candidate = result(artifact); candidate.base_commit = 'c'.repeat(40);
-    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore: {} });
+    const report = await validateAgentResult({ task: task(), result: candidate, artifactRoot: root, trustStore: {}, authoritativeDiff: diff() });
     assert.equal(report.status, 'FAIL');
     assert.ok(report.errors.includes('BASE_COMMIT_MISMATCH'));
   });
