@@ -88,5 +88,8 @@ const invalidDigest = structuredClone(validEnvelope);
 invalidDigest.evidence.raw_payload_sha256 = 'not-a-sha256';
 assert.ok(validateJsonSchema(invalidDigest, envelopeSchema).some(e => e.code === 'PATTERN_MISMATCH'));
 assert.throws(() => validateJsonSchema({}, { type: 'object', unsupportedKeyword: true }), /UNSUPPORTED_SCHEMA_KEYWORD/);
+const unsupportedOptionalBranch = structuredClone(envelopeSchema);
+unsupportedOptionalBranch.properties.spatial.patternProperties = {};
+assert.throws(() => validateJsonSchema(validEnvelope, unsupportedOptionalBranch), /UNSUPPORTED_SCHEMA_KEYWORD/);
 
 console.log('WaveRadar timestamp/evidence + canonical envelope contract tests: PASS');
