@@ -65,7 +65,7 @@ describe('WaveRadar Verified Development Engine', () => {
   it('requires a different independent reviewer and verified artifacts before task acceptance', () => {
     const task = { status: 'INDEPENDENT_REVIEW', implementer_id: 'agent-1' };
     assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-1', test_attestation_verified: true, acceptance_criteria_verified: true }).reason, 'INDEPENDENT_REVIEWER_REQUIRED');
-    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-2', test_attestation_verified: true, acceptance_criteria_verified: true }).accepted, true);
+    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-2', test_attestation_verified: true, review_attestation_verified: true, acceptance_criteria_verified: true }).accepted, true);
     assert.equal(transitionTask({ status: 'IMPLEMENTED' }, 'TESTED', { exit_code: 0, commit: 'abc' }).reason, 'VERIFIED_TEST_ARTIFACT_REQUIRED');
   });
   it('allows capability proposals without activating them', () => {
