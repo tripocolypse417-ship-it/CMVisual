@@ -1,5 +1,6 @@
 package com.waveradar.app;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.hardware.Sensor;
@@ -7,6 +8,9 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.os.SystemClock;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.annotation.CapacitorPlugin;
@@ -16,9 +20,12 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 
-@CapacitorPlugin(name = "WaveRadarSensors")
+@CapacitorPlugin(name = "WaveRadarSensors", permissions = {
+  @Permission(alias = "wifiState", strings = { Manifest.permission.ACCESS_WIFI_STATE })
+})
 public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListener {
   private SensorManager sensorManager;
+  private WifiManager wifiManager;
   private final Map<Integer, float[]> latest = new HashMap<>();
   private final Map<Integer, Long> sensorTimestamps = new HashMap<>();
   private final Map<Integer, Long> sampleReceiptTimes = new HashMap<>();
@@ -29,6 +36,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
   @Override
   public void load() {
     sensorManager = (SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+    wifiManager = (WifiManager) getContext().getApplicationContext().getSystemService(Context.WIFI_SERVICE);
     registerSensors();
   }
 
@@ -112,6 +120,7 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     addMeasurement(measurements, Sensor.TYPE_PRESSURE, "barometer");
     addMeasurement(measurements, Sensor.TYPE_LIGHT, "ambientLight");
     addMeasurement(measurements, Sensor.TYPE_PROXIMITY, "proximity");
+    addWifiLinkMeasurement(measurements);
     out.put("measurements", measurements);
     out.put("lastSensorAt", lastSensorTimestamp == 0L ? null : lastSensorTimestamp);
     out.put("evidenceClass", "MEASURED");
@@ -162,6 +171,8 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     o.put("androidSensorManager", sensorManager != null);
     o.put("androidGnss", getContext().getPackageManager().hasSystemFeature(PackageManager.FEATURE_LOCATION_GPS));
     o.put("androidWifiRtt", hasWifiRtt());
+    o.put("wifiLinkMetrics", wifiManager != null);
+    o.put("wifiCsiCapture", "NOT_EXPOSED_BY_CURRENT_ADAPTER");
     o.put("uwb", hasFeature("android.hardware.uwb"));
     o.put("camera", hasFeature(PackageManager.FEATURE_CAMERA_ANY));
     o.put("arcoreDepth", false);
@@ -199,6 +210,40 @@ public class WaveRadarSensorsPlugin extends Plugin implements SensorEventListene
     long receivedAt = sampleReceiptTimes.getOrDefault(type, 0L);
     status.put("sampleReceivedAt", receivedAt == 0L ? org.json.JSONObject.NULL : receivedAt);
     target.put(name, status);
+  }
+
+  /**
+   * Records only the phone's current Wi-Fi link diagnostics. RSSI, frequency,
+   * and link speed describe the phone-to-access-point link; they are NOT target
+   * range, human detection, CSI, or through-wall measurements.
+   */
+  private void addWifiLinkMeasurement(JSObject target) {
+    if (wifiManager == null) return;
+    try {
+      if (!wifiManager.isWifiEnabled()) return;
+      WifiInfo info = wifiManager.getConnectionInfo();
+      if (info == null) return;
+      JSObject item = new JSObject();
+      boolean hasValue = false;
+      int rssi = info.getRssi();
+      int frequency = info.getFrequency();
+      int linkSpeed = info.getLinkSpeed();
+      if (rssi > -127 && rssi < 0) { item.put("rssiDbm", rssi); hasValue = true; }
+      if (frequency > 0) { item.put("frequencyMhz", frequency); hasValue = true; }
+      if (linkSpeed > 0) { item.put("linkSpeedMbps", linkSpeed); hasValue = true; }
+      if (!hasValue) return;
+      long now = System.currentTimeMillis();
+      item.put("timestamp", now);
+      item.put("sampleReceivedAt", now);
+      item.put("source", "Android WifiManager current association");
+      item.put("sourceClockDomain", "UNIX_EPOCH_MILLISECONDS");
+      item.put("evidenceClass", "MEASURED");
+      item.put("measurementScope", "CURRENT_LINK_QUALITY_NOT_TARGET_RANGE_OR_CSI");
+      target.put("wifiLink", item);
+    } catch (RuntimeException unavailable) {
+      // Wi-Fi may be disabled, disconnected, permission-restricted, or OEM-limited.
+      // Absence is retained as unavailable; no synthetic sample is substituted.
+    }
   }
 
   private boolean hasWifiRtt() {
