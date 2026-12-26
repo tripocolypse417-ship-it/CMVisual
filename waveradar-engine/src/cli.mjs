@@ -1,0 +1,23 @@
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import { evaluateProject } from './engine.mjs';
+
+const [inputPath, outputPath] = process.argv.slice(2);
+if (!inputPath) {
+  process.stderr.write('Usage: node waveradar-engine/src/cli.mjs <project-input.json> [report.json]\n');
+  process.exit(2);
+}
+const input = JSON.parse(await readFile(resolve(inputPath), 'utf8'));
+const readJson = async (inline, path) => inline ?? (path ? JSON.parse(await readFile(resolve(path), 'utf8')) : []);
+const registry = await readJson(input.registry, input.registry_path);
+const evidence = await readJson(input.evidence, input.evidence_path);
+const testRuns = await readJson(input.test_runs, input.test_runs_path);
+const report = await evaluateProject({ registry, evidence, testRuns, artifactRoot: resolve(input.artifact_root ?? '.'), trustStore: input.trust_store ?? {}, targetCommit: input.target_commit ?? null });
+const output = JSON.stringify(report, null, 2) + '\n';
+if (outputPath) {
+  const target = resolve(outputPath);
+  await mkdir(resolve(target, '..'), { recursive: true });
+  await writeFile(target, output, 'utf8');
+}
+process.stdout.write(output);
+if (report.status === 'FAIL') process.exitCode = 1;
