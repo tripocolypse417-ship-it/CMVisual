@@ -7,6 +7,7 @@ A provider-neutral, evidence-governed development control plane. It runs locally
 ```bash
 node --test waveradar-engine/test/*.test.mjs
 node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json waveradar-engine/artifacts/project-report.json
+node waveradar-engine/src/dispatch-cli.mjs waveradar-engine/artifacts/project-report.json evidence_ingestion.event_contract waveradar-engine/agents/prompts.md waveradar-engine/artifacts/agent-task.json
 ```
 
 The empty example deliberately reports BLOCKED because no evidence, test-run attestations or trust anchors have been supplied. That is the correct result, not a failure of the engine.
