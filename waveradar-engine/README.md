@@ -16,7 +16,8 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Capability graph with explicit prerequisite edges and gate definitions.
 - Evidence input containing class, source, method, observation time, immutable artifact reference and digest, plus signed attestation.
 - Artifact verifier re-hashes files from a bounded root and rejects traversal and symlink escape.
-- Ed25519 attestation verifier checks signatures against a separately provisioned trust store. An evidence record cannot trust its own key.
+- Ed25519 attestation verifier checks signatures against a separately provisioned trust store and binds the signature to the exact evidence/test-run subject. An evidence record cannot reuse a valid signature for altered metadata.
+- Append-only JSONL evidence ledger with a hash chain, sequence checks, single-writer lock and tamper detection; this is tamper-evident, not WORM storage or a digital signature.
 - Test-run verifier requires successful exit, exact target commit, a re-hashed test artifact and trusted signature.
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
 - Task lifecycle separates implementation and independent review; an implementer cannot accept their own work.
@@ -33,5 +34,7 @@ The core does not call a hosted AI service. It emits provider-neutral tasks and 
 Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. A different reviewer identity must independently rerun the relevant checks before acceptance.
 
 ## Security boundaries
+
+The ledger can be selected through `ledger_path` in the project input; its evidence and test-run records are replayed only after the full chain verifies. A stale writer lock requires operator investigation; do not delete it while a writer may still be active.
 
 The trust store is empty by default. Public trust anchors must be provisioned through a separately reviewed process; private signing keys must never be committed. The engine does not generate trust in its own results. It performs no production writes, merge, deployment, submission, purchase, evidence deletion or equipment control.
