@@ -8,8 +8,14 @@ const REQUIRED_FORBIDDEN = ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_
 async function withSchedulerLock(ledgerPath, operation) {
   const lockPath = ledgerPath + '.scheduler.lock';
   let handle;
-  try { handle = await open(lockPath, 'wx', 0o600); }
-  catch { throw new Error('SCHEDULER_BUSY_OR_STALE_LOCK'); }
+  for (let attempt = 0; attempt < 250; attempt += 1) {
+    try { handle = await open(lockPath, 'wx', 0o600); break; }
+    catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+  }
+  if (!handle) throw new Error('SCHEDULER_BUSY_OR_STALE_LOCK');
   try { return await operation(); }
   finally {
     await handle?.close();
