@@ -23,7 +23,7 @@ export async function verifyArtifact(root, artifact) {
     const rel = relative(rootReal, targetReal);
     if (rel.startsWith('..') || isAbsolute(rel)) return { status: 'FAIL', reason: 'ARTIFACT_SYMLINK_ESCAPES_ROOT' };
     const bytes = await readFile(targetReal), actual = sha256(bytes);
-    return actual === artifact.sha256 ? { status: 'PASS', sha256: actual, bytes: bytes.length } : { status: 'FAIL', reason: 'ARTIFACT_DIGEST_MISMATCH', expected: artifact.sha256, actual };
+    return actual === String(artifact.sha256).toLowerCase() ? { status: 'PASS', sha256: actual, bytes: bytes.length } : { status: 'FAIL', reason: 'ARTIFACT_DIGEST_MISMATCH', expected: artifact.sha256, actual };
   } catch (error) {
     return { status: 'BLOCKED', reason: error.code === 'ENOENT' ? 'ARTIFACT_MISSING' : error.message };
   }
@@ -118,8 +118,8 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
         testStatus = 'NOT_TESTED';
         let sawMatchingFailure = false;
         for (const run of testCandidates) {
-          if (targetCommit && run.commit !== targetCommit) continue;
-          if (run.status === 'FAIL' || run.exit_code !== 0) { sawMatchingFailure = true; continue; }
+          if (!targetCommit || run.commit !== targetCommit) continue;
+          if (run.status === 'FAIL' || (Number.isInteger(run.exit_code) && run.exit_code !== 0)) { sawMatchingFailure = true; continue; }
           if (run.status !== 'PASS' || !run.commit || !run.command || !run.test_artifact?.path || !run.test_artifact?.sha256) continue;
           const artifactCheck = await verifyArtifact(artifactRoot, run.test_artifact);
           if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED'; continue; }
