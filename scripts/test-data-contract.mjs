@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { validateJsonSchema } from './waveradar-json-schema-validator.mjs';
 import { normalizeObservation, normalizePrediction, normalizeState, DATA_STATE, EVIDENCE_CLASS } from '../src/lib/dataContract.js';
 
 const now = Date.parse('2026-10-09T18:00:00.000Z');
@@ -51,4 +53,40 @@ const prediction = normalizePrediction({ id: 'forecast-1', observedAt: currentIs
 assert.equal(prediction.evidenceClass, EVIDENCE_CLASS.PREDICTED);
 assert.equal(current.evidenceClass, EVIDENCE_CLASS.MEASURED);
 
-console.log('WaveRadar timestamp/evidence regression tests: PASS');
+// Canonical event-envelope JSON Schema is executable and rejects unknown fields.
+const envelopeSchema = JSON.parse(fs.readFileSync('schemas/waveradar-event-envelope-v1.schema.json', 'utf8'));
+const validEnvelope = {
+  event_id: '123e4567-e89b-42d3-a456-426614174000',
+  schema_version: '1.0.0',
+  event_type: 'OBSERVATION',
+  source: { source_id: 'fixture-source', source_type: 'SIMULATED_FIXTURE', adapter_id: 'contract-test', adapter_version: '1.0.0' },
+  timing: { observed_at: '2026-12-26T12:00:00Z', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-26T12:00:01Z', clock_uncertainty_ms: 0 },
+  provenance: { evidence_class: 'SIMULATED', integrity_state: 'UNASSESSED', collection_method: 'deterministic contract fixture', limitations: ['Not a physical measurement'] },
+  payload: { payload_schema: 'test.observation.v1', data: { value: 1 } },
+  evidence: { raw_payload_ref: null, raw_payload_sha256: null, retention_class: 'RESEARCH', redaction_applied: true }
+};
+assert.deepEqual(validateJsonSchema(validEnvelope, envelopeSchema), []);
+const unknownTopLevel = structuredClone(validEnvelope);
+unknownTopLevel.operationally_validated = true;
+assert.ok(validateJsonSchema(unknownTopLevel, envelopeSchema).some(e => e.code === 'ADDITIONAL_PROPERTY'));
+const unknownNested = structuredClone(validEnvelope);
+unknownNested.source.unregistered_sensor_claim = 'verified';
+assert.ok(validateJsonSchema(unknownNested, envelopeSchema).some(e => e.path === '$.source.unregistered_sensor_claim'));
+const invalidUuid = structuredClone(validEnvelope);
+invalidUuid.event_id = 'not-a-uuid';
+assert.ok(validateJsonSchema(invalidUuid, envelopeSchema).some(e => e.code === 'UUID_FORMAT'));
+const timezoneFree = structuredClone(validEnvelope);
+timezoneFree.timing.observed_at = '2026-12-26T12:00:00';
+assert.ok(validateJsonSchema(timezoneFree, envelopeSchema).some(e => e.code === 'DATE_TIME_FORMAT'));
+const negativeUncertainty = structuredClone(validEnvelope);
+negativeUncertainty.timing.clock_uncertainty_ms = -1;
+assert.ok(validateJsonSchema(negativeUncertainty, envelopeSchema).some(e => e.path === '$.timing.clock_uncertainty_ms' && e.code === 'MINIMUM'));
+const duplicateParents = structuredClone(validEnvelope);
+duplicateParents.provenance.parent_event_ids = ['123e4567-e89b-42d3-a456-426614174000','123e4567-e89b-42d3-a456-426614174000'];
+assert.ok(validateJsonSchema(duplicateParents, envelopeSchema).some(e => e.code === 'DUPLICATE_ITEMS'));
+const invalidDigest = structuredClone(validEnvelope);
+invalidDigest.evidence.raw_payload_sha256 = 'not-a-sha256';
+assert.ok(validateJsonSchema(invalidDigest, envelopeSchema).some(e => e.code === 'PATTERN_MISMATCH'));
+assert.throws(() => validateJsonSchema({}, { type: 'object', unsupportedKeyword: true }), /UNSUPPORTED_SCHEMA_KEYWORD/);
+
+console.log('WaveRadar timestamp/evidence + canonical envelope contract tests: PASS');
