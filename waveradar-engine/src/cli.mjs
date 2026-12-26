@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { evaluateProject } from './engine.mjs';
+import { digestObject, evaluateProject } from './engine.mjs';
 import { verifyLedger } from './ledger.mjs';
 
 const [inputPath, outputPath] = process.argv.slice(2);
@@ -24,7 +24,10 @@ if (input.ledger_path) {
   testRuns = [...testRuns, ...ledgerVerification.records.filter(r => r.record_type === 'TEST_RUN_RECORDED').map(r => r.payload)];
 }
 const report = await evaluateProject({ registry, evidence, testRuns, artifactRoot: resolve(input.artifact_root ?? '.'), trustStore: input.trust_store ?? {}, targetCommit: input.target_commit ?? null });
-if (ledgerVerification) report.ledger = { status: ledgerVerification.status, records: ledgerVerification.records.length, head_hash: ledgerVerification.head_hash };
+if (ledgerVerification) {
+  report.ledger = { status: ledgerVerification.status, records: ledgerVerification.records.length, head_hash: ledgerVerification.head_hash };
+  report.report_digest = digestObject({ ...report, generated_at: undefined, report_digest: undefined });
+}
 const output = JSON.stringify(report, null, 2) + '\n';
 if (outputPath) {
   const target = resolve(outputPath);
