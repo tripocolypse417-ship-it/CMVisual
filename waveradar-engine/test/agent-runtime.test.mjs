@@ -55,6 +55,13 @@ describe('WaveRadar agent result boundary', () => {
     assert.ok(report.errors.some(e => e.includes('CHANGED_FILE_OUTSIDE_SCOPE')));
     assert.ok(report.errors.includes('FORBIDDEN_ACTION_REPORTED:DEPLOY'));
   });
+  it('does not let a trusted key cross agent roles', async t => {
+    const { root, artifact } = await setup(t);
+    const wrongRoleTrust = { ...trustStore, 'builder-1': { ...trustStore['builder-1'], role: 'independent_reviewer' } };
+    const report = await validateAgentResult({ task: task(), result: result(artifact), artifactRoot: root, trustStore: wrongRoleTrust, authoritativeDiff: diff() });
+    assert.equal(report.status, 'BLOCKED');
+    assert.ok(report.blockers.includes('WORKER_ROLE_TRUST_ANCHOR_REQUIRED'));
+  });
   it('blocks self-reported changed-file lists without a signed authoritative diff', async t => {
     const { root, artifact } = await setup(t);
     const candidate = result(artifact);
