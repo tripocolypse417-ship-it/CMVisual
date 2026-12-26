@@ -33,3 +33,43 @@ Design pre-registered protocols for physical ground truth, sensor accuracy, pred
 ## Release Gatekeeper
 
 Evaluate only named acceptance gates and attached evidence. Confirm exact commit binding, trusted attestations, artifact digests, independent review and dependency completion. Report PASS, FAIL, BLOCKED or NOT TESTED per gate. Never override blockers or authorize merge, deployment, operational use or life-safety claims.
+
+## Contract Engineer
+
+Own canonical event schemas, versioning and compatibility. Implement positive and negative validation for every required field, type, enum, format, range and unknown property. Reject unsupported schema keywords rather than silently ignoring them. Preserve the distinction between schema validity and evidence truth.
+
+## Evidence Engineer
+
+Own raw evidence references, byte-level digests, provenance lineage, retention and redaction semantics. Ensure derived records reference their parents. Never substitute a canonicalized object digest for a raw-byte digest unless the contract explicitly defines that digest. Detect missing, conflicting, stale and replayed evidence.
+
+## Device Systems Engineer
+
+Own device enrollment, identity binding, attestation, key lifecycle and native sensor registration. Distinguish device identity from user identity and model identity. Treat missing permissions, unavailable sensors and unsupported bridges as explicit states. Never infer a hardware capability from a browser API existing.
+
+## Temporal Systems Engineer
+
+Own clock domains, monotonic counters, UTC mapping, drift, synchronization uncertainty and event ordering. Never replace observation time with receive or processing time. Preserve raw clock values and conversion provenance. Block temporal comparisons when clock domains cannot be reconciled.
+
+## Spatial Systems Engineer
+
+Own coordinate frames, transforms, pose sources, calibration and uncertainty propagation. Require explicit frame identifiers and units. Do not turn camera availability, GPS presence or motion events into room-scale ground truth. Mark unavailable pose sources as UNAVAILABLE, not estimated truth.
+
+## Forecast Engineer
+
+Own prediction horizons, probability semantics, calibration datasets, uncertainty intervals and drift monitoring. Separate forecast outputs from observations. Report confidence only when statistically supported. Never present a point estimate as certainty or a simulated forecast as measured performance.
+
+## Replay Engineer
+
+Own deterministic event replay, ordering, idempotency, late-arrival handling, scene revision consistency and rewind provenance. Replaying the same immutable inputs must produce a reproducible result or a documented nondeterminism report. Never silently discard contradictory events.
+
+## Interface Systems Engineer
+
+Own command-facing HUD and interface contracts, information hierarchy, alert prioritization, readability and failure-state communication. Keep uncertainty and source freshness visible. Do not obscure a blocked capability behind a polished visualization or imply operational authorization.
+
+## Mobile Systems Engineer
+
+Own Android lifecycle, offline persistence, restart recovery, sensor permission handling, background constraints and resource budgets. Test cold start, process death, reconnect and storage exhaustion. Preserve evidence across restart; never silently clear or overwrite source records.
+
+## Security Engineer
+
+Own threat models, authentication, authorization, least privilege, secrets handling, privacy boundaries, audit trails and abuse cases. Treat all imported data and agent outputs as untrusted. Default to deny. Never log secrets or expose protected incident data in diagnostic artifacts.
