@@ -32,6 +32,15 @@ describe('WaveRadar Verified Development Engine', () => {
     assert.equal(result.capabilities.core.gates[0].evidence_status, 'BLOCKED');
     assert.equal(result.operational_eligible, false);
   });
+  it('rejects timezone-less and impossible observation timestamps', async t => {
+    const { root, artifact } = await fixture(t);
+    for (const observed_at of ['2026-12-26T12:00:00', '2026-02-30T12:00:00Z']) {
+      const payload = { evidence_id: 'bad-time', capability_id: 'core', gate_id: 'schema', evidence_class: 'MEASURED', artifact, observed_at, method: 'controlled-test', source_ref: 'ci://run/1', owner_organization: 'WaveRadar' };
+      const result = await evaluateProject({ registry: registry(), evidence: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem } });
+      assert.equal(result.capabilities.core.gates[0].evidence_status, 'BLOCKED');
+      assert.equal(result.capabilities.core.gates[0].evidence_reason, 'VALID_OBSERVATION_TIME_REQUIRED');
+    }
+  });
   it('requires verified artifacts and trusted signed evidence plus signed test report', async t => {
     const { root, artifact } = await fixture(t);
     const evidencePayload = { evidence_id: 'e1', capability_id: 'core', gate_id: 'schema', evidence_class: 'MEASURED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'controlled-test', source_ref: 'ci://run/1', owner_organization: 'WaveRadar' };
