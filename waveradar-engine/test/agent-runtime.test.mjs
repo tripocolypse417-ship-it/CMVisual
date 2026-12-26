@@ -7,9 +7,10 @@ import { describe, it } from 'node:test';
 import { canonicalJson } from '../src/engine.mjs';
 import { validateAgentResult } from '../src/agent-runtime.mjs';
 
-const { privateKey, publicKey } = generateKeyPairSync('ed25519');
-const trustStore = { 'agent-ci': publicKey.export({ type: 'spki', format: 'pem' }).toString() };
-const signed = subject => { const statement = { ...subject, algorithm: 'Ed25519', key_id: 'agent-ci' }; return { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), privateKey).toString('base64') }; };
+const { privateKey: testPrivate, publicKey: testPublic } = generateKeyPairSync('ed25519');
+const { privateKey: workerPrivate, publicKey: workerPublic } = generateKeyPairSync('ed25519');
+const trustStore = { 'agent-ci': testPublic.export({ type: 'spki', format: 'pem' }).toString(), 'builder-1': workerPublic.export({ type: 'spki', format: 'pem' }).toString() };
+const signed = (subject, keyId = 'agent-ci') => { const key = keyId === 'builder-1' ? workerPrivate : testPrivate; const statement = { ...subject, algorithm: 'Ed25519', key_id: keyId }; return { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), key).toString('base64') }; };
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'waveradar-agent-'));
   t.after(() => rm(root, { recursive: true, force: true }));
@@ -18,10 +19,11 @@ async function setup(t) {
   await writeFile(join(root, 'artifacts/test.tap'), bytes);
   return { root, artifact: { path: 'artifacts/test.tap', sha256: createHash('sha256').update(bytes).digest('hex') } };
 }
-const task = { task_id: 'evidence_ingestion.event_contract', assigned_role: 'Implementation Builder', scope: { base_commit: 'base123', allowed_paths: ['src/lib/**'] }, forbidden_actions: ['MERGE','DEPLOY'] };
+const task = { task_id: 'evidence_ingestion.event_contract', assigned_role: 'Implementation Builder', scope: { base_commit: 'a'.repeat(40), allowed_paths: ['src/lib/**'] }, forbidden_actions: ['MERGE','DEPLOY'] };
 function result(artifact) {
-  const run = { run_id: 'run-1', status: 'PASS', exit_code: 0, commit: 'head123', command: 'node --test', artifact };
-  return { task_id: task.task_id, worker_id: 'builder-1', worker_role: 'Implementation Builder', base_commit: 'base123', head_commit: 'head123', changed_files: ['src/lib/dataContract.js'], performed_actions: [], test_runs: [{ ...run, attestation: signed(run) }] };
+  const testRun = { run_id: 'run-1', status: 'PASS', exit_code: 0, commit: 'b'.repeat(40), command: 'node --test', artifact };
+  const payload = { task_id: task.task_id, worker_id: 'builder-1', worker_role: 'Implementation Builder', base_commit: 'a'.repeat(40), head_commit: 'b'.repeat(40), changed_files: ['src/lib/dataContract.js'], performed_actions: [], test_runs: [{ ...testRun, attestation: signed(testRun) }] };
+  return { ...payload, attestation: signed(payload, 'builder-1') };
 }
 
 describe('WaveRadar agent result boundary', () => {
@@ -44,7 +46,7 @@ describe('WaveRadar agent result boundary', () => {
   });
   it('blocks mismatched base commits and untrusted test attestations', async t => {
     const { root, artifact } = await setup(t);
-    const candidate = result(artifact); candidate.base_commit = 'wrong-base';
+    const candidate = result(artifact); candidate.base_commit = 'c'.repeat(40);
     const report = await validateAgentResult({ task, result: candidate, artifactRoot: root, trustStore: {} });
     assert.equal(report.status, 'FAIL');
     assert.ok(report.errors.includes('BASE_COMMIT_MISMATCH'));
