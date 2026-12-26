@@ -46,7 +46,15 @@ Every worker result must include task ID, worker identity, base and head commits
 - Requires the task report to keep `operational_eligible=false` and requires all mandatory prohibited actions to be present.
 - Uses the existing hash-chained JSONL ledger. The ledger is tamper-evident, not WORM or externally signed storage.
 
-The scheduler coordinates work; it does not run arbitrary worker code, trust model output, execute tests, approve changes, merge branches or deploy. A proposal must still pass the signed authoritative-diff, exact-commit CI, artifact and independent-review gates in `agent-runtime.mjs` and `engine.mjs`.
+The scheduler coordinates work; it does not run arbitrary worker code, trust model output, execute tests, approve changes, merge branches or deploy.
+
+CLI examples:
+```sh
+npm run agent:scheduler -- claim project-report.json builder-01 "Implementation Builder" agent-ledger.jsonl 900000 private-claim.json
+npm run agent:scheduler -- proposal private-claim.json <64-character-proposal-sha256> agent-ledger.jsonl
+npm run agent:scheduler -- release private-claim.json agent-ledger.jsonl
+```
+Keep the claim receipt private: it contains a short-lived bearer token. The ledger stores only its SHA-256 digest. A proposal receipt is not code acceptance; the authoritative diff, trusted CI evidence and independent reviewer are still mandatory. A proposal must still pass the signed authoritative-diff, exact-commit CI, artifact and independent-review gates in `agent-runtime.mjs` and `engine.mjs`.
 
 The agent-result verifier requires a trusted worker signature keyed to the worker identity and a separate CI-signed authoritative Git diff. The diff must prove the assigned base is an ancestor of the exact head commit, and its changed-file set must exactly match the worker's report; omissions and out-of-scope files are rejected. It also rejects forbidden actions, missing test artifacts and test attestations not signed by a role-bound CI attestor. A task that is still dependency-blocked cannot be dispatched. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
 
