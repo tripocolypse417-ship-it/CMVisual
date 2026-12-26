@@ -1,0 +1,37 @@
+# WaveRadar Verified Development Engine
+
+A provider-neutral, evidence-governed development control plane. It runs locally with Node.js built-ins and can be mirrored in CI. It is not a production control plane and cannot authorize field operations.
+
+## Run
+
+```bash
+node --test waveradar-engine/test/*.test.mjs
+node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json waveradar-engine/artifacts/project-report.json
+```
+
+The empty example deliberately reports BLOCKED because no evidence, test-run attestations or trust anchors have been supplied. That is the correct result, not a failure of the engine.
+
+## Architecture
+
+- Capability graph with explicit prerequisite edges and gate definitions.
+- Evidence input containing class, source, method, observation time, immutable artifact reference and digest, plus signed attestation.
+- Artifact verifier re-hashes files from a bounded root and rejects traversal and symlink escape.
+- Ed25519 attestation verifier checks signatures against a separately provisioned trust store. An evidence record cannot trust its own key.
+- Test-run verifier requires successful exit, exact target commit, a re-hashed test artifact and trusted signature.
+- Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
+- Task lifecycle separates implementation and independent review; an implementer cannot accept their own work.
+- Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
+
+## Evidence semantics
+
+SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot satisfy independent spatial accuracy or calibration. MEASURED is not automatically VERIFIED: a gate also requires the specified provenance, artifact, attestation and test conditions. INDEPENDENTLY_VALIDATED requires a different assessor organization and a signed artifact attestation. A digest proves artifact consistency, not truth or sensor accuracy. A passing software gate does not establish physical accuracy, independent ground truth, operational readiness or life-safety certification.
+
+## Agent execution model
+
+The core does not call a hosted AI service. It emits provider-neutral tasks and defines role contracts. A local or separately governed worker can consume a task envelope and return a structured result. This avoids a mandatory dependency on Super, Base44 or any external model provider. Actual autonomous worker execution is not included in v1; the interface and policy are.
+
+Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. A different reviewer identity must independently rerun the relevant checks before acceptance.
+
+## Security boundaries
+
+The trust store is empty by default. Public trust anchors must be provisioned through a separately reviewed process; private signing keys must never be committed. The engine does not generate trust in its own results. It performs no production writes, merge, deployment, submission, purchase, evidence deletion or equipment control.
