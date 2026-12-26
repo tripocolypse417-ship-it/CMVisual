@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Camera, Wifi, Radio, Activity, MapPin, Navigation, Crosshair,
   UserRound, Mic, Gauge, Sun, Compass, Smartphone, Eye, Battery,
@@ -97,6 +97,7 @@ export default function DaredevilVisionHUD({
   workspaceMode = 'live',
 }) {
   const target = selectedDetection || null;
+  const [mobilePanel, setMobilePanel] = useState('target');
   const isLocked = lockedTrackId != null && target && String(lockedTrackId) === String(target.trackId ?? target.id);
   const confidence = pct(target?.confidence);
   const evidence = String(target?.evidenceClass || target?.evidence_class || (target?.source ? 'MEASURED' : 'UNKNOWN')).toUpperCase();
@@ -141,7 +142,7 @@ export default function DaredevilVisionHUD({
         <i />
       </div>
 
-      <aside className="wv-left">
+      <aside className={`wv-left ${mobilePanel === 'sensors' ? 'wv-mobile-active' : ''}`}>
         <Panel title="SENSORS (THIS DEVICE)">
           <SensorRow icon={Camera} label="Camera (Visual)" value={cameraActive ? 'LIVE' : 'NOT ACTIVE'} detail={cameraActive ? 'FRAME RATE UNVERIFIED' : 'NO LIVE FRAMES'} />
           <SensorRow icon={Wifi} label="Wi-Fi / CSI" value={sensorConnected ? 'BRIDGE CONNECTED' : 'NOT VERIFIED'} detail="CSI MEASUREMENTS UNCONFIRMED" tone="blue" />
@@ -165,7 +166,7 @@ export default function DaredevilVisionHUD({
         <div className="wv-radar-wrap"><Radar detections={liveDetections} heading={heading}/><span>TEAM NETWORK · {targetCount} ACTIVE OBSERVATIONS</span></div>
       </aside>
 
-      <aside className="wv-right">
+      <aside className={`wv-right ${mobilePanel === 'target' ? 'wv-mobile-active' : ''}`}>
         <Panel title="TARGET DETAILS" tone={isLocked ? 'red' : 'cyan'}>
           <div className="wv-detail-head"><UserRound size={27}/><div><strong>{isHuman ? 'Human observation' : target?.type ? String(target.type) : 'No target'}</strong><small>ID: {String(targetId)}</small></div><b>{isLocked ? 'LOCKED' : 'READY'}</b></div>
           <div className="wv-detail-row"><MapPin/><span>Position</span><b>{distance == null ? 'UNAVAILABLE' : `${distance.toFixed(1)} m · EST.`}</b></div>
@@ -228,6 +229,11 @@ export default function DaredevilVisionHUD({
         <button className="active">NORMAL</button><button className="active">DAREDEVIL VISION</button><button>3D MODEL</button>
       </div>
 
+
+      <nav className="wv-mobile-tabs" aria-label="Phone HUD panels">
+        <button type="button" className={mobilePanel === 'sensors' ? 'active' : ''} aria-pressed={mobilePanel === 'sensors'} onClick={() => setMobilePanel('sensors')}>SENSORS</button>
+        <button type="button" className={mobilePanel === 'target' ? 'active' : ''} aria-pressed={mobilePanel === 'target'} onClick={() => setMobilePanel('target')}>TARGET / EVIDENCE</button>
+      </nav>
       <div className="wv-footer-state"><span className={isScanning ? 'on' : ''}>● {isScanning ? 'SCANNING' : 'STANDBY'}</span><span>{targetCount} ACTIVE OBSERVATIONS</span><span>MODE: {mode}</span></div>
     </div>
   );
