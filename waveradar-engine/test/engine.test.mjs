@@ -36,9 +36,9 @@ describe('WaveRadar Verified Development Engine', () => {
     const { root, artifact } = await fixture(t);
     const evidencePayload = { evidence_id: 'e1', capability_id: 'core', gate_id: 'schema', evidence_class: 'MEASURED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'controlled-test', source_ref: 'ci://run/1', owner_organization: 'WaveRadar' };
     const evidence = { ...evidencePayload, attestation: signed(evidencePayload) };
-    const runPayload = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'abc123', command: 'node --test', test_artifact: artifact };
+    const runPayload = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', command: 'node --test', test_artifact: artifact };
     const testRun = { ...runPayload, attestation: signed(runPayload) };
-    const result = await evaluateProject({ registry: registry(), evidence: [evidence], testRuns: [testRun], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'abc123' });
+    const result = await evaluateProject({ registry: registry(), evidence: [evidence], testRuns: [testRun], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' });
     assert.equal(result.capabilities.core.status, 'PASS');
     assert.equal(result.capabilities.scene.status, 'BLOCKED');
     assert.equal(result.operational_eligible, false);
@@ -55,6 +55,22 @@ describe('WaveRadar Verified Development Engine', () => {
     await writeFile(join(root, 'artifacts/test.txt'), 'tampered');
     assert.equal((await verifyArtifact(root, artifact)).reason, 'ARTIFACT_DIGEST_MISMATCH');
     assert.equal((await verifyArtifact(root, { path: '../escape', sha256: artifact.sha256 })).reason, 'ARTIFACT_PATH_OUTSIDE_ROOT');
+  });
+  it('rejects PASS labels when exit code is missing or nonzero', async t => {
+    const { root, artifact } = await fixture(t);
+    for (const exitCode of [undefined, 1]) {
+      const payload = { run_id: 'incomplete-' + String(exitCode), capability_id: 'core', gate_id: 'schema', status: 'PASS', ...(exitCode === undefined ? {} : { exit_code: exitCode }), commit: 'a'.repeat(40), command: 'node --test', test_artifact: artifact };
+      const result = await evaluateProject({ registry: registry(), testRuns: [{ ...payload, attestation: signed(payload) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'a'.repeat(40) });
+      assert.equal(result.capabilities.core.gates[0].test_status, 'FAIL');
+    }
+  });
+  it('fails a gate when any matching-commit test run reports failure, even if another passes', async t => {
+    const { root, artifact } = await fixture(t);
+    const commit = 'a'.repeat(40);
+    const passing = { run_id: 'pass', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit, command: 'node --test', test_artifact: artifact };
+    const failing = { run_id: 'fail', capability_id: 'core', gate_id: 'schema', status: 'FAIL', exit_code: 1, commit, command: 'node --test', test_artifact: artifact };
+    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...passing, attestation: signed(passing) }, { ...failing, attestation: signed(failing) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: commit });
+    assert.equal(result.capabilities.core.gates[0].test_status, 'FAIL');
   });
   it('refuses test attestations from a different commit', async t => {
     const { root, artifact } = await fixture(t);
