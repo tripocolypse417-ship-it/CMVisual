@@ -44,6 +44,7 @@ function validTask(task) {
     typeof task.task_id === 'string' && task.task_id.length > 0 &&
     /^[a-f0-9]{40}$/i.test(task.scope?.base_commit ?? '') &&
     Array.isArray(task.scope?.allowed_paths) && task.scope.allowed_paths.length > 0 &&
+    task.scope.allowed_paths.every(path => typeof path === 'string' && path.trim().length > 0 && !path.startsWith('/') && !path.includes('\\') && !path.split('/').includes('..')) &&
     Array.isArray(task.forbidden_actions) && REQUIRED_FORBIDDEN.every(x => task.forbidden_actions.includes(x)) &&
     typeof task.assigned_role === 'string' && task.assigned_role.length > 0;
 }
