@@ -2,7 +2,7 @@ import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto
 import { readFile, realpath } from 'node:fs/promises';
 import { resolve, relative, isAbsolute } from 'node:path';
 
-export const ENGINE_VERSION = '1.0.0';
+export const ENGINE_VERSION = '1.1.0';
 export const EVIDENCE_CLASSES = new Set(['MEASURED','DERIVED','INFERRED','PREDICTED','SIMULATED','UNKNOWN','UNAVAILABLE','INDEPENDENTLY_VALIDATED']);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
@@ -11,8 +11,7 @@ export const digestObject = value => sha256(Buffer.from(canonicalJson(value), 'u
 
 function safeArtifactPath(root, file) {
   if (typeof file !== 'string' || !file.trim() || isAbsolute(file)) throw new Error('ARTIFACT_PATH_INVALID');
-  const target = resolve(root, file);
-  const rel = relative(resolve(root), target);
+  const target = resolve(root, file), rel = relative(resolve(root), target);
   if (!rel || rel.startsWith('..') || isAbsolute(rel)) throw new Error('ARTIFACT_PATH_OUTSIDE_ROOT');
   return target;
 }
@@ -20,37 +19,41 @@ function safeArtifactPath(root, file) {
 export async function verifyArtifact(root, artifact) {
   try {
     const target = await safeArtifactPath(root, artifact.path);
-    const rootReal = await realpath(root);
-    const targetReal = await realpath(target);
+    const rootReal = await realpath(root), targetReal = await realpath(target);
     const rel = relative(rootReal, targetReal);
     if (rel.startsWith('..') || isAbsolute(rel)) return { status: 'FAIL', reason: 'ARTIFACT_SYMLINK_ESCAPES_ROOT' };
-    const bytes = await readFile(targetReal);
-    const actual = sha256(bytes);
+    const bytes = await readFile(targetReal), actual = sha256(bytes);
     return actual === artifact.sha256 ? { status: 'PASS', sha256: actual, bytes: bytes.length } : { status: 'FAIL', reason: 'ARTIFACT_DIGEST_MISMATCH', expected: artifact.sha256, actual };
   } catch (error) {
-    return { status: 'BLOCKED', reason: error.message === 'ENOENT' ? 'ARTIFACT_MISSING' : error.message };
+    return { status: 'BLOCKED', reason: error.code === 'ENOENT' ? 'ARTIFACT_MISSING' : error.message };
   }
 }
 
-export function verifyAttestation(statement, trustStore = {}) {
+/** Verify a signature AND bind it to the exact outer evidence/test-run record. */
+export function verifyAttestation(statement, trustStore = {}, expectedPayload = null) {
   if (!statement || statement.algorithm !== 'Ed25519' || !statement.key_id || !statement.signature) return { status: 'BLOCKED', reason: 'SIGNED_ATTESTATION_REQUIRED' };
   const publicKeyPem = trustStore[statement.key_id];
   if (!publicKeyPem) return { status: 'BLOCKED', reason: 'SIGNING_KEY_NOT_TRUSTED' };
   try {
-    const payload = { ...statement };
-    delete payload.signature;
+    const payload = { ...statement }; delete payload.signature;
+    if (expectedPayload) {
+      const expected = { ...expectedPayload, algorithm: statement.algorithm, key_id: statement.key_id };
+      if (canonicalJson(payload) !== canonicalJson(expected)) return { status: 'FAIL', reason: 'ATTESTATION_SUBJECT_MISMATCH' };
+    }
     const valid = cryptoVerify(null, Buffer.from(canonicalJson(payload)), createPublicKey(publicKeyPem), Buffer.from(statement.signature, 'base64'));
     return valid ? { status: 'PASS', key_id: statement.key_id } : { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' };
   } catch { return { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' }; }
 }
 
 function evidenceCanSatisfy(evidence, gate, trustStore) {
+  if (!evidence.evidence_id || !evidence.capability_id || !evidence.gate_id) return { status: 'FAIL', reason: 'EVIDENCE_IDENTITY_INCOMPLETE' };
   if (!EVIDENCE_CLASSES.has(evidence.evidence_class)) return { status: 'FAIL', reason: 'EVIDENCE_CLASS_INVALID' };
   if (!gate.allowed_evidence_classes.includes(evidence.evidence_class)) return { status: 'BLOCKED', reason: 'EVIDENCE_CLASS_NOT_ALLOWED' };
   if (!evidence.artifact || !/^[a-f0-9]{64}$/i.test(evidence.artifact.sha256 ?? '')) return { status: 'BLOCKED', reason: 'ARTIFACT_DIGEST_REQUIRED' };
   if (gate.requires_independent_assessor && (!evidence.independent_assessor || !evidence.assessor_organization || evidence.assessor_organization === evidence.owner_organization)) return { status: 'BLOCKED', reason: 'INDEPENDENT_ASSESSOR_REQUIRED' };
   if (gate.requires_signature) {
-    const att = verifyAttestation(evidence.attestation, trustStore);
+    const { attestation, ...subject } = evidence;
+    const att = verifyAttestation(attestation, trustStore, subject);
     if (att.status !== 'PASS') return att;
   }
   if (gate.requires_observed_time && (!evidence.observed_at || !Number.isFinite(Date.parse(evidence.observed_at)))) return { status: 'BLOCKED', reason: 'VALID_OBSERVATION_TIME_REQUIRED' };
@@ -60,15 +63,18 @@ function evidenceCanSatisfy(evidence, gate, trustStore) {
 
 export function validateRegistry(registry) {
   const errors = [];
+  if (!Array.isArray(registry?.capabilities) || registry.capabilities.length === 0) errors.push('CAPABILITY_REGISTRY_EMPTY');
   const ids = new Set();
   for (const cap of registry?.capabilities ?? []) {
     if (!cap.id || ids.has(cap.id)) errors.push('CAPABILITY_ID_MISSING_OR_DUPLICATE');
     ids.add(cap.id);
+    if (!Array.isArray(cap.gates) || cap.gates.length === 0) errors.push('CAPABILITY_HAS_NO_GATES:' + cap.id);
     const gateIds = new Set();
     for (const gate of cap.gates ?? []) {
       if (!gate.id || gateIds.has(gate.id)) errors.push('GATE_ID_MISSING_OR_DUPLICATE:' + cap.id);
       gateIds.add(gate.id);
       if (!Array.isArray(gate.allowed_evidence_classes) || !gate.allowed_evidence_classes.length) errors.push('GATE_EVIDENCE_POLICY_MISSING:' + cap.id + '.' + gate.id);
+      if (typeof gate.requires_test !== 'boolean' || !gate.remediation || !gate.agent_role || !Array.isArray(gate.acceptance_criteria) || !gate.acceptance_criteria.length) errors.push('GATE_CONTRACT_INCOMPLETE:' + cap.id + '.' + gate.id);
     }
   }
   for (const cap of registry?.capabilities ?? []) for (const dep of cap.depends_on ?? []) if (!ids.has(dep)) errors.push('UNKNOWN_DEPENDENCY:' + cap.id + '->' + dep);
@@ -89,16 +95,8 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
   const registryCheck = validateRegistry(registry);
   if (!registryCheck.valid) return { engine_version: ENGINE_VERSION, status: 'FAIL', registry_errors: registryCheck.errors, operational_eligible: false, capabilities: {}, development_queue: [], policy: { no_automatic_evidence_promotion: true, no_automatic_merge_or_deploy: true } };
   const evidenceByGate = new Map(), testByGate = new Map();
-  for (const item of evidence) {
-    const key = `${item.capability_id}::${item.gate_id}`;
-    if (!evidenceByGate.has(key)) evidenceByGate.set(key, []);
-    evidenceByGate.get(key).push(item);
-  }
-  for (const run of testRuns) {
-    const key = `${run.capability_id}::${run.gate_id}`;
-    if (!testByGate.has(key)) testByGate.set(key, []);
-    testByGate.get(key).push(run);
-  }
+  for (const item of evidence) { const key = `${item.capability_id}::${item.gate_id}`; if (!evidenceByGate.has(key)) evidenceByGate.set(key, []); evidenceByGate.get(key).push(item); }
+  for (const run of testRuns) { const key = `${run.capability_id}::${run.gate_id}`; if (!testByGate.has(key)) testByGate.set(key, []); testByGate.get(key).push(run); }
   const capabilities = {};
   for (const cap of registryCheck.ordered) {
     const blockers = [], failures = [], gates = [];
@@ -118,15 +116,19 @@ export async function evaluateProject({ registry, evidence = [], testRuns = [], 
       let testStatus = 'PASS';
       if (gate.requires_test) {
         testStatus = 'NOT_TESTED';
+        let sawMatchingFailure = false;
         for (const run of testCandidates) {
-          if (run.status === 'FAIL' || run.exit_code !== 0) { testStatus = 'FAIL'; break; }
-          if (run.status !== 'PASS' || run.exit_code !== 0 || !run.commit || (targetCommit && run.commit !== targetCommit) || !run.command || !run.test_artifact?.path || !run.test_artifact?.sha256) continue;
+          if (targetCommit && run.commit !== targetCommit) continue;
+          if (run.status === 'FAIL' || run.exit_code !== 0) { sawMatchingFailure = true; continue; }
+          if (run.status !== 'PASS' || !run.commit || !run.command || !run.test_artifact?.path || !run.test_artifact?.sha256) continue;
           const artifactCheck = await verifyArtifact(artifactRoot, run.test_artifact);
-          if (artifactCheck.status !== 'PASS') { testStatus = artifactCheck.status; continue; }
-          const attestationCheck = verifyAttestation(run.attestation, trustStore);
+          if (artifactCheck.status !== 'PASS') { if (artifactCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED'; continue; }
+          const { attestation, ...subject } = run;
+          const attestationCheck = verifyAttestation(attestation, trustStore, subject);
           if (attestationCheck.status === 'PASS') { testStatus = 'PASS'; break; }
-          testStatus = attestationCheck.status;
+          if (attestationCheck.status === 'FAIL') sawMatchingFailure = true; else testStatus = 'BLOCKED';
         }
+        if (testStatus !== 'PASS' && sawMatchingFailure) testStatus = 'FAIL';
       }
       if (evidenceStatus === 'FAIL' || testStatus === 'FAIL') failures.push(gate.id);
       else if (evidenceStatus !== 'PASS' || testStatus !== 'PASS') blockers.push(gate.id);
@@ -164,11 +166,12 @@ export function planWork(registry, states) {
 const TASK_TRANSITIONS = { READY_FOR_AGENT: ['IN_PROGRESS','BLOCKED'], IN_PROGRESS: ['IMPLEMENTED','BLOCKED'], IMPLEMENTED: ['TESTED','BLOCKED'], TESTED: ['INDEPENDENT_REVIEW','BLOCKED'], INDEPENDENT_REVIEW: ['ACCEPTED','IMPLEMENTED','BLOCKED'], ACCEPTED: [], BLOCKED: ['READY_FOR_AGENT'] };
 export function transitionTask(task, nextStatus, actor) {
   if (!TASK_TRANSITIONS[task.status]?.includes(nextStatus)) return { accepted: false, reason: 'INVALID_TASK_STATE_TRANSITION' };
+  if (nextStatus === 'IN_PROGRESS' && actor?.role !== task.assigned_role) return { accepted: false, reason: 'ASSIGNED_AGENT_ROLE_REQUIRED' };
   if (nextStatus === 'ACCEPTED') {
     if (actor?.role !== 'Independent Reviewer' || !actor?.reviewer_id || actor.reviewer_id === task.implementer_id) return { accepted: false, reason: 'INDEPENDENT_REVIEWER_REQUIRED' };
-    if (!actor.test_attestation_verified || !actor.acceptance_criteria_verified) return { accepted: false, reason: 'ACCEPTANCE_EVIDENCE_INCOMPLETE' };
+    if (!actor.test_attestation_verified || !actor.review_attestation_verified || !actor.acceptance_criteria_verified) return { accepted: false, reason: 'ACCEPTANCE_EVIDENCE_INCOMPLETE' };
   }
-  if (nextStatus === 'TESTED' && (!actor?.test_artifact_verified || actor?.exit_code !== 0 || !actor?.commit)) return { accepted: false, reason: 'VERIFIED_TEST_ARTIFACT_REQUIRED' };
+  if (nextStatus === 'TESTED' && (!actor?.test_artifact_verified || !actor?.test_attestation_verified || actor?.exit_code !== 0 || !actor?.commit)) return { accepted: false, reason: 'VERIFIED_TEST_ARTIFACT_REQUIRED' };
   return { accepted: true, task: { ...task, status: nextStatus, ...(nextStatus === 'ACCEPTED' ? { reviewer_id: actor.reviewer_id, accepted_at: actor.reviewed_at ?? null } : {}) } };
 }
 
