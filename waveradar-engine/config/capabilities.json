@@ -1,0 +1,358 @@
+{
+  "registry_version": "1.0.0",
+  "project": "WaveRadar",
+  "capabilities": [
+    {
+      "id": "evidence_ingestion",
+      "name": "Evidence ingestion and provenance",
+      "depends_on": [],
+      "gates": [
+        {
+          "id": "event_contract",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Implement and test the canonical event contract and schema compatibility.",
+          "agent_role": "Contract Engineer",
+          "acceptance_criteria": [
+            "canonical schema validates positive and negative fixtures",
+            "unknown fields and malformed values fail closed",
+            "simulated fixtures remain explicitly labelled"
+          ],
+          "allowed_paths": [
+            "src/lib/dataContract.js",
+            "schemas/**",
+            "scripts/**"
+          ]
+        },
+        {
+          "id": "immutable_raw_evidence",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "remediation": "Implement immutable raw evidence retrieval and trusted digest attestation.",
+          "agent_role": "Evidence Engineer",
+          "acceptance_criteria": [
+            "raw bytes retrieved by immutable reference",
+            "digest recomputed over exact raw bytes",
+            "signature verifies against reviewed trust anchor"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "schemas/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "device_identity",
+      "name": "Device identity and capability attestation",
+      "depends_on": [
+        "evidence_ingestion"
+      ],
+      "gates": [
+        {
+          "id": "device_enrollment",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "remediation": "Implement device enrollment, identity lifecycle and signed capability declarations.",
+          "agent_role": "Device Systems Engineer",
+          "acceptance_criteria": [
+            "device identity has lifecycle and revocation",
+            "capabilities are source-attested and versioned",
+            "replay and duplicate enrollment tests pass"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "native/android/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "clock_integrity",
+      "name": "Time synchronization and measurement chronology",
+      "depends_on": [
+        "evidence_ingestion",
+        "device_identity"
+      ],
+      "gates": [
+        {
+          "id": "clock_model",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "remediation": "Build clock-domain normalization with uncertainty propagation.",
+          "agent_role": "Temporal Systems Engineer",
+          "acceptance_criteria": [
+            "source and receipt times remain distinct",
+            "clock uncertainty propagates into event alignment",
+            "out-of-order and drift tests pass"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "native/android/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "spatial_fusion",
+      "name": "Spatial sensing and world-model fusion",
+      "depends_on": [
+        "evidence_ingestion",
+        "device_identity",
+        "clock_integrity"
+      ],
+      "gates": [
+        {
+          "id": "frame_consistency",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "remediation": "Implement coordinate-frame registry and transform consistency checks.",
+          "agent_role": "Spatial Systems Engineer",
+          "acceptance_criteria": [
+            "coordinate frames and units are explicit",
+            "transform chain is reproducible",
+            "uncertainty and source lineage are retained"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "src/components/**",
+            "scripts/**",
+            "docs/**"
+          ]
+        },
+        {
+          "id": "independent_spatial_accuracy",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "INDEPENDENTLY_VALIDATED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "requires_independent_assessor": true,
+          "remediation": "Run independent spatial ground-truth validation with a documented protocol.",
+          "agent_role": "Validation Lead",
+          "acceptance_criteria": [
+            "independent assessor and protocol identified",
+            "ground-truth instrument calibration traceable",
+            "error distribution and confidence intervals reported"
+          ],
+          "allowed_paths": [
+            "docs/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "prediction",
+      "name": "Prediction and uncertainty engine",
+      "depends_on": [
+        "evidence_ingestion",
+        "clock_integrity",
+        "spatial_fusion"
+      ],
+      "gates": [
+        {
+          "id": "forecast_reproducibility",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Make forecast runs deterministic and persist model, input and configuration lineage.",
+          "agent_role": "Forecast Engineer",
+          "acceptance_criteria": [
+            "same inputs and version reproduce same forecast",
+            "forecast horizon and uncertainty are explicit",
+            "missing and simulated inputs cannot masquerade as measured"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "src/hooks/**",
+            "scripts/**",
+            "docs/**"
+          ]
+        },
+        {
+          "id": "independent_calibration",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "INDEPENDENTLY_VALIDATED"
+          ],
+          "requires_signature": true,
+          "requires_observed_time": true,
+          "requires_independent_assessor": true,
+          "remediation": "Perform prospective independent forecast calibration and coverage evaluation.",
+          "agent_role": "Validation Lead",
+          "acceptance_criteria": [
+            "pre-registered evaluation protocol",
+            "proper scoring rules and coverage metrics",
+            "independent holdout and uncertainty intervals"
+          ],
+          "allowed_paths": [
+            "docs/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "incident_replay",
+      "name": "Deterministic incident replay and 4D scene reconstruction",
+      "depends_on": [
+        "evidence_ingestion",
+        "clock_integrity",
+        "spatial_fusion"
+      ],
+      "gates": [
+        {
+          "id": "deterministic_replay",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Implement event-sourced replay with deterministic ordering and versioned scene snapshots.",
+          "agent_role": "Replay Engineer",
+          "acceptance_criteria": [
+            "same event log and versions reproduce same scene state",
+            "late and conflicting events are represented, not silently overwritten",
+            "replay can distinguish observed, inferred and predicted state"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "src/hooks/**",
+            "src/components/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hud_sync",
+      "name": "WIS command view and firefighter HUD synchronization",
+      "depends_on": [
+        "incident_replay",
+        "device_identity"
+      ],
+      "gates": [
+        {
+          "id": "scene_revision_sync",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Implement versioned scene revision synchronization and stale-state fail-safe behavior.",
+          "agent_role": "Interface Systems Engineer",
+          "acceptance_criteria": [
+            "HUD and command view identify same scene revision",
+            "stale and disconnected state is visible",
+            "hazard and victim layers retain provenance"
+          ],
+          "allowed_paths": [
+            "src/components/**",
+            "src/pages/**",
+            "src/hooks/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "offline_resilience",
+      "name": "Offline capture and recovery",
+      "depends_on": [
+        "evidence_ingestion",
+        "device_identity"
+      ],
+      "gates": [
+        {
+          "id": "offline_recovery",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Verify offline capture, process restart, durable queueing and idempotent resynchronization.",
+          "agent_role": "Mobile Systems Engineer",
+          "acceptance_criteria": [
+            "capture survives app and device process restart",
+            "no silent loss or duplicate event creation",
+            "sync conflicts are preserved for review"
+          ],
+          "allowed_paths": [
+            "native/android/**",
+            "src/lib/**",
+            "scripts/**"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "security_privacy",
+      "name": "Security, privacy and authorization",
+      "depends_on": [
+        "evidence_ingestion",
+        "device_identity"
+      ],
+      "gates": [
+        {
+          "id": "threat_and_access_controls",
+          "requires_test": true,
+          "allowed_evidence_classes": [
+            "MEASURED",
+            "SIMULATED"
+          ],
+          "requires_signature": false,
+          "requires_observed_time": false,
+          "remediation": "Implement threat-model-backed authorization, audit and privacy tests.",
+          "agent_role": "Security Engineer",
+          "acceptance_criteria": [
+            "least-privilege access matrix tested",
+            "sensitive data minimized and redacted",
+            "tamper, replay, authorization and audit tests pass"
+          ],
+          "allowed_paths": [
+            "src/lib/**",
+            "src/components/**",
+            "scripts/**",
+            "docs/**"
+          ]
+        }
+      ]
+    }
+  ]
+}

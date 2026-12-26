@@ -1,0 +1,8 @@
+{
+  "registry_path":"waveradar-engine/config/capabilities.json",
+  "evidence_path":"waveradar-engine/examples/evidence.empty.json",
+  "test_runs_path":"waveradar-engine/examples/test-runs.empty.json",
+  "artifact_root":".",
+  "target_commit":null,
+  "trust_store":{}
+}

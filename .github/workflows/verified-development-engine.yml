@@ -1,0 +1,58 @@
+name: WaveRadar Verified Development Engine
+
+on:
+  pull_request:
+    paths:
+      - 'waveradar-engine/**'
+      - 'scripts/audit-data-contract.mjs'
+      - 'scripts/test-data-contract.mjs'
+      - 'scripts/test-array-boundaries.mjs'
+      - 'scripts/test-physical-validation-queue.mjs'
+      - 'scripts/test-physical-validation-evidence.mjs'
+      - 'scripts/test-native-sensor-lifecycle.mjs'
+      - 'scripts/test-capability-intelligence.mjs'
+      - 'scripts/test-capability-knowledge-graph.mjs'
+      - '.github/workflows/verified-development-engine.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine-and-repository-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run verified engine tests
+        run: node --test --test-reporter=tap waveradar-engine/test/*.test.mjs > verified-engine-tests.tap
+      - name: Audit canonical data contract
+        run: npm run audit:data
+      - name: Test array and timeline boundaries
+        run: node scripts/test-array-boundaries.mjs
+      - name: Test physical validation queue
+        run: node scripts/test-physical-validation-queue.mjs
+      - name: Test physical validation evidence semantics
+        run: node scripts/test-physical-validation-evidence.mjs
+      - name: Test native sensor lifecycle source contract
+        run: node scripts/test-native-sensor-lifecycle.mjs
+      - name: Test capability intelligence
+        run: node scripts/test-capability-intelligence.mjs
+      - name: Test capability knowledge graph
+        run: node scripts/test-capability-knowledge-graph.mjs
+      - name: Generate commit-bound development queue
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('waveradar-engine/examples/project-input.example.json','utf8')); const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')); p.target_commit=event.pull_request?.head?.sha ?? process.env.GITHUB_SHA; fs.writeFileSync('waveradar-engine-ci-input.json', JSON.stringify(p,null,2));"
+          node waveradar-engine/src/cli.mjs waveradar-engine-ci-input.json waveradar-engine-project-report.json
+          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('waveradar-engine-project-report.json','utf8')); if(r.status!=='BLOCKED'||r.operational_eligible!==false) process.exit(1); if(r.development_queue.length!==12) process.exit(1); if(r.development_queue.filter(t=>t.status==='READY_FOR_AGENT').length!==2) process.exit(1); const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')); const expected=event.pull_request?.head?.sha ?? process.env.GITHUB_SHA; if(r.development_queue.some(t=>t.scope.base_commit!==expected||!t.scope.allowed_paths.length)) process.exit(1);"
+      - name: Upload inspectable test and project reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveradar-verified-development-engine
+          path: |
+            verified-engine-tests.tap
+            waveradar-engine-project-report.json
+          if-no-files-found: error
