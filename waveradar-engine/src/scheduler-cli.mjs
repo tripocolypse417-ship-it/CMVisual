@@ -12,9 +12,9 @@ async function output(value, path) {
 }
 let result;
 if (command === 'claim') {
-  const [reportPath, workerId, workerRole, ledgerPath, leaseMsRaw, outputPath] = args;
-  if (!reportPath || !workerId || !workerRole || !ledgerPath) throw new Error('USAGE: claim <report.json> <worker-id> <worker-role> <ledger.jsonl> [lease-ms] [claim-output.json]');
-  result = await claimNextTask({ report: await json(reportPath), workerId, workerRole, ledgerPath, ...(leaseMsRaw ? { leaseMs: Number(leaseMsRaw) } : {}) });
+  const [reportPath, workerId, workerRole, ledgerPath, leaseMsRaw, outputPath, proofPath, trustPath] = args;
+  if (!reportPath || !workerId || !workerRole || !ledgerPath || !proofPath || !trustPath) throw new Error('USAGE: claim <report.json> <worker-id> <worker-role> <ledger.jsonl> <lease-ms> <claim-output.json> <signed-worker-proof.json> <trust-store.json>');
+  result = await claimNextTask({ report: await json(reportPath), workerId, workerRole, ledgerPath, workerProof: await json(proofPath), trustStore: await json(trustPath), ...(leaseMsRaw ? { leaseMs: Number(leaseMsRaw) } : {}) });
   await output(result, outputPath);
   if (result.status !== 'CLAIMED') process.exitCode = 3;
 } else if (command === 'proposal') {
