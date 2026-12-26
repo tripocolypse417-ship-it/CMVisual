@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { verifyLedger, appendLedgerRecord } from './ledger.mjs';
+import { verifyAttestation } from './engine.mjs';
 
 const sha256 = value => createHash('sha256').update(value, 'utf8').digest('hex');
 const REQUIRED_FORBIDDEN = ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT'];
@@ -50,14 +51,22 @@ function validTask(task) {
 }
 
 /** Atomically leases one eligible task. The raw lease token is returned once and never written to the ledger. */
-export async function claimNextTask({ report, workerId, workerRole, ledgerPath, now = Date.now, leaseMs = 15 * 60 * 1000 }) {
+export async function claimNextTask({ report, workerId, workerRole, workerProof, trustStore = {}, ledgerPath, now = Date.now, leaseMs = 15 * 60 * 1000 }) {
   if (!report || report.operational_eligible !== false || !Array.isArray(report.development_queue)) return { status: 'BLOCKED', reason: 'PROJECT_REPORT_INVALID' };
-  if (!workerId || !workerRole || !ledgerPath) return { status: 'BLOCKED', reason: 'WORKER_ID_ROLE_AND_LEDGER_REQUIRED' };
+  if (!workerId || !workerRole || !workerProof || !ledgerPath) return { status: 'BLOCKED', reason: 'WORKER_ID_ROLE_PROOF_AND_LEDGER_REQUIRED' };
+  if (workerProof.key_id !== workerId || typeof workerProof.nonce !== 'string' || workerProof.nonce.length < 24 || workerProof.nonce.length > 256 || !Number.isFinite(Date.parse(workerProof.requested_at))) return { status: 'REJECTED', reason: 'WORKER_PROOF_FIELDS_INVALID' };
   if (!Number.isSafeInteger(leaseMs) || leaseMs < 30_000 || leaseMs > 60 * 60 * 1000) return { status: 'BLOCKED', reason: 'LEASE_DURATION_OUT_OF_RANGE' };
   return withSchedulerLock(ledgerPath, async () => {
     const records = await readState(ledgerPath);
     const latest = latestTaskEvents(records);
     const timestamp = now();
+    const requestedAt = Date.parse(workerProof.requested_at);
+    if (Math.abs(timestamp - requestedAt) > 5 * 60 * 1000) return { status: 'REJECTED', reason: 'WORKER_PROOF_EXPIRED' };
+    const proofSubject = { worker_id: workerId, requested_role: workerRole, nonce: workerProof.nonce, requested_at: workerProof.requested_at };
+    const proofCheck = verifyAttestation(workerProof, trustStore, proofSubject);
+    if (proofCheck.status !== 'PASS' || proofCheck.identity?.role !== 'implementation_builder' || !proofCheck.identity?.organization) return { status: 'REJECTED', reason: 'TRUSTED_IMPLEMENTATION_WORKER_PROOF_REQUIRED' };
+    const nonceHash = sha256(workerProof.nonce);
+    if (records.some(record => record.payload?.worker_nonce_sha256 === nonceHash)) return { status: 'REJECTED', reason: 'WORKER_PROOF_NONCE_REPLAYED' };
     for (const task of report.development_queue) {
       if (!validTask(task) || task.assigned_role !== workerRole) continue;
       const prior = latest.get(task.task_id);
@@ -69,7 +78,7 @@ export async function claimNextTask({ report, workerId, workerRole, ledgerPath, 
       const taskDigest = sha256(JSON.stringify(task));
       await appendLedgerRecord(ledgerPath, 'AGENT_TASK_CLAIMED', {
         task_id: task.task_id, worker_id: workerId, worker_role: workerRole,
-        lease_id: leaseId, token_sha256: sha256(token), expires_at: expiresAt,
+        lease_id: leaseId, token_sha256: sha256(token), worker_nonce_sha256: nonceHash, expires_at: expiresAt,
         base_commit: task.scope.base_commit, task_sha256: taskDigest
       }, new Date(timestamp).toISOString());
       return {
