@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { describe, it } from 'node:test';
+import { canonicalJson, evaluateProject, proposeCapability, transitionTask, validateRegistry, verifyArtifact } from '../src/engine.mjs';
+
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+function signed(payload) { const statement = { ...payload, algorithm: 'Ed25519', key_id: 'test-ci-key' }; return { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), privateKey).toString('base64') }; }
+function registry() { return { capabilities: [{ id: 'core', name: 'Core', depends_on: [], gates: [{ id: 'schema', requires_test: true, allowed_evidence_classes: ['MEASURED'], requires_signature: true, requires_observed_time: true, remediation: 'Complete schema gate', agent_role: 'Contract Engineer', acceptance_criteria: ['schema valid'] }] }, { id: 'scene', name: 'Scene', depends_on: ['core'], gates: [{ id: 'spatial', requires_test: true, allowed_evidence_classes: ['INDEPENDENTLY_VALIDATED'], requires_signature: true, requires_observed_time: true, requires_independent_assessor: true, remediation: 'Validate spatial accuracy', agent_role: 'Validation Lead', acceptance_criteria: ['independent'] }] }] }; }
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'waveradar-mirror-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(join(root, 'artifacts'));
+  const bytes = Buffer.from('reproducible test report\n');
+  await writeFile(join(root, 'artifacts/test.txt'), bytes);
+  return { root, artifact: { path: 'artifacts/test.txt', sha256: createHash('sha256').update(bytes).digest('hex') } };
+}
+
+describe('WaveRadar Verified Development Engine', () => {
+  it('validates the dependency graph and rejects cycles', () => {
+    assert.equal(validateRegistry(registry()).valid, true);
+    const cyclic = registry(); cyclic.capabilities[0].depends_on = ['scene'];
+    assert.ok(validateRegistry(cyclic).errors.some(e => e.startsWith('DEPENDENCY_CYCLE')));
+  });
+  it('blocks missing evidence and untrusted signatures rather than assuming success', async t => {
+    const { root } = await fixture(t);
+    const result = await evaluateProject({ registry: registry(), artifactRoot: root });
+    assert.equal(result.status, 'BLOCKED');
+    assert.equal(result.capabilities.core.gates[0].evidence_status, 'BLOCKED');
+    assert.equal(result.operational_eligible, false);
+  });
+  it('requires verified artifacts and trusted signed evidence plus signed test report', async t => {
+    const { root, artifact } = await fixture(t);
+    const evidencePayload = { evidence_id: 'e1', capability_id: 'core', gate_id: 'schema', evidence_class: 'MEASURED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'controlled-test', source_ref: 'ci://run/1', owner_organization: 'WaveRadar' };
+    const evidence = { ...evidencePayload, attestation: signed(evidencePayload) };
+    const runPayload = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'abc123', command: 'node --test', test_artifact: artifact };
+    const testRun = { ...runPayload, attestation: signed(runPayload) };
+    const result = await evaluateProject({ registry: registry(), evidence: [evidence], testRuns: [testRun], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'abc123' });
+    assert.equal(result.capabilities.core.status, 'PASS');
+    assert.equal(result.capabilities.scene.status, 'BLOCKED');
+    assert.equal(result.operational_eligible, false);
+  });
+  it('does not allow simulated evidence to satisfy independent field validation', async t => {
+    const { root, artifact } = await fixture(t);
+    const p = { evidence_id: 'sim', capability_id: 'scene', gate_id: 'spatial', evidence_class: 'SIMULATED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'simulation', source_ref: 'fixture://sim', owner_organization: 'WaveRadar', independent_assessor: 'self', assessor_organization: 'WaveRadar' };
+    const result = await evaluateProject({ registry: registry(), evidence: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem } });
+    assert.equal(result.capabilities.scene.gates[0].evidence_status, 'BLOCKED');
+    assert.equal(result.capabilities.scene.operational_eligible, false);
+  });
+  it('detects artifact tampering and path traversal', async t => {
+    const { root, artifact } = await fixture(t);
+    await writeFile(join(root, 'artifacts/test.txt'), 'tampered');
+    assert.equal((await verifyArtifact(root, artifact)).reason, 'ARTIFACT_DIGEST_MISMATCH');
+    assert.equal((await verifyArtifact(root, { path: '../escape', sha256: artifact.sha256 })).reason, 'ARTIFACT_PATH_OUTSIDE_ROOT');
+  });
+  it('refuses test attestations from a different commit', async t => {
+    const { root, artifact } = await fixture(t);
+    const p = { run_id: 'r1', capability_id: 'core', gate_id: 'schema', status: 'PASS', exit_code: 0, commit: 'other-commit', command: 'node --test', test_artifact: artifact };
+    const result = await evaluateProject({ registry: registry(), testRuns: [{ ...p, attestation: signed(p) }], artifactRoot: root, trustStore: { 'test-ci-key': publicPem }, targetCommit: 'expected-commit' });
+    assert.equal(result.capabilities.core.gates[0].test_status, 'NOT_TESTED');
+  });
+  it('requires a different independent reviewer and verified artifacts before task acceptance', () => {
+    const task = { status: 'INDEPENDENT_REVIEW', implementer_id: 'agent-1' };
+    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-1', test_attestation_verified: true, acceptance_criteria_verified: true }).reason, 'INDEPENDENT_REVIEWER_REQUIRED');
+    assert.equal(transitionTask(task, 'ACCEPTED', { role: 'Independent Reviewer', reviewer_id: 'agent-2', test_attestation_verified: true, acceptance_criteria_verified: true }).accepted, true);
+    assert.equal(transitionTask({ status: 'IMPLEMENTED' }, 'TESTED', { exit_code: 0, commit: 'abc' }).reason, 'VERIFIED_TEST_ARTIFACT_REQUIRED');
+  });
+  it('allows capability proposals without activating them', () => {
+    const result = proposeCapability(registry(), { id: 'thermal_fusion', name: 'Thermal fusion', depends_on: ['scene'], gates: [{ id: 'thermal_contract', requires_test: true, allowed_evidence_classes: ['MEASURED'], requires_signature: true, requires_observed_time: true, remediation: 'Validate thermal input', agent_role: 'Sensor Engineer', acceptance_criteria: ['schema and sensor tests'] }] });
+    assert.equal(result.status, 'PROPOSED_REQUIRES_REVIEW');
+    assert.equal(result.activation, 'NOT_AUTHORIZED');
+  });
+  it('emits a bounded work queue with acceptance criteria and forbidden actions', async t => {
+    const { root } = await fixture(t);
+    const result = await evaluateProject({ registry: registry(), artifactRoot: root });
+    assert.equal(result.development_queue[0].task_id, 'core.schema');
+    assert.ok(result.development_queue[0].forbidden_actions.includes('DEPLOY'));
+    assert.equal(result.development_queue[1].status, 'BLOCKED_BY_DEPENDENCY');
+  });
+});
