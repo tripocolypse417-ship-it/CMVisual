@@ -22,3 +22,5 @@ jobs:
         run: node scripts/audit-operational-runtime.mjs
       - name: Test forecast evidence cutoff and research safeguards
         run: node --test src/lib/forecastResearchGates.test.js
+      - name: Test prediction calibration evidence integrity
+        run: node --test src/lib/predictionCalibration.test.js
