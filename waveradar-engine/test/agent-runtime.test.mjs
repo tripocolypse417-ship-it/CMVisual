@@ -9,7 +9,7 @@ import { validateAgentResult } from '../src/agent-runtime.mjs';
 
 const { privateKey: testPrivate, publicKey: testPublic } = generateKeyPairSync('ed25519');
 const { privateKey: workerPrivate, publicKey: workerPublic } = generateKeyPairSync('ed25519');
-const trustStore = { 'agent-ci': testPublic.export({ type: 'spki', format: 'pem' }).toString(), 'builder-1': workerPublic.export({ type: 'spki', format: 'pem' }).toString() };
+const trustStore = { 'agent-ci': testPublic.export({ type: 'spki', format: 'pem' }).toString(), 'builder-1': { public_key: workerPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'implementation_builder', organization: 'WaveRadar' } };
 const signed = (subject, keyId = 'agent-ci') => { const key = keyId === 'builder-1' ? workerPrivate : testPrivate; const statement = { ...subject, algorithm: 'Ed25519', key_id: keyId }; return { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), key).toString('base64') }; };
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'waveradar-agent-'));
