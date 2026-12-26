@@ -36,7 +36,19 @@ SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot
 
 The core does not call a hosted AI service. It emits provider-neutral tasks and defines role contracts. A local or separately governed worker can consume a task envelope and return a structured result. This avoids a mandatory dependency on Super, Base44 or any external model provider. Actual autonomous worker execution is not included in v1; the interface and policy are.
 
-Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. The agent-result verifier requires a trusted worker signature keyed to the worker identity and a separate CI-signed authoritative Git diff. The diff must prove the assigned base is an ancestor of the exact head commit, and its changed-file set must exactly match the worker's report; omissions and out-of-scope files are rejected. It also rejects forbidden actions, missing test artifacts and test attestations not signed by a role-bound CI attestor. A task that is still dependency-blocked cannot be dispatched. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
+Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. ## Durable multi-worker scheduler
+
+`src/scheduler.mjs` provides a provider-neutral, append-only task lease coordinator:
+- Atomically claims eligible tasks by exact assigned role, preventing two workers from holding the same active task lease.
+- Uses short-lived, high-entropy lease tokens; only token digests are written to the ledger.
+- Expires and safely reassigns abandoned work; stale workers cannot submit against a newer lease.
+- Records worker proposal receipts as `AWAITING_AUTHORITATIVE_DIFF_AND_CI`, never as accepted work.
+- Requires the task report to keep `operational_eligible=false` and requires all mandatory prohibited actions to be present.
+- Uses the existing hash-chained JSONL ledger. The ledger is tamper-evident, not WORM or externally signed storage.
+
+The scheduler coordinates work; it does not run arbitrary worker code, trust model output, execute tests, approve changes, merge branches or deploy. A proposal must still pass the signed authoritative-diff, exact-commit CI, artifact and independent-review gates in `agent-runtime.mjs` and `engine.mjs`.
+
+The agent-result verifier requires a trusted worker signature keyed to the worker identity and a separate CI-signed authoritative Git diff. The diff must prove the assigned base is an ancestor of the exact head commit, and its changed-file set must exactly match the worker's report; omissions and out-of-scope files are rejected. It also rejects forbidden actions, missing test artifacts and test attestations not signed by a role-bound CI attestor. A task that is still dependency-blocked cannot be dispatched. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
 
 ## Security boundaries
 
