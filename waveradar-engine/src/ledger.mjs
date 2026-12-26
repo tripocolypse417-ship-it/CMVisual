@@ -3,6 +3,16 @@ import { open, readFile, mkdir, unlink } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
 const GENESIS = '0'.repeat(64);
+function isRfc3339(value) {
+  if (typeof value !== 'string') return false;
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  if (!m) return false;
+  const [, ys, mos, ds, hs, mis, ss, zone, , oh, om] = m;
+  const [y, mo, d, h, mi, s] = [ys, mos, ds, hs, mis, ss].map(Number);
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || s > 59 || (zone !== 'Z' && (Number(oh) > 23 || Number(om) > 59))) return false;
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d && Number.isFinite(Date.parse(value));
+}
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
 const canonicalJson = value => JSON.stringify(canonical(value));
 const hash = value => createHash('sha256').update(canonicalJson(value), 'utf8').digest('hex');
@@ -36,7 +46,7 @@ export async function verifyLedger(filePath) {
 export async function appendLedgerRecord(filePath, recordType, payload, recordedAt = new Date().toISOString()) {
   if (!/^[A-Z][A-Z0-9_]{2,63}$/.test(recordType)) throw new Error('LEDGER_RECORD_TYPE_INVALID');
   if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw new Error('LEDGER_PAYLOAD_INVALID');
-  if (!Number.isFinite(Date.parse(recordedAt))) throw new Error('LEDGER_TIMESTAMP_INVALID');
+  if (!isRfc3339(recordedAt)) throw new Error('LEDGER_TIMESTAMP_INVALID');
   const target = resolve(filePath);
   await mkdir(dirname(target), { recursive: true });
   const lockPath = target + '.lock';
