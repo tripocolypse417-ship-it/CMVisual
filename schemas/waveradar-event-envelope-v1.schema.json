@@ -350,6 +350,14 @@
         },
         "redaction_applied": {
           "type": "boolean"
+        },
+        "canonical_payload_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-fA-F0-9]{64}$",
+          "description": "SHA-256 of canonical JSON serialization of payload.data; distinct from raw_payload_sha256."
         }
       }
     },
