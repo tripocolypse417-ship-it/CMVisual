@@ -43,6 +43,23 @@ describe('WaveRadar Verified Development Engine', () => {
     assert.equal(result.capabilities.scene.status, 'BLOCKED');
     assert.equal(result.operational_eligible, false);
   });
+  it('requires an independently trusted assessor identity, not a self-declared lab name', async t => {
+    const { root, artifact } = await fixture(t);
+    const { privateKey: assessorPrivate, publicKey: assessorPublic } = generateKeyPairSync('ed25519');
+    const assessorPem = assessorPublic.export({ type: 'spki', format: 'pem' }).toString();
+    const assessorTrust = { 'test-ci-key': publicPem, 'assessor-1': { public_key: assessorPem, role: 'independent_assessor', organization: 'External Lab' } };
+    const p = { evidence_id: 'independent-1', capability_id: 'scene', gate_id: 'spatial', evidence_class: 'INDEPENDENTLY_VALIDATED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'pre-registered spatial trial', source_ref: 'lab://trial/1', owner_organization: 'WaveRadar', independent_assessor: 'assessor-1', assessor_organization: 'External Lab' };
+    const statement = { ...p, algorithm: 'Ed25519', key_id: 'assessor-1' };
+    const evidence = { ...statement, attestation: { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), assessorPrivate).toString('base64') } };
+    const commit = 'a'.repeat(40);
+    const testPayload = { run_id: 'spatial-test', capability_id: 'scene', gate_id: 'spatial', status: 'PASS', exit_code: 0, commit, command: 'node --test', test_artifact: artifact };
+    const sceneOnly = registry().capabilities.filter(cap => cap.id === 'scene').map(cap => ({ ...cap, depends_on: [] }));
+    const result = await evaluateProject({ registry: { capabilities: sceneOnly }, evidence: [evidence], testRuns: [{ ...testPayload, attestation: signed(testPayload) }], artifactRoot: root, trustStore: assessorTrust, targetCommit: commit });
+    assert.equal(result.capabilities.scene.gates[0].evidence_status, 'PASS');
+    const selfSigned = { ...p, attestation: signed(p) };
+    const rejected = await evaluateProject({ registry: { capabilities: sceneOnly }, evidence: [selfSigned], testRuns: [{ ...testPayload, attestation: signed(testPayload) }], artifactRoot: root, trustStore: assessorTrust, targetCommit: commit });
+    assert.equal(rejected.capabilities.scene.gates[0].evidence_reason, 'ASSESSOR_IDENTITY_SIGNATURE_REQUIRED');
+  });
   it('does not allow simulated evidence to satisfy independent field validation', async t => {
     const { root, artifact } = await fixture(t);
     const p = { evidence_id: 'sim', capability_id: 'scene', gate_id: 'spatial', evidence_class: 'SIMULATED', artifact, observed_at: '2026-12-26T12:00:00Z', method: 'simulation', source_ref: 'fixture://sim', owner_organization: 'WaveRadar', independent_assessor: 'self', assessor_organization: 'WaveRadar' };
