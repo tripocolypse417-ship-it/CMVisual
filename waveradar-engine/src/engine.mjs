@@ -32,7 +32,8 @@ export async function verifyArtifact(root, artifact) {
 /** Verify a signature AND bind it to the exact outer evidence/test-run record. */
 export function verifyAttestation(statement, trustStore = {}, expectedPayload = null) {
   if (!statement || statement.algorithm !== 'Ed25519' || !statement.key_id || !statement.signature) return { status: 'BLOCKED', reason: 'SIGNED_ATTESTATION_REQUIRED' };
-  const publicKeyPem = trustStore[statement.key_id];
+  const trustedIdentity = trustStore[statement.key_id];
+  const publicKeyPem = typeof trustedIdentity === 'string' ? trustedIdentity : trustedIdentity?.public_key;
   if (!publicKeyPem) return { status: 'BLOCKED', reason: 'SIGNING_KEY_NOT_TRUSTED' };
   try {
     const payload = { ...statement }; delete payload.signature;
@@ -41,7 +42,7 @@ export function verifyAttestation(statement, trustStore = {}, expectedPayload = 
       if (canonicalJson(payload) !== canonicalJson(expected)) return { status: 'FAIL', reason: 'ATTESTATION_SUBJECT_MISMATCH' };
     }
     const valid = cryptoVerify(null, Buffer.from(canonicalJson(payload)), createPublicKey(publicKeyPem), Buffer.from(statement.signature, 'base64'));
-    return valid ? { status: 'PASS', key_id: statement.key_id } : { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' };
+    return valid ? { status: 'PASS', key_id: statement.key_id, identity: typeof trustedIdentity === 'object' ? { role: trustedIdentity.role ?? null, organization: trustedIdentity.organization ?? null } : null } : { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' };
   } catch { return { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' }; }
 }
 
@@ -50,11 +51,16 @@ function evidenceCanSatisfy(evidence, gate, trustStore) {
   if (!EVIDENCE_CLASSES.has(evidence.evidence_class)) return { status: 'FAIL', reason: 'EVIDENCE_CLASS_INVALID' };
   if (!gate.allowed_evidence_classes.includes(evidence.evidence_class)) return { status: 'BLOCKED', reason: 'EVIDENCE_CLASS_NOT_ALLOWED' };
   if (!evidence.artifact || !/^[a-f0-9]{64}$/i.test(evidence.artifact.sha256 ?? '')) return { status: 'BLOCKED', reason: 'ARTIFACT_DIGEST_REQUIRED' };
-  if (gate.requires_independent_assessor && (!evidence.independent_assessor || !evidence.assessor_organization || evidence.assessor_organization === evidence.owner_organization)) return { status: 'BLOCKED', reason: 'INDEPENDENT_ASSESSOR_REQUIRED' };
+  if (gate.requires_independent_assessor && (!evidence.independent_assessor || !evidence.assessor_organization || !evidence.owner_organization || evidence.assessor_organization === evidence.owner_organization)) return { status: 'BLOCKED', reason: 'INDEPENDENT_ASSESSOR_REQUIRED' };
+  let attestationCheck = null;
   if (gate.requires_signature) {
     const { attestation, ...subject } = evidence;
-    const att = verifyAttestation(attestation, trustStore, subject);
-    if (att.status !== 'PASS') return att;
+    attestationCheck = verifyAttestation(attestation, trustStore, subject);
+    if (attestationCheck.status !== 'PASS') return attestationCheck;
+  }
+  if (gate.requires_independent_assessor) {
+    if (!attestationCheck || attestationCheck.key_id !== evidence.independent_assessor) return { status: 'BLOCKED', reason: 'ASSESSOR_IDENTITY_SIGNATURE_REQUIRED' };
+    if (attestationCheck.identity?.role !== 'independent_assessor' || attestationCheck.identity?.organization !== evidence.assessor_organization) return { status: 'BLOCKED', reason: 'ASSESSOR_TRUST_ANCHOR_MISMATCH' };
   }
   if (gate.requires_observed_time && (!evidence.observed_at || !Number.isFinite(Date.parse(evidence.observed_at)))) return { status: 'BLOCKED', reason: 'VALID_OBSERVATION_TIME_REQUIRED' };
   if (!evidence.method || !evidence.source_ref) return { status: 'BLOCKED', reason: 'METHOD_AND_SOURCE_REFERENCE_REQUIRED' };
@@ -75,6 +81,7 @@ export function validateRegistry(registry) {
       gateIds.add(gate.id);
       if (!Array.isArray(gate.allowed_evidence_classes) || !gate.allowed_evidence_classes.length) errors.push('GATE_EVIDENCE_POLICY_MISSING:' + cap.id + '.' + gate.id);
       if (typeof gate.requires_test !== 'boolean' || !gate.remediation || !gate.agent_role || !Array.isArray(gate.acceptance_criteria) || !gate.acceptance_criteria.length) errors.push('GATE_CONTRACT_INCOMPLETE:' + cap.id + '.' + gate.id);
+      if (gate.requires_independent_assessor && !gate.requires_signature) errors.push('INDEPENDENT_ASSESSOR_REQUIRES_SIGNATURE:' + cap.id + '.' + gate.id);
     }
   }
   for (const cap of registry?.capabilities ?? []) for (const dep of cap.depends_on ?? []) if (!ids.has(dep)) errors.push('UNKNOWN_DEPENDENCY:' + cap.id + '->' + dep);
