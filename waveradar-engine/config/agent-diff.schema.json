@@ -1,0 +1,14 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "title":"WaveRadar Authoritative Agent Diff Attestation",
+  "type":"object",
+  "additionalProperties":false,
+  "required":["base_commit","head_commit","base_is_ancestor","changed_files","attestation"],
+  "properties":{
+    "base_commit":{"type":"string","pattern":"^[a-fA-F0-9]{40}$"},
+    "head_commit":{"type":"string","pattern":"^[a-fA-F0-9]{40}$"},
+    "base_is_ancestor":{"const":true},
+    "changed_files":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+    "attestation":{"$ref":"agent-result.schema.json#/$defs/attestation"}
+  }
+}
