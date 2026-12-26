@@ -19,6 +19,7 @@ export async function validateAgentResult({ task, result, artifactRoot = '.', tr
   const workerCheck = verifyAttestation(workerAttestation, trustStore, workerSubject);
   if (workerCheck.status === 'FAIL') errors.push(workerCheck.reason);
   else if (workerCheck.status !== 'PASS') blockers.push(workerCheck.reason);
+  else if (workerCheck.identity?.role !== 'implementation_builder' || !workerCheck.identity?.organization) blockers.push('WORKER_ROLE_TRUST_ANCHOR_REQUIRED');
   const allowed = task?.scope?.allowed_paths ?? [];
   if (!allowed.length) blockers.push('TASK_SCOPE_NOT_CONFIGURED');
   if (!Array.isArray(result?.changed_files) || !result.changed_files.length) errors.push('CHANGED_FILES_MISSING');
