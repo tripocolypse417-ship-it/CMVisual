@@ -18,15 +18,16 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Artifact verifier re-hashes files from a bounded root and rejects traversal and symlink escape.
 - Ed25519 attestation verifier checks signatures against a separately provisioned trust store and binds the signature to the exact evidence/test-run subject. An evidence record cannot reuse a valid signature for altered metadata.
 - Append-only JSONL evidence ledger with a hash chain, sequence checks, single-writer lock and tamper detection; this is tamper-evident, not WORM storage or a digital signature.
-- Test-run verifier requires successful exit, exact target commit, a re-hashed test artifact and trusted signature.
+- Test-run verifier requires successful exit, exact target commit, a re-hashed test artifact and a signature from a role-bound CI attestor.
+- Canonical event-envelope schema is executed by a fail-closed validator for the exact JSON Schema keywords used by the v1 contract; unsupported keywords fail preflight instead of being silently ignored.
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
-- Task lifecycle separates implementation and independent review; an implementer cannot accept their own work.
+- Task lifecycle separates implementation and independent review; acceptance requires a CI-signed test run plus a separate reviewer signature bound to the exact task, commit, test digest and review time.
 - Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
 - Provider-neutral system prompts and JSON schemas define task and signed worker-result contracts for seven specialist roles.
 
 ## Evidence semantics
 
-SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot satisfy independent spatial accuracy or calibration. MEASURED is not automatically VERIFIED: a gate also requires the specified provenance, artifact, attestation and test conditions. INDEPENDENTLY_VALIDATED requires a different assessor organization and a signed artifact attestation. A digest proves artifact consistency, not truth or sensor accuracy. A passing software gate does not establish physical accuracy, independent ground truth, operational readiness or life-safety certification.
+SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot satisfy independent spatial accuracy or calibration. MEASURED is not automatically VERIFIED: a gate also requires the specified provenance, artifact, attestation and test conditions. INDEPENDENTLY_VALIDATED requires an assessor signature whose trusted key is explicitly registered with the `independent_assessor` role and an organization different from the evidence owner. A digest proves artifact consistency, not truth or sensor accuracy. A passing software gate does not establish physical accuracy, independent ground truth, operational readiness or life-safety certification.
 
 ## Agent execution model
 
@@ -38,4 +39,4 @@ Every worker result must include task ID, worker identity, base and head commits
 
 The ledger can be selected through `ledger_path` in the project input; its evidence and test-run records are replayed only after the full chain verifies. A stale writer lock requires operator investigation; do not delete it while a writer may still be active.
 
-The trust store is empty by default. Public trust anchors must be provisioned through a separately reviewed process; private signing keys must never be committed. The engine does not generate trust in its own results. It performs no production writes, merge, deployment, submission, purchase, evidence deletion or equipment control.
+The trust store is empty by default. Role-bound identities use public-key records with an explicit role and organization: `ci_attestor`, `implementation_builder`, `independent_reviewer` or `independent_assessor`. Public trust anchors must be provisioned through a separately reviewed process; private signing keys must never be committed. The engine does not generate trust in its own results. It performs no production writes, merge, deployment, submission, purchase, evidence deletion or equipment control.
