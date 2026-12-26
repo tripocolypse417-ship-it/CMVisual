@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 const GENESIS = '0'.repeat(64);
 function isRfc3339(value) {
   if (typeof value !== 'string') return false;
-  const m = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
   if (!m) return false;
   const [, ys, mos, ds, hs, mis, ss, zone, , oh, om] = m;
   const [y, mo, d, h, mi, s] = [ys, mos, ds, hs, mis, ss].map(Number);
