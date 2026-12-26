@@ -145,7 +145,9 @@ export default function useFederatedWorld() {
     const tz = Number.isFinite(Number(transform.translationZ)) ? Number(transform.translationZ) : 0;
     const a = rotationDeg * Math.PI / 180;
     const cos = Math.cos(a), sin = Math.sin(a);
-    // SECURITY HOLD: remote packets lack verified sender/incident authorization.\n    // Keep them in remoteEvents for research review, never in spatial projection.\n    return remoteEvents.filter(e => e.trustedAttestationVerifiedByServer === true && e.incidentAuthorizationVerifiedByServer === true && String(e.coordinateFrame || '') === frame && e.worldPosition && Number.isFinite(Number(e.worldPosition.x)) && Number.isFinite(Number(e.worldPosition.z))).map(e => {
+    // SECURITY HOLD: remote packets lack verified sender/incident authorization.
+    // Keep them in remoteEvents for research review, never in spatial projection.
+    return remoteEvents.filter(e => e.trustedAttestationVerifiedByServer === true && e.incidentAuthorizationVerifiedByServer === true && String(e.coordinateFrame || '') === frame && e.worldPosition && Number.isFinite(Number(e.worldPosition.x)) && Number.isFinite(Number(e.worldPosition.z))).map(e => {
       const x0 = Number(e.worldPosition.x) * scale;
       const z0 = Number(e.worldPosition.z) * scale;
       return {
