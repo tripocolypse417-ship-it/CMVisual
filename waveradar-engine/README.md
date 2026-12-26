@@ -39,6 +39,8 @@ The core does not call a hosted AI service. It emits provider-neutral tasks and 
 Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. ## Durable multi-worker scheduler
 
 `src/scheduler.mjs` provides a provider-neutral, append-only task lease coordinator:
+- Requires a fresh Ed25519 worker proof bound to worker ID, requested task role, timestamp and a one-time nonce. The signing key must be registered as `implementation_builder` with an organization in the trust store; self-declared worker names and roles are rejected.
+- Rejects proof timestamps outside a five-minute freshness window and persists only a nonce digest to prevent replay.
 - Atomically claims eligible tasks by exact assigned role, preventing two workers from holding the same active task lease.
 - Uses short-lived, high-entropy lease tokens; only token digests are written to the ledger.
 - Expires and safely reassigns abandoned work; stale workers cannot submit against a newer lease.
@@ -50,11 +52,11 @@ The scheduler coordinates work; it does not run arbitrary worker code, trust mod
 
 CLI examples:
 ```sh
-npm run agent:scheduler -- claim project-report.json builder-01 "Implementation Builder" agent-ledger.jsonl 900000 private-claim.json
+npm run agent:scheduler -- claim project-report.json builder-01 "Implementation Builder" agent-ledger.jsonl 900000 private-claim.json signed-worker-proof.json trust-store.json
 npm run agent:scheduler -- proposal private-claim.json <64-character-proposal-sha256> agent-ledger.jsonl
 npm run agent:scheduler -- release private-claim.json agent-ledger.jsonl
 ```
-Keep the claim receipt private: it contains a short-lived bearer token. The ledger stores only its SHA-256 digest. A proposal receipt is not code acceptance; the authoritative diff, trusted CI evidence and independent reviewer are still mandatory. A proposal must still pass the signed authoritative-diff, exact-commit CI, artifact and independent-review gates in `agent-runtime.mjs` and `engine.mjs`.
+The worker proof is an Ed25519 signature over the exact subject `{worker_id, requested_role, nonce, requested_at}` plus `algorithm` and `key_id`; its public key must be provisioned in the trust store under that worker ID with role `implementation_builder` and an organization. The worker's private key must remain outside the repository and CI artifacts. Keep the claim receipt private: it contains a short-lived bearer token. The ledger stores only its SHA-256 digest. A proposal receipt is not code acceptance; the authoritative diff, trusted CI evidence and independent reviewer are still mandatory. A proposal must still pass the signed authoritative-diff, exact-commit CI, artifact and independent-review gates in `agent-runtime.mjs` and `engine.mjs`.
 
 The agent-result verifier requires a trusted worker signature keyed to the worker identity and a separate CI-signed authoritative Git diff. The diff must prove the assigned base is an ancestor of the exact head commit, and its changed-file set must exactly match the worker's report; omissions and out-of-scope files are rejected. It also rejects forbidden actions, missing test artifacts and test attestations not signed by a role-bound CI attestor. A task that is still dependency-blocked cannot be dispatched. Tasks are not dispatchable until both a base commit and explicit allowed-path scope exist. A different reviewer identity must independently rerun the relevant checks before acceptance.
 
