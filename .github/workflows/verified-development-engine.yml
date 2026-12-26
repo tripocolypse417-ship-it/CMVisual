@@ -6,6 +6,7 @@ on:
       - 'waveradar-engine/**'
       - 'scripts/audit-data-contract.mjs'
       - 'scripts/test-data-contract.mjs'
+      - 'scripts/waveradar-json-schema-validator.mjs'
       - 'scripts/test-array-boundaries.mjs'
       - 'scripts/test-physical-validation-queue.mjs'
       - 'scripts/test-physical-validation-evidence.mjs'
