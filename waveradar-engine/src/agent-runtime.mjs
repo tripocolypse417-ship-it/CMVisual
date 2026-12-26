@@ -36,8 +36,9 @@ export async function validateAgentResult({ task, result, artifactRoot = '.', tr
       if (artifact.status !== 'PASS') { (artifact.status === 'FAIL' ? errors : blockers).push(artifact.reason); continue; }
       const { attestation, ...subject } = run;
       const attested = verifyAttestation(attestation, trustStore, subject);
-      if (attested.status === 'PASS') validTest = true;
-      else (attested.status === 'FAIL' ? errors : blockers).push(attested.reason);
+      if (attested.status === 'PASS' && attested.identity?.role === 'ci_attestor') validTest = true;
+      else if (attested.status === 'FAIL') errors.push(attested.reason);
+      else blockers.push(attested.status === 'PASS' ? 'CI_ATTESTOR_TRUST_ANCHOR_REQUIRED' : attested.reason);
     }
     if (!validTest && !errors.length && !blockers.includes('TEST_RUN_EVIDENCE_MISSING')) blockers.push('NO_TRUSTED_TEST_RUN');
   }
