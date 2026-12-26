@@ -5,6 +5,16 @@ import { resolve, relative, isAbsolute } from 'node:path';
 export const ENGINE_VERSION = '1.1.0';
 export const EVIDENCE_CLASSES = new Set(['MEASURED','DERIVED','INFERRED','PREDICTED','SIMULATED','UNKNOWN','UNAVAILABLE','INDEPENDENTLY_VALIDATED']);
 const sha256 = value => createHash('sha256').update(value).digest('hex');
+function isRfc3339(value) {
+  if (typeof value !== 'string') return false;
+  const m = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|([+-])(\\d{2}):(\\d{2}))$/.exec(value);
+  if (!m) return false;
+  const [, ys, mos, ds, hs, mis, ss, zone, , offsetHours, offsetMinutes] = m;
+  const [y, mo, d, h, mi, s] = [ys, mos, ds, hs, mis, ss].map(Number);
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || s > 59 || (zone !== 'Z' && (Number(offsetHours) > 23 || Number(offsetMinutes) > 59))) return false;
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, s));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d && Number.isFinite(Date.parse(value));
+}
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(k => [k, canonical(value[k])])) : value;
 export const canonicalJson = value => JSON.stringify(canonical(value));
 export const digestObject = value => sha256(Buffer.from(canonicalJson(value), 'utf8'));
@@ -62,7 +72,7 @@ function evidenceCanSatisfy(evidence, gate, trustStore) {
     if (!attestationCheck || attestationCheck.key_id !== evidence.independent_assessor) return { status: 'BLOCKED', reason: 'ASSESSOR_IDENTITY_SIGNATURE_REQUIRED' };
     if (attestationCheck.identity?.role !== 'independent_assessor' || attestationCheck.identity?.organization !== evidence.assessor_organization) return { status: 'BLOCKED', reason: 'ASSESSOR_TRUST_ANCHOR_MISMATCH' };
   }
-  if (gate.requires_observed_time && (!evidence.observed_at || !Number.isFinite(Date.parse(evidence.observed_at)))) return { status: 'BLOCKED', reason: 'VALID_OBSERVATION_TIME_REQUIRED' };
+  if (gate.requires_observed_time && !isRfc3339(evidence.observed_at)) return { status: 'BLOCKED', reason: 'VALID_OBSERVATION_TIME_REQUIRED' };
   if (!evidence.method || !evidence.source_ref) return { status: 'BLOCKED', reason: 'METHOD_AND_SOURCE_REFERENCE_REQUIRED' };
   return { status: 'PASS', evidence_id: evidence.evidence_id };
 }
