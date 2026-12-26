@@ -47,7 +47,7 @@ jobs:
         run: |
           node --input-type=module -e "import fs from 'node:fs'; const p=JSON.parse(fs.readFileSync('waveradar-engine/examples/project-input.example.json','utf8')); const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')); p.target_commit=event.pull_request?.head?.sha ?? process.env.GITHUB_SHA; fs.writeFileSync('waveradar-engine-ci-input.json', JSON.stringify(p,null,2));"
           node waveradar-engine/src/cli.mjs waveradar-engine-ci-input.json waveradar-engine-project-report.json
-          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('waveradar-engine-project-report.json','utf8')); if(r.status!=='BLOCKED'||r.operational_eligible!==false) process.exit(1); if(r.development_queue.length!==12) process.exit(1); if(r.development_queue.filter(t=>t.status==='READY_FOR_AGENT').length!==2) process.exit(1); if(r.development_queue.some(t=>t.scope.base_commit!==process.env.GITHUB_SHA||!t.scope.allowed_paths.length)) process.exit(1);"
+          node --input-type=module -e "import fs from 'node:fs'; const r=JSON.parse(fs.readFileSync('waveradar-engine-project-report.json','utf8')); if(r.status!=='BLOCKED'||r.operational_eligible!==false) process.exit(1); if(r.development_queue.length!==12) process.exit(1); if(r.development_queue.filter(t=>t.status==='READY_FOR_AGENT').length!==2) process.exit(1); const event=JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH,'utf8')); const expected=event.pull_request?.head?.sha ?? process.env.GITHUB_SHA; if(r.development_queue.some(t=>t.scope.base_commit!==expected||!t.scope.allowed_paths.length)) process.exit(1);"
       - name: Upload inspectable test and project reports
         uses: actions/upload-artifact@v4
         with:
