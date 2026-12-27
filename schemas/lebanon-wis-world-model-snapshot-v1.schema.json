@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "WaveRadar Lebanon Twin WIS Snapshot Export V1",
+  "type": "object",
+  "required": [
+    "session_id",
+    "captured_at",
+    "coordinate_system",
+    "measured_json",
+    "historical_json",
+    "predicted_json",
+    "hazards_json",
+    "quality_json",
+    "provenance_json",
+    "method_version",
+    "twin_region_id",
+    "twin_snapshot_id",
+    "coordinate_reference_system",
+    "vertical_datum",
+    "geographic_reference_json",
+    "source_manifest_json"
+  ],
+  "properties": {
+    "session_id": { "type": "string", "minLength": 1 },
+    "captured_at": { "type": "string", "format": "date-time" },
+    "coordinate_system": { "const": "EPSG:4326" },
+    "measured_json": { "const": "[]" },
+    "historical_json": { "const": "[]" },
+    "predicted_json": { "const": "[]" },
+    "hazards_json": { "const": "[]" },
+    "quality_json": { "type": "string" },
+    "provenance_json": { "type": "string" },
+    "policy_version": { "type": "string" },
+    "method_version": { "type": "string" },
+    "twin_region_id": { "const": "lebanon-mo-us" },
+    "twin_snapshot_id": { "type": "string", "minLength": 1 },
+    "coordinate_reference_system": { "const": "EPSG:4326" },
+    "vertical_datum": { "const": "UNKNOWN" },
+    "geographic_reference_json": { "type": "string" },
+    "source_manifest_json": { "type": "string" }
+  },
+  "additionalProperties": false
+}
