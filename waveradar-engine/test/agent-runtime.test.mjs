@@ -9,7 +9,8 @@ import { validateAgentResult } from '../src/agent-runtime.mjs';
 
 const { privateKey: testPrivate, publicKey: testPublic } = generateKeyPairSync('ed25519');
 const { privateKey: workerPrivate, publicKey: workerPublic } = generateKeyPairSync('ed25519');
-const trustStore = { 'agent-ci': { public_key: testPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'ci_attestor', organization: 'WaveRadar CI' }, 'builder-1': { public_key: workerPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'implementation_builder', organization: 'WaveRadar' } };
+const { privateKey: contractPrivate, publicKey: contractPublic } = generateKeyPairSync('ed25519');
+const trustStore = { 'agent-ci': { public_key: testPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'ci_attestor', organization: 'WaveRadar CI' }, 'builder-1': { public_key: workerPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'implementation_builder', organization: 'WaveRadar' }, 'contract-agent': { public_key: contractPublic.export({ type: 'spki', format: 'pem' }).toString(), role: 'agent_worker', worker_roles: ['contract_engineer'], organization: 'WaveRadar Engineering' } };
 const signed = (subject, keyId = 'agent-ci') => { const key = keyId === 'builder-1' ? workerPrivate : testPrivate; const statement = { ...subject, algorithm: 'Ed25519', key_id: keyId }; return { ...statement, signature: sign(null, Buffer.from(canonicalJson(statement)), key).toString('base64') }; };
 async function setup(t) {
   const root = await mkdtemp(join(tmpdir(), 'waveradar-agent-'));
@@ -55,6 +56,31 @@ describe('WaveRadar agent result boundary', () => {
     assert.ok(report.errors.some(e => e.includes('CHANGED_FILE_OUTSIDE_SCOPE')));
     assert.ok(report.errors.includes('FORBIDDEN_ACTION_REPORTED:DEPLOY'));
   });
+  it('accepts a specialist worker only when its trusted role allowlist includes the assigned role', async t => {
+    const { root, artifact } = await setup(t);
+    const specialistTask = { ...task(), assigned_role: 'Contract Engineer' };
+    const base = result(artifact);
+    const { attestation: _oldAttestation, ...subject } = base;
+    const specialistSubject = { ...subject, worker_id: 'contract-agent', worker_role: 'Contract Engineer' };
+    const statement = { ...specialistSubject, algorithm: 'Ed25519', key_id: 'contract-agent' };
+    const specialistResult = {
+      ...specialistSubject,
+      attestation: {
+        ...statement,
+        signature: sign(null, Buffer.from(canonicalJson(statement)), contractPrivate).toString('base64')
+      }
+    };
+    const review = await validateAgentResult({
+      task: specialistTask,
+      result: specialistResult,
+      artifactRoot: root,
+      trustStore,
+      authoritativeDiff: diff()
+    });
+    assert.equal(review.status, 'PASS');
+    assert.equal(review.accepted_for_review, true);
+  });
+
   it('does not let a trusted key cross agent roles', async t => {
     const { root, artifact } = await setup(t);
     const wrongRoleTrust = { ...trustStore, 'builder-1': { ...trustStore['builder-1'], role: 'independent_reviewer' } };
