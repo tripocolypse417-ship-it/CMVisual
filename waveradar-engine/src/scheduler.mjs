@@ -1,3 +1,4 @@
+import { trustedWorkerCanPerform } from './agent-identity.mjs';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { open, unlink } from 'node:fs/promises';
 import { verifyLedger, appendLedgerRecord } from './ledger.mjs';
@@ -64,7 +65,7 @@ export async function claimNextTask({ report, workerId, workerRole, workerProof,
     if (Math.abs(timestamp - requestedAt) > 5 * 60 * 1000) return { status: 'REJECTED', reason: 'WORKER_PROOF_EXPIRED' };
     const proofSubject = { worker_id: workerId, requested_role: workerRole, nonce: workerProof.nonce, requested_at: workerProof.requested_at };
     const proofCheck = verifyAttestation(workerProof, trustStore, proofSubject);
-    if (proofCheck.status !== 'PASS' || proofCheck.identity?.role !== 'implementation_builder' || !proofCheck.identity?.organization) return { status: 'REJECTED', reason: 'TRUSTED_IMPLEMENTATION_WORKER_PROOF_REQUIRED' };
+    if (proofCheck.status !== 'PASS' || !trustedWorkerCanPerform(proofCheck.identity, workerRole) || !proofCheck.identity?.organization) return { status: 'REJECTED', reason: 'TRUSTED_WORKER_ROLE_PROOF_REQUIRED' };
     const nonceHash = sha256(workerProof.nonce);
     if (records.some(record => record.payload?.worker_nonce_sha256 === nonceHash)) return { status: 'REJECTED', reason: 'WORKER_PROOF_NONCE_REPLAYED' };
     for (const task of report.development_queue) {

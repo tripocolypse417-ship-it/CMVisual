@@ -19,9 +19,9 @@ const report = () => ({
     forbidden_actions: ['MERGE','DEPLOY','SUBMIT','PURCHASE','DELETE_SOURCE_EVIDENCE','PROMOTE_EVIDENCE','CONTROL_PHYSICAL_EQUIPMENT']
   }]
 });
-function worker(workerId, requestedRole = 'Implementation Builder', trustRole = 'implementation_builder', organization = 'WaveRadar Research', requestedAt = new Date().toISOString()) {
+function worker(workerId, requestedRole = 'Implementation Builder', trustRole = 'implementation_builder', organization = 'WaveRadar Research', requestedAt = new Date().toISOString(), workerRoles = []) {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const trustStore = { [workerId]: { public_key: publicKey.export({ type: 'spki', format: 'pem' }), role: trustRole, organization } };
+  const trustStore = { [workerId]: { public_key: publicKey.export({ type: 'spki', format: 'pem' }), role: trustRole, organization, ...(workerRoles.length ? { worker_roles: workerRoles } : {}) } };
   const subject = { algorithm: 'Ed25519', key_id: workerId, worker_id: workerId, requested_role: requestedRole, nonce: randomBytes(32).toString('hex'), requested_at: requestedAt };
   return { workerId, workerRole: requestedRole, workerProof: { ...subject, signature: sign(null, Buffer.from(canonicalJson(subject)), privateKey).toString('base64') }, trustStore };
 }
@@ -51,7 +51,7 @@ describe('durable WaveRadar agent task scheduler', () => {
     const unsigned = await claimNextTask({ report: report(), workerId: 'forged', workerRole: 'Implementation Builder', ledgerPath });
     assert.equal(unsigned.reason, 'WORKER_ID_ROLE_PROOF_AND_LEDGER_REQUIRED');
     const wrongTrustRole = worker('reviewer','Implementation Builder','independent_reviewer');
-    assert.equal((await claim(ledgerPath,wrongTrustRole)).reason, 'TRUSTED_IMPLEMENTATION_WORKER_PROOF_REQUIRED');
+    assert.equal((await claim(ledgerPath,wrongTrustRole)).reason, 'TRUSTED_WORKER_ROLE_PROOF_REQUIRED');
     const good = worker('builder');
     assert.equal((await claim(ledgerPath,good)).status, 'CLAIMED');
     const replay = await claim(ledgerPath,good);
@@ -93,6 +93,36 @@ describe('durable WaveRadar agent task scheduler', () => {
     const ledger = await verifyLedger(ledgerPath);
     assert.equal(ledger.status,'PASS');
     assert.equal(ledger.records.at(-1).record_type,'AGENT_TASK_RESULT_RECORDED');
+  });
+
+  it('leases specialist tasks only to explicitly authorized specialist worker keys', async t => {
+    const ledgerPath = await tempLedger(t);
+    const specialistReport = report();
+    specialistReport.development_queue[0].assigned_role = 'Contract Engineer';
+    const specialist = worker('contract-agent', 'Contract Engineer', 'agent_worker', 'WaveRadar Engineering', new Date().toISOString(), ['contract_engineer']);
+    const claimResult = await claimNextTask({
+      report: specialistReport,
+      workerId: specialist.workerId,
+      workerRole: specialist.workerRole,
+      workerProof: specialist.workerProof,
+      trustStore: specialist.trustStore,
+      ledgerPath
+    });
+    assert.equal(claimResult.status, 'CLAIMED');
+    assert.equal(claimResult.task.assigned_role, 'Contract Engineer');
+
+    const unauthorizedLedger = await tempLedger(t);
+    const unauthorized = worker('wrong-specialist', 'Contract Engineer', 'agent_worker', 'WaveRadar Engineering', new Date().toISOString(), ['evidence_engineer']);
+    const rejected = await claimNextTask({
+      report: specialistReport,
+      workerId: unauthorized.workerId,
+      workerRole: unauthorized.workerRole,
+      workerProof: unauthorized.workerProof,
+      trustStore: unauthorized.trustStore,
+      ledgerPath: unauthorizedLedger
+    });
+    assert.equal(rejected.status, 'REJECTED');
+    assert.equal(rejected.reason, 'TRUSTED_WORKER_ROLE_PROOF_REQUIRED');
   });
 
   it('allows a worker to release an unused lease for reassignment', async t => {
