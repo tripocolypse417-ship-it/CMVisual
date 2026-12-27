@@ -1,0 +1,24 @@
+name: WaveRadar Fusion Kernel
+
+on:
+  pull_request:
+    paths:
+      - 'waveradar-engine/fusion/**'
+      - 'waveradar-engine/src/engine.mjs'
+      - '.github/workflows/waveradar-fusion-kernel.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-fusion-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run fusion contract and adversarial tests
+        run: node --test --test-reporter=tap waveradar-engine/fusion/test/*.test.mjs
