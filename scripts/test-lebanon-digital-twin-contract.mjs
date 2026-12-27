@@ -27,7 +27,7 @@ assert.equal(normalizeFeatureCollection({ type: 'FeatureCollection', features: [
 assert.throws(() => normalizeFeatureCollection({ type: 'Feature', features: [] }, source));
 
 const buildings = normalizeOsmBuildings({ elements: [
-  { type: 'way', id: 10, tags: { building: 'yes', name: 'Mapped Hall', height: '12' }, geometry: [{ lat: 37.68, lon: -92.66 }, { lat: 37.68, lon: -92.65 }, { lat: 37.69, lon: -92.65 }] },
+  { type: 'way', id: 10, tags: { building: 'yes', name: 'Mapped Hall', height: '12' }, geometry: [{ lat: 37.68, lon: -92.66 }, { lat: 37.68, lon: -92.65 }, { lat: 37.69, lon: -92.65 }, { lat: 37.68, lon: -92.66 }] },
   { type: 'node', id: 11, tags: { building: 'yes' }, lat: 37.68, lon: -92.66 },
 ] }, '2026-12-27T12:00:00.000Z');
 assert.equal(buildings.features.length, 1);
