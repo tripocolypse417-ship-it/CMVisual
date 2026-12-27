@@ -25,18 +25,30 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
 - Task lifecycle separates implementation and independent review; acceptance requires a CI-signed test run plus a separate reviewer signature bound to the exact task, commit, test digest and review time.
 - Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
-- Provider-neutral prompts now cover every capability-gate specialty plus architecture, evidence audit, test design, implementation, independent review, validation and release governance.
-- Deterministic dispatch-packet builder turns an eligible task into a repeatable, role-specific handoff packet with a content digest; it refuses blocked or unscoped work and does not call an external model.
+- WaveRadar-owned role contracts and prompts cover architecture, evidence, testing, implementation, validation, security, device, temporal, spatial, prediction, replay, interface and mobile specialties.
+- Deterministic dispatch-packet builder turns an eligible task into a repeatable, role-specific handoff packet with a content digest; it does not call an external model.
 
 ## Evidence semantics
 
 SIMULATED evidence is accepted only by gates that explicitly allow it. It cannot satisfy independent spatial accuracy or calibration. MEASURED is not automatically VERIFIED: a gate also requires the specified provenance, artifact, attestation and test conditions. INDEPENDENTLY_VALIDATED requires an assessor signature whose trusted key is explicitly registered with the `independent_assessor` role and an organization different from the evidence owner. A digest proves artifact consistency, not truth or sensor accuracy. A passing software gate does not establish physical accuracy, independent ground truth, operational readiness or life-safety certification.
 
-## Agent execution model
+## WaveRadar-owned agent system
 
-The core does not call a hosted AI service. It emits provider-neutral tasks and defines role contracts. A local or separately governed worker can consume a task envelope and return a structured result. This avoids a mandatory dependency on Super, Base44 or any external model provider. Actual autonomous worker execution is not included in v1; the interface and policy are.
+The agent team is defined and governed inside this repository. Its source of truth is `agents/roles.json`, `agents/prompts.md`, the task/result schemas, and the local dispatch, scheduler and result-verification modules. No named third-party agent platform or hosted model is a required dependency of the core.
 
-Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations. ## Durable multi-worker scheduler
+The current implementation provides:
+- A versioned role registry and provider-neutral role instructions.
+- Strict task and result contracts with explicit file scope, acceptance criteria and forbidden actions.
+- Deterministic dispatch packets for eligible tasks.
+- Durable, append-only task leases with signed worker identity, one-time nonce replay protection, expiry and safe reassignment.
+- Signed worker-result and authoritative-diff verification, exact changed-file scope checks, commit-bound CI evidence and separate reviewer identity requirements.
+- Explicit boundaries preventing agents from merging, deploying, submitting, purchasing, deleting source evidence, promoting evidence or controlling physical equipment.
+
+**Execution status:** the local engine coordinates and verifies workers; it does not yet include a continuously running in-repository language-model inference runtime. A worker may be a separately operated local process or another replaceable execution adapter. The core task, evidence, lease and acceptance contracts remain usable without that adapter. Do not describe a role definition or dispatch packet as proof that an autonomous worker is currently running.
+
+Every worker result must include task ID, worker identity, base and head commits, scoped changed files, exact commands, exit codes, test artifact digests, evidence references and limitations.
+
+## Durable multi-worker scheduler
 
 `src/scheduler.mjs` provides a provider-neutral, append-only task lease coordinator:
 - Requires a fresh Ed25519 worker proof bound to worker ID, requested task role, timestamp and a one-time nonce. The signing key must be registered as `implementation_builder` with an organization in the trust store; self-declared worker names and roles are rejected.
