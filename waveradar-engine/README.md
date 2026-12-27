@@ -25,7 +25,7 @@ The empty example deliberately reports BLOCKED because no evidence, test-run att
 - Dependency-aware planner creates bounded tasks only for unmet gates; downstream tasks remain blocked behind unmet prerequisites.
 - Task lifecycle separates implementation and independent review; acceptance requires a CI-signed test run plus a separate reviewer signature bound to the exact task, commit, test digest and review time.
 - Capability proposal API permits dynamic proposals but leaves activation NOT AUTHORIZED until reviewed.
-- WaveRadar-owned role contracts and prompts cover architecture, evidence, testing, implementation, validation, security, device, temporal, spatial, prediction, replay, interface and mobile specialties.
+- WaveRadar-owned role contracts and prompts cover architecture, evidence, testing, implementation, validation, security, device, temporal, spatial, prediction, replay, interface, mobile, serious-game simulation, robotics and drones, research, funding, business operations, creative production and program direction.
 - Deterministic dispatch-packet builder turns an eligible task into a repeatable, role-specific handoff packet with a content digest; it does not call an external model.
 
 ## Evidence semantics
