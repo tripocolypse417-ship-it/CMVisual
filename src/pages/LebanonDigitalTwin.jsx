@@ -6,7 +6,7 @@ import LebanonBuilding3D from '../components/LebanonBuilding3D';
 import {
   LEBANON_CENTER, LACLEDE_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields,
-  buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress,
+  buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress, safeLabelFields,
 } from '../lib/lebanonDigitalTwin';
 import 'leaflet/dist/leaflet.css';
 
@@ -44,6 +44,7 @@ export default function LebanonDigitalTwin() {
   const [viewport, setViewport] = useState(null);
   const [roads, setRoads] = useState(null);
   const [addresses, setAddresses] = useState(null);
+  const [fireDepartments, setFireDepartments] = useState(null);
   const [buildings, setBuildings] = useState(null);
   const [loading, setLoading] = useState(false);
   const [buildingLoading, setBuildingLoading] = useState(false);
@@ -82,7 +83,8 @@ export default function LebanonDigitalTwin() {
         const fields = Array.isArray(metadata.fields) ? metadata.fields : [];
         let selectedFields = ['OBJECTID'];
         if (layerKey === 'addresses') selectedFields = ['OBJECTID', ...safeAddressFields(fields)];
-        if (layerKey === 'roads') selectedFields = ['OBJECTID', ...safeAddressFields(fields).filter(name => /road|street|name/i.test(name))];
+        if (layerKey === 'roads') selectedFields = ['OBJECTID', ...safeLabelFields(fields)];
+        if (layerKey === 'fireDepartments') selectedFields = ['OBJECTID', ...safeLabelFields(fields)];
         const url = arcgisFeatureQueryUrl(layer.id, current.bounds, { outFields: [...new Set(selectedFields)], limit: 1000 });
         const response = await fetch(url);
         if (!response.ok) throw new Error('County GIS feature request failed for ' + layer.label);
@@ -95,7 +97,11 @@ export default function LebanonDigitalTwin() {
         }, retrievedAt);
         if (requestId === requestRef.current) targetSetter(normalized);
       };
-      await Promise.all([loadLayer('roads', setRoads), loadLayer('addresses', setAddresses)]);
+      await Promise.all([
+        loadLayer('roads', setRoads),
+        loadLayer('addresses', setAddresses),
+        loadLayer('fireDepartments', setFireDepartments),
+      ]);
       if (requestId === requestRef.current) setLastUpdated(retrievedAt);
     } catch (cause) {
       if (requestId === requestRef.current) setError(cause?.message || 'County GIS is unavailable');
@@ -212,6 +218,7 @@ export default function LebanonDigitalTwin() {
 
   const addressFeatures = useMemo(() => addresses?.features || [], [addresses]);
   const roadFeatures = useMemo(() => roads?.features || [], [roads]);
+  const fireFeatures = useMemo(() => fireDepartments?.features || [], [fireDepartments]);
   const buildingFeatures = useMemo(() => buildings?.features || [], [buildings]);
   const roadStyle = useMemo(() => ({ color: '#38bdf8', weight: 2, opacity: 0.72 }), []);
   const buildingStyle = useMemo(() => ({ color: '#34d399', weight: 1.2, opacity: 0.9, fillColor: '#10b981', fillOpacity: 0.16 }), []);
@@ -259,6 +266,13 @@ export default function LebanonDigitalTwin() {
                 <ViewportReporter onChange={reportViewport}/>
                 <FlyTo target={flyTarget}/>
                 {showRoads && roads && <GeoJSON data={roads} style={roadStyle}/>}
+              {fireFeatures.map((feature, index) => {
+                const coordinates = feature.geometry?.coordinates;
+                if (feature.geometry?.type !== 'Point' || !Array.isArray(coordinates) || coordinates.length < 2) return null;
+                return <CircleMarker key={feature.id || 'fire-' + index} center={[coordinates[1], coordinates[0]]} radius={7} pathOptions={{ color: '#fecaca', weight: 2, fillColor: '#dc2626', fillOpacity: 0.9 }} eventHandlers={{ click: () => setSelected({ kind: 'fire-department-reference', feature }) }}>
+                  <Popup><div className="text-xs"><strong>Fire department reference location</strong><br/>County GIS point only. This does not indicate staffing, availability, dispatch status or response capability.</div></Popup>
+                </CircleMarker>;
+              })}
                 {showBuildings && buildings && <GeoJSON data={buildings} style={buildingStyle} onEachFeature={(feature, layer) => {
                   layer.on({ click: () => setSelected({ kind: 'building', feature }) });
                   layer.bindTooltip(feature.properties?.name || feature.properties?.address || 'Mapped building footprint', { sticky: true });
@@ -277,6 +291,7 @@ export default function LebanonDigitalTwin() {
               <StatusPill tone={loading ? 'warn' : error ? 'bad' : 'good'}>{loading ? 'SYNCING COUNTY GIS' : error ? 'COUNTY GIS UNAVAILABLE' : 'COUNTY GIS CONNECTED'}</StatusPill>
               <StatusPill>{addressFeatures.length} ADDRESS POINTS</StatusPill>
               <StatusPill>{roadFeatures.length} ROAD FEATURES</StatusPill>
+              <StatusPill>{fireFeatures.length} FIRE DEPT POINTS</StatusPill>
               <StatusPill>{buildingFeatures.length} OSM BUILDINGS</StatusPill>
             </div>
             {loading && <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-amber-300/20 bg-slate-950/90 px-3 py-2 text-[10px] text-amber-200">Loading visible-area geographic records…</div>}
@@ -295,6 +310,7 @@ export default function LebanonDigitalTwin() {
             <div className="space-y-3">
               <div><div className="text-[10px] text-slate-500">GEOGRAPHIC REFERENCE</div><div className="text-sm">Lebanon, Missouri</div><StatusPill tone="good">REAL MAP BASE LAYER</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">COUNTY ADDRESS / ROAD DATA</div><div className="text-sm">{error ? 'Unavailable' : 'Public GIS reference'}</div><StatusPill tone={error ? 'bad' : 'warn'}>{error ? 'NOT LOADED' : 'NOT INDEPENDENTLY VERIFIED'}</StatusPill></div>
+              <div><div className="text-[10px] text-slate-500">FIRE DEPARTMENT LOCATIONS</div><div className="text-sm">{fireFeatures.length} county reference points in view</div><StatusPill tone="warn">LOCATION ONLY · NO LIVE STATUS</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">BUILDING GEOMETRY</div><div className="text-sm">{buildingFeatures.length} mapped footprints in view</div><StatusPill tone="warn">OSM COVERAGE INCOMPLETE</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">BUILDING HEIGHT / INTERIORS</div><div className="text-sm">Unknown unless explicitly mapped or supplied</div><StatusPill tone="warn">NOT ESTABLISHED</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">SENSORS / LIVE INCIDENTS / PREDICTIONS</div><div className="text-sm">No authorized live feed connected</div><StatusPill>NOT CONNECTED</StatusPill></div>
@@ -308,6 +324,7 @@ export default function LebanonDigitalTwin() {
               <div className="text-slate-400">Feature class: {selected.kind}</div>
               <div className="text-slate-400">Source: {selected.feature.properties?._twin?.sourceName || 'Laclede County GIS'}</div>
               <div className="text-slate-500">Evidence class: public reference data; not independently verified.</div>
+              {selected.kind === 'fire-department-reference' && <div className="text-amber-200">Not a dispatch feed. No current availability or staffing data.</div>}
             </div> : <div className="text-xs text-slate-500">Select a mapped address or building footprint to inspect its source classification.</div>}
           </section>
 
