@@ -177,14 +177,14 @@ export default function LebanonDigitalTwin() {
       if (!metadataResponse.ok || metadata.error) throw new Error('Address directory is unavailable.');
       const fields = metadata.fields || [];
       const where = buildAddressWhereClause(fields, term);
-      if (!where) throw new Error('The county address layer does not expose a searchable address field.');
+      if (!where) throw new Error('The city address layer does not expose a searchable address field.');
       const objectIdField = metadata.objectIdField || fields.find(field => field.type === 'esriFieldTypeOID')?.name;
       const selectedFields = [...new Set([objectIdField, ...safeAddressFields(fields)].filter(Boolean))];
       const url = arcgisFeatureQueryUrl(layer.service, layer.id, null, { where, outFields: selectedFields, limit: 20 });
       const response = await fetch(url);
       const result = await response.json();
       if (!response.ok || result.error) throw new Error(result.error?.message || 'Address search failed.');
-      if (!Array.isArray(result.features) || !result.features.length) throw new Error('No matching county address points were returned.');
+      if (!Array.isArray(result.features) || !result.features.length) throw new Error('No matching city address points were returned.');
       const feature = result.features[0];
       const coords = feature.geometry?.coordinates;
       if (!Array.isArray(coords) || coords.length < 2) throw new Error('The matching address has no usable geographic point.');
