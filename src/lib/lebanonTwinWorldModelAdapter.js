@@ -1,4 +1,4 @@
-import { TWIN_METHOD_VERSION } from './lebanonDigitalTwin';
+import { TWIN_METHOD_VERSION } from './lebanonDigitalTwin.js';
 
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 
