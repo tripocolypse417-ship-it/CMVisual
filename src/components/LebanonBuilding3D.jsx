@@ -41,7 +41,6 @@ export default function LebanonBuilding3D({ buildings }) {
     const width = Math.max(1, mount.clientWidth);
     const height = Math.max(1, mount.clientHeight);
     const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 10000);
-    const rendererRef = { current: null };
 
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
@@ -49,7 +48,6 @@ export default function LebanonBuilding3D({ buildings }) {
       renderer.setSize(width, height);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       mount.appendChild(renderer.domElement);
-      rendererRef.current = renderer;
     } catch (error) {
       setStatus('3D rendering is unavailable on this device: ' + (error?.message || 'WebGL unavailable'));
       return undefined;
