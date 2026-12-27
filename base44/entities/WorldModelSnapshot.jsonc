@@ -34,6 +34,24 @@
     },
     "method_version": {
       "type": "string"
+    },
+    "twin_region_id": {
+      "type": "string"
+    },
+    "twin_snapshot_id": {
+      "type": "string"
+    },
+    "coordinate_reference_system": {
+      "type": "string"
+    },
+    "vertical_datum": {
+      "type": "string"
+    },
+    "geographic_reference_json": {
+      "type": "string"
+    },
+    "source_manifest_json": {
+      "type": "string"
     }
   },
   "required": [
