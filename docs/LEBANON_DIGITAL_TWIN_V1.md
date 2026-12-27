@@ -12,7 +12,7 @@ Create the first persistent geographic deployment region for WaveRadar/WIS. The 
 
 - Lebanon-centered map using OpenStreetMap tiles.
 - 3D building-massing view generated from retrieved OSM building footprints; only explicitly tagged heights are extruded, and unknown-height structures remain ground-level outlines.
-- Read-only viewport queries against Laclede County GIS address-point and road layers.
+- Read-only viewport queries against Laclede County GIS address-point, road and fire-department reference layers.
 - Address lookup against fields discovered from county address-point layer metadata.
 - Zoom-gated OpenStreetMap building-footprint retrieval through Overpass.
 - Provenance metadata attached to normalized features: source, URL, retrieval time, evidence class and method version.
@@ -24,7 +24,7 @@ The V1 view does not claim a complete city model, accurate building heights wher
 
 ## Geographic sources
 
-1. Laclede County GIS / Integrity GIS — the public county GIS directory exposes the assessor map service and identifies address-point and road layers. The application queries layer 1 (address points) and layer 2 (roads) in the visible map extent. County GIS data is treated as public reference data, not survey truth.
+1. Laclede County GIS / Integrity GIS — the public county GIS directory exposes the assessor map service and identifies address-point, road and fire-department layers. The application queries layer 1 (address points), layer 2 (roads) and layer 6 (fire-department reference points) in the visible map extent. Fire-department points are locations only; they do not indicate staffing, availability or dispatch status. County GIS data is treated as public reference data, not survey truth.
 2. OpenStreetMap — building ways are retrieved only when the user zooms to building scale. OSM footprints are volunteer-mapped, incomplete and subject to ODbL attribution and terms. Building height is used only when explicitly present in source tags; otherwise height and floor count remain unknown.
 3. OpenStreetMap raster tiles — map baselayer with visible attribution.
 
@@ -100,4 +100,4 @@ The adapter does not upgrade public reference data to MEASURED. A later measured
 - [ ] WIS ingestion and replay use existing event/evidence contracts without a second ledger.
 - [ ] Independent ground-truth protocol completed before operational accuracy claims.
 
-Current state: code and contract tests are authored in this branch; remote CI and live service behavior have not yet been run or verified. No merge or deployment has occurred.
+Current state: implementation is in a draft PR. The initial CI run passed the existing data-contract and capability-graph checks, then failed on an open-ring polygon test fixture; the fixture was corrected. The current head still requires a fresh CI run, live GIS/CORS verification and target-phone testing. No merge or deployment has occurred.
