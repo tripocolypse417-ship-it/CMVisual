@@ -7,7 +7,7 @@ let digestCounter = 1;
 function event(overrides = {}) {
   const n = digestCounter++;
   return {
-    event_id: 'event-' + n,
+    event_id: '00000000-0000-4000-8000-' + n.toString(16).padStart(12, '0'),
     schema_version: '1.0.0',
     event_type: 'OBSERVATION',
     incident_id: 'incident-1',
@@ -115,7 +115,7 @@ describe('WaveRadar deterministic fusion kernel', () => {
     });
     const result = fuse([bad]);
     const codes = new Set(result.rejected[0].reasons.map(x => x.code));
-    for (const code of ['SOURCE_ID_REQUIRED','SOURCE_IDENTITY_UNAVAILABLE','VALID_OBSERVED_AT_REQUIRED',
+    for (const code of ['SOURCE_ID_REQUIRED','SOURCE_IDENTITY_UNAVAILABLE','EVENT_ID_INVALID_OR_MISSING','VALID_OBSERVED_AT_REQUIRED',
       'VALID_RECEIVED_AT_REQUIRED','UNRECONCILED_CLOCK_DOMAIN','CLOCK_UNCERTAINTY_OUT_OF_POLICY',
       'RAW_PAYLOAD_REFERENCE_REQUIRED','RAW_PAYLOAD_SHA256_REQUIRED','TYPED_ASSERTION_REQUIRED']) {
       assert.ok(codes.has(code), 'missing expected reason ' + code);
