@@ -279,7 +279,7 @@ export default function LebanonDigitalTwin() {
                   const roadName = [feature.properties?.FENAME, feature.properties?.FETYPE].filter(Boolean).join(' ') || 'Mapped road segment';
                   layer.on({ click: () => setSelected({ kind: 'road', feature }) });
                   layer.bindTooltip(roadName, { sticky: true });
-                }}/ >}
+                }}/>}
               {hydrantFeatures.map((feature, index) => {
                 const coordinates = feature.geometry?.coordinates;
                 if (feature.geometry?.type !== 'Point' || !Array.isArray(coordinates) || coordinates.length < 2) return null;
