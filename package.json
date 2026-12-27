@@ -20,7 +20,8 @@
     "test:verified-engine": "node --test waveradar-engine/test/*.test.mjs",
     "audit:verified-engine": "node waveradar-engine/src/cli.mjs waveradar-engine/examples/project-input.example.json",
     "agent:scheduler": "node waveradar-engine/src/scheduler-cli.mjs",
-    "agent:team-plan": "node waveradar-engine/src/team-cli.mjs"
+    "agent:team-plan": "node waveradar-engine/src/team-cli.mjs",
+    "agent:run-local": "node waveradar-engine/src/agent-cli.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
