@@ -2,13 +2,14 @@ import React from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Link } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Home from './pages/Home';
 import PhysicalValidation from './pages/PhysicalValidation';
+import LebanonDigitalTwin from './pages/LebanonDigitalTwin';
 import Login from './pages/Login';
 import Register from './pages/Register';
 
@@ -59,12 +60,16 @@ const AuthenticatedApp = () => {
 
   // Render the main app
   return (
+    <>
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/admin" element={<Admin />} />
       <Route path="/physical-validation" element={<PhysicalValidation />} />
+      <Route path="/digital-twin" element={<LebanonDigitalTwin />} />
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    <Link to="/digital-twin" className="fixed bottom-4 right-4 z-[1200] rounded-full border border-emerald-400/40 bg-slate-950/95 px-4 py-3 text-[10px] font-semibold tracking-widest text-emerald-200 shadow-xl shadow-black/40 hover:bg-emerald-400/10">LEBANON DIGITAL TWIN</Link>
+    </>
   );
 };
 
