@@ -402,6 +402,7 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
       if (!uploadable.length && !scopeHeld && !identityHeld) {
         const storageStatus = await getLocalEvidenceStatus();
         setStatus((old) => ({ ...old, remoteIngestion: storageStatus.remoteIngestion }));
+        remoteRetryAfterRef.current = Date.now() + 15000;
         return;
       }
       if (!uploadable.length) {
@@ -413,6 +414,7 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
           remoteIngestion: scopeHeld ? 'INCIDENT_SCOPE_REQUIRED' : identityHeld ? 'LOCAL_IDENTITY_HOLD' : storageStatus.remoteIngestion,
           lastError: scopeHeld ? 'Explicit authorized incident scope required; unscoped originals remain local.' : null,
         }));
+        remoteRetryAfterRef.current = Date.now() + 15000;
         return;
       }
 
