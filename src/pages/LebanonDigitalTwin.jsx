@@ -5,7 +5,7 @@ import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, 
 import LebanonBuilding3D from '../components/LebanonBuilding3D';
 import {
   LEBANON_CENTER, CITY_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
-  arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields,
+  arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields, safeHydrantFields,
   buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress,
 } from '../lib/lebanonDigitalTwin';
 import 'leaflet/dist/leaflet.css';
@@ -87,6 +87,7 @@ export default function LebanonDigitalTwin() {
         let selectedFields = objectIdField ? [objectIdField] : ['*'];
         if (layerKey === 'addresses') selectedFields = [...new Set([objectIdField, ...safeAddressFields(fields)].filter(Boolean))];
         if (layerKey === 'roads') selectedFields = [...new Set([objectIdField, ...safeRoadFields(fields)].filter(Boolean))];
+        if (layerKey === 'hydrants') selectedFields = [...new Set([objectIdField, ...safeHydrantFields(fields)].filter(Boolean))];
         const url = arcgisFeatureQueryUrl(layer.service, layer.id, current.bounds, { outFields: selectedFields, limit: 2000 });
         const response = await fetch(url);
         if (!response.ok) throw new Error('City GIS feature request failed for ' + layer.label);
@@ -97,6 +98,7 @@ export default function LebanonDigitalTwin() {
           label: layer.label,
           url: CITY_GIS.services[layer.service] + '/' + layer.id,
           evidenceClass: layer.sourceClass,
+          sourceLastEditAt: metadata.editingInfo?.dataLastEditDate ? new Date(metadata.editingInfo.dataLastEditDate).toISOString() : null,
         }, retrievedAt);
         if (requestId === requestRef.current) targetSetter(normalized);
       };
@@ -193,6 +195,7 @@ export default function LebanonDigitalTwin() {
         label: layer.label,
         url: CITY_GIS.services[layer.service] + '/' + layer.id,
         evidenceClass: layer.sourceClass,
+        sourceLastEditAt: metadata.editingInfo?.dataLastEditDate ? new Date(metadata.editingInfo.dataLastEditDate).toISOString() : null,
       }));
     } catch (cause) {
       setSearchError(cause?.message || 'Address search failed.');
@@ -272,12 +275,16 @@ export default function LebanonDigitalTwin() {
                 <FlyTo target={flyTarget}/>
                 {cityBoundary && <GeoJSON data={cityBoundary} style={boundaryStyle}/>}
                 {wards && <GeoJSON data={wards} style={wardStyle}/>}
-                {showRoads && roads && <GeoJSON data={roads} style={roadStyle}/>}
+                {showRoads && roads && <GeoJSON data={roads} style={roadStyle} onEachFeature={(feature, layer) => {
+                  const roadName = [feature.properties?.FENAME, feature.properties?.FETYPE].filter(Boolean).join(' ') || 'Mapped road segment';
+                  layer.on({ click: () => setSelected({ kind: 'road', feature }) });
+                  layer.bindTooltip(roadName, { sticky: true });
+                }}/ >}
               {hydrantFeatures.map((feature, index) => {
                 const coordinates = feature.geometry?.coordinates;
                 if (feature.geometry?.type !== 'Point' || !Array.isArray(coordinates) || coordinates.length < 2) return null;
                 return <CircleMarker key={feature.id || 'fire-' + index} center={[coordinates[1], coordinates[0]]} radius={7} pathOptions={{ color: '#fecaca', weight: 2, fillColor: '#dc2626', fillOpacity: 0.9 }} eventHandlers={{ click: () => setSelected({ kind: 'fire-hydrant', feature }) }}>
-                  <Popup><div className="text-xs"><strong>Public fire hydrant location</strong><br/>City public hydrant view. Flow, pressure, inspection status and availability are not included in this map.</div></Popup>
+                  <Popup><div className="text-xs"><strong>Public fire hydrant location</strong><br/>{feature.properties?.AnnoID || 'Asset ID unavailable'}<br/>City public hydrant view. Flow, pressure, inspection status and availability are not included in this map.</div></Popup>
                 </CircleMarker>;
               })}
                 {showBuildings && buildings && <GeoJSON data={buildings} style={buildingStyle} onEachFeature={(feature, layer) => {
@@ -331,19 +338,23 @@ export default function LebanonDigitalTwin() {
             {selected ? <div className="space-y-2 text-xs">
               <div className="font-semibold text-white">{selected.kind === 'building' ? (selected.feature.properties?.name || 'Mapped building footprint') : displayAddress(selected.feature.properties)}</div>
               <div className="text-slate-400">Feature class: {selected.kind}</div>
-              <div className="text-slate-400">Source: {selected.feature.properties?._twin?.sourceName || 'Laclede County GIS'}</div>
+              <div className="text-slate-400">Source: {selected.feature.properties?._twin?.sourceName || 'City of Lebanon GIS'}</div>
+              {selected.kind === 'road' && <div className="text-slate-300">Source speed field: {selected.feature.properties?.SPEED ?? 'unknown'} · One-way: {selected.feature.properties?.ONEWAY || 'unknown'} · Snow route: {selected.feature.properties?.Snow_Route || 'unknown'}</div>}
+              {selected.kind === 'fire-hydrant' && <div className="text-slate-300">Asset: {selected.feature.properties?.AnnoID || 'unknown'} · Line diameter: {selected.feature.properties?.Line_Diam || 'unknown'}</div>}
+              <div className="text-[10px] text-slate-500">Source last edit: {selected.feature.properties?._twin?.sourceLastEditAt ? new Date(selected.feature.properties._twin.sourceLastEditAt).toLocaleDateString() : 'not supplied'}</div>
               <div className="text-slate-500">Evidence class: public reference data; not independently verified.</div>
-              {selected.kind === 'fire-hydrant' && <div className="text-amber-200">Location reference only. No flow, pressure, inspection or current availability is established.</div>}
+              {selected.kind === 'fire-hydrant' && <div className="text-amber-200">Location and basic asset reference only. No flow, pressure, inspection or current availability is loaded.</div>}
             </div> : <div className="text-xs text-slate-500">Select a mapped address or building footprint to inspect its source classification.</div>}
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
             <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-widest text-amber-200"><AlertTriangle size={15}/> DATA LIMITATIONS</div>
             <ul className="list-disc space-y-2 pl-4 text-[11px] leading-relaxed text-slate-400">
-              <li>County GIS and OpenStreetMap coverage may be incomplete or stale.</li>
+              <li>City GIS and OpenStreetMap coverage may be incomplete or stale.</li>
               <li>Mapped footprints do not establish building height, floor count, room layout or safe access.</li>
               <li>Phone GNSS is an observation with reported accuracy, not survey ground truth.</li>
               <li>No sensor coverage, occupancy, hazard state or emergency route is inferred from map presence.</li>
+              <li>Hydrant flow, pressure and inspection attributes are deliberately not ingested in this version.</li>
               <li>Historical and predicted states are not yet connected to this geographic view.</li>
             </ul>
           </section>
@@ -354,7 +365,7 @@ export default function LebanonDigitalTwin() {
             <a className="mt-2 block text-xs text-sky-300 underline" href={CITY_GIS.countyGisDirectory} target="_blank" rel="noreferrer">Laclede County GIS directory (sign-in required for feature queries)</a>
             <a className="mt-2 block text-xs text-sky-300 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution and license</a>
             <div className="mt-3 text-[10px] text-slate-500">Method {TWIN_METHOD_VERSION}</div>
-            <div className="text-[10px] text-slate-500">Last refresh: {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : 'not yet loaded'}</div>
+            <div className="text-[10px] text-slate-500">Last query: {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : 'not yet loaded'}</div>
             {buildingError && <div className="mt-2 text-[10px] text-amber-200">{buildingError}</div>}
           </section>
         </aside>
