@@ -4,6 +4,7 @@ export const LACLEDE_GIS = {
   layers: {
     addresses: { id: 1, label: 'Laclede County address points' },
     roads: { id: 2, label: 'Laclede County roads' },
+    fireDepartments: { id: 6, label: 'Laclede County fire department reference points' },
   },
   serviceDirectory: 'https://lacledegis.integritygis.com/Geocortex/Essentials/REST/sites/Laclede_County_MO/map',
 };
@@ -33,6 +34,11 @@ export function safeAddressFields(fields = []) {
   const safe = fields.map(field => field && field.name)
     .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
   return safe.filter(name => /address|addr|site|street|location|place/i.test(name)).slice(0, 6);
+}
+export function safeLabelFields(fields = []) {
+  return fields.map(field => field && field.name)
+    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && /name|station|fire|dept|facility|label/i.test(name))
+    .slice(0, 6);
 }
 export function buildAddressWhereClause(fields, query) {
   const term = String(query || '').trim().replace(/'/g, "''");
