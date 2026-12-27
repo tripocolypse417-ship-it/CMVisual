@@ -87,7 +87,7 @@ export default function LebanonDigitalTwin() {
         let selectedFields = objectIdField ? [objectIdField] : ['*'];
         if (layerKey === 'addresses') selectedFields = [...new Set([objectIdField, ...safeAddressFields(fields)].filter(Boolean))];
         if (layerKey === 'roads') selectedFields = [...new Set([objectIdField, ...safeRoadFields(fields)].filter(Boolean))];
-        const url = arcgisFeatureQueryUrl(layer.service, layer.id, current.bounds, { outFields: selectedFields, limit: 1000 });
+        const url = arcgisFeatureQueryUrl(layer.service, layer.id, current.bounds, { outFields: selectedFields, limit: 2000 });
         const response = await fetch(url);
         if (!response.ok) throw new Error('City GIS feature request failed for ' + layer.label);
         const json = await response.json();
@@ -109,7 +109,7 @@ export default function LebanonDigitalTwin() {
       ]);
       if (requestId === requestRef.current) setLastUpdated(retrievedAt);
     } catch (cause) {
-      if (requestId === requestRef.current) setError(cause?.message || 'County GIS is unavailable');
+      if (requestId === requestRef.current) setError(cause?.message || 'City GIS is unavailable');
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
@@ -117,9 +117,9 @@ export default function LebanonDigitalTwin() {
 
   useEffect(() => {
     if (!viewport) return undefined;
-    const timer = setTimeout(() => loadCountyLayers(viewport), 500);
+    const timer = setTimeout(() => loadCityLayers(viewport), 500);
     return () => clearTimeout(timer);
-  }, [viewport, loadCountyLayers]);
+  }, [viewport, loadCityLayers]);
 
   const loadBuildings = useCallback(async current => {
     if (!current?.bounds || current.zoom < MIN_BUILDING_ZOOM) {
