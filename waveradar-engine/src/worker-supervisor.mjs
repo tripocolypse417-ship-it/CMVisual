@@ -147,7 +147,7 @@ export async function runCodingWorker({
     }
     const passed = checks.every(check => check.status === 'PASS');
     return {
-      status: runChecks ? (passed ? 'PATCH_READY_FOR_REVIEW' : 'PATCH_NEEDS_REPAIR'),
+      status: runChecks ? (passed ? 'PATCH_READY_FOR_REVIEW' : 'PATCH_NEEDS_REPAIR') : 'PATCH_APPLIED_CHECKS_SKIPPED',
       task_id: taskId, role: built.packet.assigned_role,
       base_commit: built.packet.base_commit, worktree_path: isolated.worktreePath,
       changed_paths: changed, patch_sha256: inference.content ? (await import('node:crypto')).createHash('sha256').update(diff).digest('hex') : null,
