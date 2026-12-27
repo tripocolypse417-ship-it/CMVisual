@@ -35,8 +35,16 @@ export function fuseIncidentEvents(events, options = {}) {
 
   const rejected = [];
   const accepted = [];
-  const seenEventIds = new Set();
-  const seenPayloadDigests = new Set();
+  const eventIdCounts = new Map();
+  const digestCounts = new Map();
+  for (const event of events) {
+    if (typeof event?.event_id === 'string') eventIdCounts.set(event.event_id, (eventIdCounts.get(event.event_id) ?? 0) + 1);
+    const digest = event?.evidence?.raw_payload_sha256;
+    if (typeof digest === 'string' && SHA256.test(digest)) {
+      const key = digest.toLowerCase();
+      digestCounts.set(key, (digestCounts.get(key) ?? 0) + 1);
+    }
+  }
 
   for (const event of events) {
     const reasons = [];
@@ -45,9 +53,8 @@ export function fuseIncidentEvents(events, options = {}) {
       rejected.push({ event_id: null, reasons: [reason('EVENT_NOT_OBJECT')] });
       continue;
     }
-    if (typeof eventId !== 'string' || !eventId) reasons.push(reason('EVENT_ID_REQUIRED'));
-    else if (seenEventIds.has(eventId)) reasons.push(reason('DUPLICATE_EVENT_ID'));
-    else seenEventIds.add(eventId);
+    if (typeof eventId !== 'string' || !UUID.test(eventId)) reasons.push(reason('EVENT_ID_INVALID_OR_MISSING'));
+    else if (eventIdCounts.get(eventId) > 1) reasons.push(reason('DUPLICATE_EVENT_ID'));
 
     if (event.event_type !== 'OBSERVATION') reasons.push(reason('OBSERVATION_EVENT_REQUIRED'));
     if (typeof event.incident_id !== 'string' || !event.incident_id.trim()) reasons.push(reason('INCIDENT_ID_REQUIRED'));
@@ -98,10 +105,8 @@ export function fuseIncidentEvents(events, options = {}) {
     }
     if (typeof digest !== 'string' || !SHA256.test(digest)) {
       reasons.push(reason('RAW_PAYLOAD_SHA256_REQUIRED'));
-    } else if (seenPayloadDigests.has(digest.toLowerCase())) {
+    } else if (digestCounts.get(digest.toLowerCase()) > 1) {
       reasons.push(reason('DUPLICATE_RAW_PAYLOAD_DIGEST'));
-    } else {
-      seenPayloadDigests.add(digest.toLowerCase());
     }
 
     const assertion = event.payload?.data?.assertion;
