@@ -96,18 +96,25 @@ jobs:
       - name: Sync web assets and Capacitor plugins
         run: npx cap sync android
 
-      - name: Restore persistent debug signing identity
+      - name: Require persistent WaveRadar signing identity
         shell: bash
         run: |
-          mkdir -p "$HOME/.android"
-          if [ -n "${WAVERADAR_DEBUG_KEYSTORE_BASE64:-}" ]; then
-            printf '%s' "$WAVERADAR_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
-            keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
-            echo "Signing mode: persistent WaveRadar debug key." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "::warning::WAVERADAR_DEBUG_KEYSTORE_BASE64 is not configured. This APK uses a runner-generated debug key and is not guaranteed to update an installed build."
-            echo "Signing mode: ephemeral debug key; update compatibility is not guaranteed." >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          if [ -z "${WAVERADAR_DEBUG_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::WAVERADAR_DEBUG_KEYSTORE_BASE64 is required. Refusing to build an APK with an ephemeral signing key."
+            echo "APK build blocked: persistent signing secret is not configured. No installable artifact was produced." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$WAVERADAR_DEBUG_KEYSTORE_BASE64" | base64 --decode > "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+          CERT_SHA256="$(keytool -list -v -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey | awk -F': ' '/SHA256:/{print $2; exit}')"
+          if [ -z "$CERT_SHA256" ]; then
+            echo "::error::Could not establish the signing certificate fingerprint."
+            exit 1
+          fi
+          echo "Signing mode: persistent WaveRadar debug key." >> "$GITHUB_STEP_SUMMARY"
+          echo "Signing certificate SHA-256: $CERT_SHA256" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build debug APK
         working-directory: android
