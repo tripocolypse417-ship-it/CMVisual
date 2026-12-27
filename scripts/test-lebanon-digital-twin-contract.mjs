@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import {
   arcgisFeatureQueryUrl, buildAddressWhereClause, normalizeFeature,
   normalizeFeatureCollection, normalizeOsmBuildings, safeAddressFields,
-  safeRoadFields, TWIN_METHOD_VERSION,
+  safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION,
 } from '../src/lib/lebanonDigitalTwin.js';
 
 const bounds = { getWest: () => -92.70, getSouth: () => 37.65, getEast: () => -92.62, getNorth: () => 37.71 };
-const url = new URL(arcgisFeatureQueryUrl('addresses', 0, bounds, { outFields: ['OBJECTID', 'Address'], limit: 100 }));
+const url = new URL(arcgisFeatureQueryUrl('addresses', 0, bounds, { outFields: ['FID', 'Address'], limit: 100 }));
 assert.equal(url.hostname, 'services2.arcgis.com');
 assert.equal(url.searchParams.get('outSR'), '4326');
 assert.equal(url.searchParams.get('f'), 'geojson');
@@ -23,6 +23,7 @@ assert.deepEqual(safeAddressFields(fields), ['FULLADDR', 'STREET']);
 assert.equal(buildAddressWhereClause(fields, "12 O'Neil"), "(FULLADDR LIKE '%12 O''Neil%' OR STREET LIKE '%12 O''Neil%')");
 assert.equal(buildAddressWhereClause(fields, 'ab'), null);
 assert.deepEqual(safeRoadFields([{ name: 'FENAME' }, { name: 'SPEED' }, { name: 'OWNER_NAME' }]), ['FENAME', 'SPEED']);
+assert.deepEqual(safeHydrantFields([{ name: 'AnnoID' }, { name: 'Line_Diam' }, { name: 'Flow_GPM' }]), ['AnnoID', 'Line_Diam']);
 
 const source = { id: 'fixture', label: 'Fixture GIS', url: 'https://example.org/layer', evidenceClass: 'PUBLIC_CITY_GIS' };
 const feature = normalizeFeature({ type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [-92.66, 37.68] }, properties: { Address: '100 Main St' } }, source, '2026-12-27T12:00:00.000Z');
