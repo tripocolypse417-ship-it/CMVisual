@@ -11,6 +11,7 @@ Create the first persistent geographic deployment region for WaveRadar/WIS. The 
 ## V1 implementation in this branch
 
 - Lebanon-centered map using OpenStreetMap tiles.
+- 3D building-massing view generated from retrieved OSM building footprints; only explicitly tagged heights are extruded, and unknown-height structures remain ground-level outlines.
 - Read-only viewport queries against Laclede County GIS address-point and road layers.
 - Address lookup against fields discovered from county address-point layer metadata.
 - Zoom-gated OpenStreetMap building-footprint retrieval through Overpass.
@@ -19,7 +20,7 @@ Create the first persistent geographic deployment region for WaveRadar/WIS. The 
 - Device geolocation only after an explicit user action; reported GNSS accuracy is displayed as a phone observation.
 - UI labels for missing building heights/interiors and unconnected live sensors, incident feeds and predictions.
 
-The V1 view does not claim a complete city model, accurate 3D building heights, interior geometry, sensor coverage, occupancy, hazard state, emergency routing, or life-safety readiness.
+The V1 view does not claim a complete city model, accurate building heights where source tags are absent, interior geometry, sensor coverage, occupancy, hazard state, emergency routing, or life-safety readiness.
 
 ## Geographic sources
 
@@ -48,6 +49,7 @@ The adapter does not upgrade public reference data to MEASURED. A later measured
 - County layer query results are capped per viewport; the interface is a spatial slice, not a complete offline city download.
 - Overpass is a public shared service with rate limits; building requests are zoom-gated and throttled.
 - OSM building coverage, shape and tags may be incomplete or stale.
+- The 3D massing view is not a surveyed city model; untagged heights are deliberately not estimated and terrain elevation is not yet integrated.
 - Public map data does not establish the location, condition or occupancy of people.
 - No sensor or incident feeds are connected in V1.
 - No production data is written and no historical evidence is modified.
