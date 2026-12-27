@@ -23,7 +23,7 @@ describe('WaveRadar local inference adapter', () => {
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
     const address = server.address();
     const result = await callLocalModel({
       baseUrl: 'http://127.0.0.1:' + address.port,
