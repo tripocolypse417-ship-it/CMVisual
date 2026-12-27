@@ -28,6 +28,7 @@
             "sourceUrl": { "type": "string", "format": "uri" },
             "evidenceClass": { "enum": ["PUBLIC_GIS_REFERENCE", "PUBLIC_VOLUNTEER_MAP_DATA", "MEASURED", "DERIVED", "INFERRED", "PREDICTED", "SIMULATED", "UNKNOWN", "UNAVAILABLE"] },
             "retrievedAt": { "type": "string", "format": "date-time" },
+            "sourceLastEditAt": { "type": ["string", "null"], "format": "date-time" },
             "capturedAt": { "type": ["string", "null"] },
             "coordinateReferenceSystem": { "type": ["string", "null"] },
             "horizontalAccuracyM": { "type": ["number", "null"], "minimum": 0 },
