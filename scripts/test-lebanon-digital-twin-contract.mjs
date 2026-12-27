@@ -4,6 +4,7 @@ import {
   normalizeFeatureCollection, normalizeOsmBuildings, safeAddressFields,
   safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION,
 } from '../src/lib/lebanonDigitalTwin.js';
+import { buildLebanonWorldModelSnapshot } from '../src/lib/lebanonTwinWorldModelAdapter.js';
 
 const bounds = { getWest: () => -92.70, getSouth: () => 37.65, getEast: () => -92.62, getNorth: () => 37.71 };
 const url = new URL(arcgisFeatureQueryUrl('addresses', 0, bounds, { outFields: ['FID', 'Address'], limit: 100 }));
@@ -25,11 +26,12 @@ assert.equal(buildAddressWhereClause(fields, 'ab'), null);
 assert.deepEqual(safeRoadFields([{ name: 'FENAME' }, { name: 'SPEED' }, { name: 'OWNER_NAME' }]), ['FENAME', 'SPEED']);
 assert.deepEqual(safeHydrantFields([{ name: 'AnnoID' }, { name: 'Line_Diam' }, { name: 'Flow_GPM' }]), ['AnnoID', 'Line_Diam']);
 
-const source = { id: 'fixture', label: 'Fixture GIS', url: 'https://example.org/layer', evidenceClass: 'PUBLIC_CITY_GIS' };
+const source = { id: 'fixture', label: 'Fixture GIS', url: 'https://example.org/layer', evidenceClass: 'PUBLIC_CITY_GIS', sourceLastEditAt: '2026-12-26T00:00:00.000Z' };
 const feature = normalizeFeature({ type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [-92.66, 37.68] }, properties: { Address: '100 Main St' } }, source, '2026-12-27T12:00:00.000Z');
 assert.equal(feature.properties._twin.evidenceClass, 'PUBLIC_CITY_GIS');
 assert.equal(feature.properties._twin.operationallyVerified, false);
 assert.equal(feature.properties._twin.methodVersion, TWIN_METHOD_VERSION);
+assert.equal(feature.properties._twin.sourceLastEditAt, source.sourceLastEditAt);
 assert.equal(normalizeFeature(null, source), null);
 assert.equal(normalizeFeatureCollection({ type: 'FeatureCollection', features: [feature] }, source).features.length, 1);
 assert.throws(() => normalizeFeatureCollection({ type: 'Feature', features: [] }, source));
@@ -41,4 +43,19 @@ const buildings = normalizeOsmBuildings({ elements: [
 assert.equal(buildings.features.length, 1);
 assert.equal(buildings.features[0].properties._twin.geometryCompleteness, 'UNKNOWN');
 assert.equal(buildings.features[0].properties._twin.operationallyVerified, false);
+
+const snapshot = buildLebanonWorldModelSnapshot({
+  layers: { addresses: { type: 'FeatureCollection', features: [feature] }, buildings },
+  capturedAt: '2026-12-27T12:00:00.000Z',
+  snapshotId: 'fixture-snapshot',
+});
+assert.equal(snapshot.twin_region_id, 'lebanon-mo-us');
+assert.equal(snapshot.coordinate_system, 'EPSG:4326');
+assert.deepEqual(JSON.parse(snapshot.measured_json), []);
+assert.deepEqual(JSON.parse(snapshot.historical_json), []);
+assert.deepEqual(JSON.parse(snapshot.predicted_json), []);
+assert.deepEqual(JSON.parse(snapshot.hazards_json), []);
+assert.equal(JSON.parse(snapshot.quality_json).status, 'NOT_ASSESSED');
+assert.equal(JSON.parse(snapshot.geographic_reference_json).feature_count, 2);
+assert.equal(JSON.parse(snapshot.source_manifest_json)[0].source_id, 'fixture');
 console.log('Lebanon digital twin contract: PASS');
