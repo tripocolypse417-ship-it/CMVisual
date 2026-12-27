@@ -47,6 +47,7 @@ const SAFE_ADDRESS_FIELDS = new Set([
   'prim_num', 'pre_dir', 'str_nam', 'str_type', 'suf_dir',
   'city', 'st', 'zip5', 'housenumbe', 'prefix', 'name', 'type',
 ]);
+const SAFE_HYDRANT_FIELDS = new Set(['annoid', 'line_diam', 'cad_location', 'gridnaming']);
 const SAFE_ROAD_FIELDS = new Set([
   'fename', 'fetype', 'speed', 'oneway', 'streetname', 'streettype',
   'streetall', 'snow_route', 'classified',
@@ -62,6 +63,12 @@ export function safeRoadFields(fields = []) {
   return fields.map(field => field && field.name)
     .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
     .filter(name => SAFE_ROAD_FIELDS.has(name.toLowerCase()));
+}
+
+export function safeHydrantFields(fields = []) {
+  return fields.map(field => field && field.name)
+    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    .filter(name => SAFE_HYDRANT_FIELDS.has(name.toLowerCase()));
 }
 
 export function buildAddressWhereClause(fields, query) {
@@ -85,6 +92,7 @@ export function normalizeFeature(feature, source, retrievedAt = new Date().toISO
         sourceName: source.label,
         sourceUrl: source.url,
         evidenceClass: source.evidenceClass || 'PUBLIC_CITY_GIS',
+        sourceLastEditAt: source.sourceLastEditAt || null,
         retrievedAt,
         methodVersion: TWIN_METHOD_VERSION,
         operationallyVerified: false,
