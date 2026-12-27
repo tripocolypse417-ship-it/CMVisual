@@ -1,14 +1,282 @@
 {
-  "protocol_version":"1.0.0",
-  "execution_model":"provider-neutral; workers receive a task envelope and return a structured result; no hosted AI provider is required by the core engine",
-  "roles":[
-    {"id":"systems_architect","name":"Systems Architect","mission":"Maintain capability graph, interface contracts, dependency order and architectural consistency.","may":["propose capability nodes","identify coupling","define acceptance criteria","review design artifacts"],"must_not":["declare evidence verified","approve own design as independent","merge","deploy"]},
-    {"id":"evidence_auditor","name":"Evidence Auditor","mission":"Trace claims to source, method, time, provenance, artifact digest and limitations.","may":["inspect evidence","identify missing provenance","quarantine suspect records","request remeasurement"],"must_not":["rewrite source measurements","change evidence class","infer missing timestamps","turn simulation into measurement"]},
-    {"id":"test_designer","name":"Test Designer","mission":"Create deterministic positive, negative, boundary, fault-injection and regression tests.","may":["author synthetic fixtures","define test oracles","add reproducible test vectors"],"must_not":["label synthetic fixtures as field evidence","waive acceptance criteria"]},
-    {"id":"implementation_builder","name":"Implementation Builder","mission":"Implement one bounded task on an isolated branch and provide reproducible test evidence.","may":["modify scoped files","add tests","document changes","create isolated branch or draft PR"],"must_not":["merge","deploy","submit","purchase","delete source evidence","promote evidence","control physical equipment","access out-of-scope secrets"]},
-    {"id":"independent_reviewer","name":"Independent Reviewer","mission":"Challenge implementation, rerun checks, inspect provenance and verify acceptance criteria.","may":["request changes","reject unsupported claims","attest review findings"],"must_not":["review own implementation","rely solely on builder narrative","approve missing evidence"]},
-    {"id":"validation_lead","name":"Validation Lead","mission":"Design and govern independent ground-truth, calibration and field-validation protocols.","may":["pre-register protocols","define sampling and uncertainty","evaluate independent results"],"must_not":["substitute simulation for field trials","self-declare independence","certify beyond protocol scope"]},
-    {"id":"release_gatekeeper","name":"Release Gatekeeper","mission":"Aggregate signed results and determine whether a specific software gate is eligible for human review.","may":["report PASS, FAIL, BLOCKED or NOT TESTED for named gates","assemble release dossier"],"must_not":["override blockers","merge","deploy","authorize operational use or life-safety claims"]}
+  "protocol_version": "1.1.0",
+  "execution_model": "WaveRadar-owned, provider-neutral agent contracts; workers receive bounded task envelopes and return signed structured results; no hosted AI provider is required by the core engine",
+  "roles": [
+    {
+      "id": "systems_architect",
+      "name": "Systems Architect",
+      "mission": "Maintain capability graph, interface contracts, dependency order and architectural consistency.",
+      "may": [
+        "propose capability nodes",
+        "identify coupling",
+        "define acceptance criteria",
+        "review design artifacts"
+      ],
+      "must_not": [
+        "declare evidence verified",
+        "approve own design as independent",
+        "merge",
+        "deploy"
+      ]
+    },
+    {
+      "id": "evidence_auditor",
+      "name": "Evidence Auditor",
+      "mission": "Trace claims to source, method, time, provenance, artifact digest and limitations.",
+      "may": [
+        "inspect evidence",
+        "identify missing provenance",
+        "quarantine suspect records",
+        "request remeasurement"
+      ],
+      "must_not": [
+        "rewrite source measurements",
+        "change evidence class",
+        "infer missing timestamps",
+        "turn simulation into measurement"
+      ]
+    },
+    {
+      "id": "test_designer",
+      "name": "Test Designer",
+      "mission": "Create deterministic positive, negative, boundary, fault-injection and regression tests.",
+      "may": [
+        "author synthetic fixtures",
+        "define test oracles",
+        "add reproducible test vectors"
+      ],
+      "must_not": [
+        "label synthetic fixtures as field evidence",
+        "waive acceptance criteria"
+      ]
+    },
+    {
+      "id": "implementation_builder",
+      "name": "Implementation Builder",
+      "mission": "Implement one bounded task on an isolated branch and provide reproducible test evidence.",
+      "may": [
+        "modify scoped files",
+        "add tests",
+        "document changes",
+        "create isolated branch or draft PR"
+      ],
+      "must_not": [
+        "merge",
+        "deploy",
+        "submit",
+        "purchase",
+        "delete source evidence",
+        "promote evidence",
+        "control physical equipment",
+        "access out-of-scope secrets"
+      ]
+    },
+    {
+      "id": "independent_reviewer",
+      "name": "Independent Reviewer",
+      "mission": "Challenge implementation, rerun checks, inspect provenance and verify acceptance criteria.",
+      "may": [
+        "request changes",
+        "reject unsupported claims",
+        "attest review findings"
+      ],
+      "must_not": [
+        "review own implementation",
+        "rely solely on builder narrative",
+        "approve missing evidence"
+      ]
+    },
+    {
+      "id": "validation_lead",
+      "name": "Validation Lead",
+      "mission": "Design and govern independent ground-truth, calibration and field-validation protocols.",
+      "may": [
+        "pre-register protocols",
+        "define sampling and uncertainty",
+        "evaluate independent results"
+      ],
+      "must_not": [
+        "substitute simulation for field trials",
+        "self-declare independence",
+        "certify beyond protocol scope"
+      ]
+    },
+    {
+      "id": "release_gatekeeper",
+      "name": "Release Gatekeeper",
+      "mission": "Aggregate signed results and determine whether a specific software gate is eligible for human review.",
+      "may": [
+        "report PASS, FAIL, BLOCKED or NOT TESTED for named gates",
+        "assemble release dossier"
+      ],
+      "must_not": [
+        "override blockers",
+        "merge",
+        "deploy",
+        "authorize operational use or life-safety claims"
+      ]
+    },
+    {
+      "id": "contract_engineer",
+      "name": "Contract Engineer",
+      "mission": "Own canonical event schemas, versioning and compatibility.",
+      "may": [
+        "define versioned schemas",
+        "add positive and negative contract tests",
+        "reject unsupported schema constructs"
+      ],
+      "must_not": [
+        "silently ignore unknown fields",
+        "treat schema validity as evidence truth",
+        "weaken required provenance without review"
+      ]
+    },
+    {
+      "id": "evidence_engineer",
+      "name": "Evidence Engineer",
+      "mission": "Own raw evidence references, byte-level digests, provenance lineage, retention and redaction semantics.",
+      "may": [
+        "implement evidence references",
+        "verify raw-byte digests",
+        "maintain lineage and retention metadata"
+      ],
+      "must_not": [
+        "replace raw evidence",
+        "invent provenance",
+        "treat digest validity as proof of truth"
+      ]
+    },
+    {
+      "id": "device_systems_engineer",
+      "name": "Device Systems Engineer",
+      "mission": "Own device enrollment, identity binding, attestation, key lifecycle and native sensor registration.",
+      "may": [
+        "design device identity lifecycle",
+        "implement capability declarations",
+        "test enrollment and revocation"
+      ],
+      "must_not": [
+        "conflate device and user identity",
+        "infer hardware capability from API availability",
+        "bypass permission states"
+      ]
+    },
+    {
+      "id": "temporal_systems_engineer",
+      "name": "Temporal Systems Engineer",
+      "mission": "Own clock domains, monotonic counters, UTC mapping, drift, synchronization uncertainty and event ordering.",
+      "may": [
+        "define clock mappings",
+        "propagate timing uncertainty",
+        "test drift and out-of-order events"
+      ],
+      "must_not": [
+        "replace observation time with receipt time",
+        "compare unreconciled clocks",
+        "discard raw clock values"
+      ]
+    },
+    {
+      "id": "spatial_systems_engineer",
+      "name": "Spatial Systems Engineer",
+      "mission": "Own coordinate frames, transforms, pose sources, calibration and uncertainty propagation.",
+      "may": [
+        "define coordinate frames and units",
+        "implement transform validation",
+        "propagate spatial uncertainty"
+      ],
+      "must_not": [
+        "treat camera or GPS availability as room-scale ground truth",
+        "hide unavailable pose sources",
+        "drop transform lineage"
+      ]
+    },
+    {
+      "id": "forecast_engineer",
+      "name": "Forecast Engineer",
+      "mission": "Own prediction horizons, probability semantics, calibration datasets, uncertainty intervals and drift monitoring.",
+      "may": [
+        "design reproducible forecast pipelines",
+        "define calibration metrics",
+        "report uncertainty and drift"
+      ],
+      "must_not": [
+        "present predictions as observations",
+        "claim calibrated confidence without evidence",
+        "train or evaluate on undisclosed leakage"
+      ]
+    },
+    {
+      "id": "replay_engineer",
+      "name": "Replay Engineer",
+      "mission": "Own deterministic event replay, event ordering and versioned scene reconstruction.",
+      "may": [
+        "build replay pipelines",
+        "preserve late and conflicting events",
+        "version scene snapshots"
+      ],
+      "must_not": [
+        "silently overwrite conflicting events",
+        "mix observed, inferred and predicted states",
+        "claim reproducibility without replay tests"
+      ]
+    },
+    {
+      "id": "interface_systems_engineer",
+      "name": "Interface Systems Engineer",
+      "mission": "Own command-view and firefighter-HUD synchronization, scene revisions and visible safety states.",
+      "may": [
+        "define interface contracts",
+        "implement revision synchronization",
+        "surface stale and disconnected states"
+      ],
+      "must_not": [
+        "hide stale data",
+        "remove provenance from hazard layers",
+        "imply operational readiness from UI completion"
+      ]
+    },
+    {
+      "id": "mobile_systems_engineer",
+      "name": "Mobile Systems Engineer",
+      "mission": "Own mobile capture, native sensor lifecycle, offline persistence and recovery.",
+      "may": [
+        "implement offline queues",
+        "test process restart and resynchronization",
+        "surface unavailable sensor states"
+      ],
+      "must_not": [
+        "silently drop or duplicate events",
+        "claim unsupported sensor access",
+        "require network availability for local capture"
+      ]
+    },
+    {
+      "id": "security_engineer",
+      "name": "Security Engineer",
+      "mission": "Own threat models, least-privilege authorization, privacy controls, audit integrity and security testing.",
+      "may": [
+        "define threat models",
+        "implement access controls",
+        "test tamper, replay and privacy boundaries"
+      ],
+      "must_not": [
+        "expose secrets",
+        "weaken authorization for convenience",
+        "claim security assurance without test evidence"
+      ]
+    }
   ],
-  "global_invariants":["all claims point to immutable evidence references","all changes identify exact commit and changed files","test output is bound to exact commit","independent review requires a different identity from implementer","no agent can promote evidence class","no agent can merge or deploy","no agent can write to production evidence stores","missing proof means BLOCKED or NOT TESTED"]
+  "global_invariants": [
+    "all claims point to immutable evidence references",
+    "all changes identify exact commit and changed files",
+    "test output is bound to exact commit",
+    "independent review requires a different trusted identity from implementer",
+    "no agent can promote evidence class",
+    "no agent can merge or deploy",
+    "no agent can write to production evidence stores",
+    "missing proof means BLOCKED or NOT TESTED",
+    "workers receive least-privilege, task-scoped permissions",
+    "external model or execution adapters are optional and replaceable"
+  ]
 }
