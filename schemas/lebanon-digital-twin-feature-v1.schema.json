@@ -26,7 +26,7 @@
             "sourceId": { "type": "string", "minLength": 1 },
             "sourceName": { "type": "string", "minLength": 1 },
             "sourceUrl": { "type": "string", "format": "uri" },
-            "evidenceClass": { "enum": ["PUBLIC_GIS_REFERENCE", "PUBLIC_VOLUNTEER_MAP_DATA", "MEASURED", "DERIVED", "INFERRED", "PREDICTED", "SIMULATED", "UNKNOWN", "UNAVAILABLE"] },
+            "evidenceClass": { "enum": ["PUBLIC_GIS_REFERENCE", "PUBLIC_CITY_GIS", "PUBLIC_CITY_GIS_VIEW", "PUBLIC_VOLUNTEER_MAP_DATA", "MEASURED", "DERIVED", "INFERRED", "PREDICTED", "SIMULATED", "UNKNOWN", "UNAVAILABLE"] },
             "retrievedAt": { "type": "string", "format": "date-time" },
             "sourceLastEditAt": { "type": ["string", "null"], "format": "date-time" },
             "capturedAt": { "type": ["string", "null"] },
