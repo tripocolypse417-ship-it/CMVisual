@@ -31,6 +31,9 @@ jobs:
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
 
+      - name: Test Lebanon digital twin data contract
+        run: npm run test:lebanon-digital-twin
+
       - name: Check JavaScript and JSX lint
         run: npm run lint
 
