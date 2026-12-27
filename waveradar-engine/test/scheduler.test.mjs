@@ -121,7 +121,8 @@ describe('durable WaveRadar agent task scheduler', () => {
       trustStore: unauthorized.trustStore,
       ledgerPath: unauthorizedLedger
     });
-    assert.equal(rejected.status, 'NO_ELIGIBLE_TASK');
+    assert.equal(rejected.status, 'REJECTED');
+    assert.equal(rejected.reason, 'TRUSTED_WORKER_ROLE_PROOF_REQUIRED');
   });
 
   it('allows a worker to release an unused lease for reassignment', async t => {
