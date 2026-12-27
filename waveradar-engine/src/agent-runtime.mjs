@@ -1,3 +1,4 @@
+import { trustedWorkerCanPerform } from './agent-identity.mjs';
 import { verifyArtifact, verifyAttestation } from './engine.mjs';
 
 function globMatch(path, pattern) {
@@ -19,7 +20,7 @@ export async function validateAgentResult({ task, result, artifactRoot = '.', tr
   const workerCheck = verifyAttestation(workerAttestation, trustStore, workerSubject);
   if (workerCheck.status === 'FAIL') errors.push(workerCheck.reason);
   else if (workerCheck.status !== 'PASS') blockers.push(workerCheck.reason);
-  else if (workerCheck.identity?.role !== 'implementation_builder' || !workerCheck.identity?.organization) blockers.push('WORKER_ROLE_TRUST_ANCHOR_REQUIRED');
+  else if (!trustedWorkerCanPerform(workerCheck.identity, task?.assigned_role) || !workerCheck.identity?.organization) blockers.push('WORKER_ROLE_TRUST_ANCHOR_REQUIRED');
   const allowed = task?.scope?.allowed_paths ?? [];
   if (!allowed.length) blockers.push('TASK_SCOPE_NOT_CONFIGURED');
   if (!authoritativeDiff) blockers.push('AUTHORITATIVE_DIFF_REQUIRED');
