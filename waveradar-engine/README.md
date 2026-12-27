@@ -51,7 +51,7 @@ Every worker result must include task ID, worker identity, base and head commits
 ## Durable multi-worker scheduler
 
 `src/scheduler.mjs` provides a provider-neutral, append-only task lease coordinator:
-- Requires a fresh Ed25519 worker proof bound to worker ID, requested task role, timestamp and a one-time nonce. The signing key must be registered as `implementation_builder` with an organization in the trust store; self-declared worker names and roles are rejected.
+- Requires a fresh Ed25519 worker proof bound to worker ID, requested task role, timestamp and a one-time nonce. The signing key must be registered with an organization in the trust store and authorized for the requested specialist role. A dedicated key may use that role's stable ID (for example, `contract_engineer`); a shared worker key must use `agent_worker` plus an explicit `worker_roles` allowlist. The legacy `implementation_builder` role remains valid only for the Implementation Builder. Self-declared worker names and roles are rejected.
 - Rejects proof timestamps outside a five-minute freshness window and persists only a nonce digest to prevent replay.
 - Atomically claims eligible tasks by exact assigned role, preventing two workers from holding the same active task lease.
 - Uses short-lived, high-entropy lease tokens; only token digests are written to the ledger.
