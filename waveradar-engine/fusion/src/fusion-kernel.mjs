@@ -1,11 +1,20 @@
 import { canonicalJson } from '../../src/engine.mjs';
 
 const SHA256 = /^[a-f0-9]{64}$/i;
-const RFC3339 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const RFC3339 = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|([+-])(\\d{2}):(\\d{2}))$/;
 const ALLOWED_EVIDENCE = new Set(['MEASURED']);
 
 function timeMs(value) {
-  if (typeof value !== 'string' || !RFC3339.test(value)) return null;
+  if (typeof value !== 'string') return null;
+  const match = RFC3339.exec(value);
+  if (!match) return null;
+  const [, ys, mos, ds, hs, mis, ss, zone, , oh, om] = match;
+  const [y, mo, d, h, mi, sec] = [ys, mos, ds, hs, mis, ss].map(Number);
+  if (mo < 1 || mo > 12 || h > 23 || mi > 59 || sec > 59
+    || (zone !== 'Z' && (Number(oh) > 23 || Number(om) > 59))) return null;
+  const date = new Date(Date.UTC(y, mo - 1, d, h, mi, sec));
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1 || date.getUTCDate() !== d) return null;
   const parsed = Date.parse(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
