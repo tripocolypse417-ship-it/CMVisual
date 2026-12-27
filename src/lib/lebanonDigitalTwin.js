@@ -1,19 +1,30 @@
 export const LEBANON_CENTER = [37.6806, -92.6638];
-export const LACLEDE_GIS = {
-  serviceUrl: 'https://services5.integritygis.com/arcgis/rest/services/MO/Laclede_Assessor_Data/MapServer',
-  layers: {
-    addresses: { id: 1, label: 'Laclede County address points' },
-    roads: { id: 2, label: 'Laclede County roads' },
-    fireDepartments: { id: 6, label: 'Laclede County fire department reference points' },
+
+export const CITY_GIS = {
+  services: {
+    roads: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer',
+    addresses: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/EnergovWMP_Map/FeatureServer',
+    hydrants: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/Lebanon_Fire_Hydrants_Public/FeatureServer',
   },
-  serviceDirectory: 'https://lacledegis.integritygis.com/Geocortex/Essentials/REST/sites/Laclede_County_MO/map',
+  layers: {
+    roads: { service: 'roads', id: 0, label: 'City of Lebanon road centerlines', sourceClass: 'PUBLIC_CITY_GIS' },
+    boundary: { service: 'roads', id: 1, label: 'City of Lebanon corporate boundary', sourceClass: 'PUBLIC_CITY_GIS' },
+    wards: { service: 'roads', id: 2, label: 'City of Lebanon ward boundaries', sourceClass: 'PUBLIC_CITY_GIS' },
+    addresses: { service: 'addresses', id: 0, label: 'City of Lebanon address points', sourceClass: 'PUBLIC_CITY_GIS' },
+    hydrants: { service: 'hydrants', id: 0, label: 'City of Lebanon public fire hydrant view', sourceClass: 'PUBLIC_CITY_GIS_VIEW' },
+  },
+  officialMaps: 'https://www.lebanonmissouri.org/366/Maps',
+  countyGisDirectory: 'https://lacledegis.integritygis.com/Geocortex/Essentials/REST/sites/Laclede_County_MO/map',
 };
+
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
-export const TWIN_METHOD_VERSION = 'lebanon-twin-v1.0.0';
-export function arcgisLayerMetadataUrl(layerId) {
-  return LACLEDE_GIS.serviceUrl + '/' + layerId + '?f=pjson';
+export const TWIN_METHOD_VERSION = 'lebanon-twin-v1.1.0';
+
+export function arcgisLayerMetadataUrl(serviceKey, layerId) {
+  return CITY_GIS.services[serviceKey] + '/' + layerId + '?f=pjson';
 }
-export function arcgisFeatureQueryUrl(layerId, bounds, options = {}) {
+
+export function arcgisFeatureQueryUrl(serviceKey, layerId, bounds, options = {}) {
   const params = new URLSearchParams({
     where: options.where || '1=1',
     outFields: (options.outFields || ['OBJECTID']).join(','),
@@ -28,30 +39,44 @@ export function arcgisFeatureQueryUrl(layerId, bounds, options = {}) {
     params.set('geometryType', 'esriGeometryEnvelope');
     params.set('inSR', '4326');
   }
-  return LACLEDE_GIS.serviceUrl + '/' + layerId + '/query?' + params.toString();
+  return CITY_GIS.services[serviceKey] + '/' + layerId + '/query?' + params.toString();
 }
+
+const SAFE_ADDRESS_FIELDS = new Set([
+  'address', 'fulladdr', 'siteaddress', 'streetaddress', 'street',
+  'prim_num', 'pre_dir', 'str_nam', 'str_type', 'suf_dir',
+  'city', 'st', 'zip5', 'housenumbe', 'prefix', 'name', 'type',
+]);
+const SAFE_ROAD_FIELDS = new Set([
+  'fename', 'fetype', 'speed', 'oneway', 'streetname', 'streettype',
+  'streetall', 'snow_route', 'classified',
+]);
+
 export function safeAddressFields(fields = []) {
-  const safe = fields.map(field => field && field.name)
-    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name));
-  return safe.filter(name => /address|addr|site|street|location|place/i.test(name)).slice(0, 6);
-}
-export function safeLabelFields(fields = []) {
   return fields.map(field => field && field.name)
-    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && /name|station|fire|dept|facility|label/i.test(name))
-    .slice(0, 6);
+    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    .filter(name => SAFE_ADDRESS_FIELDS.has(name.toLowerCase()));
 }
+
+export function safeRoadFields(fields = []) {
+  return fields.map(field => field && field.name)
+    .filter(name => typeof name === 'string' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    .filter(name => SAFE_ROAD_FIELDS.has(name.toLowerCase()));
+}
+
 export function buildAddressWhereClause(fields, query) {
   const term = String(query || '').trim().replace(/'/g, "''");
   if (term.length < 3) return null;
-  const candidates = safeAddressFields(fields);
+  const candidates = safeAddressFields(fields).filter(name => /^(address|fulladdr|siteaddress|streetaddress|street)$/i.test(name));
   if (!candidates.length) return null;
   return '(' + candidates.map(name => name + " LIKE '%" + term + "%'").join(' OR ') + ')';
 }
+
 export function normalizeFeature(feature, source, retrievedAt = new Date().toISOString()) {
   if (!feature || typeof feature !== 'object' || !feature.geometry) return null;
   return {
     type: 'Feature',
-    id: feature.id ?? feature.properties?.OBJECTID ?? null,
+    id: feature.id ?? feature.properties?.OBJECTID ?? feature.properties?.FID ?? null,
     geometry: feature.geometry,
     properties: {
       ...(feature.properties || {}),
@@ -59,7 +84,7 @@ export function normalizeFeature(feature, source, retrievedAt = new Date().toISO
         sourceId: source.id,
         sourceName: source.label,
         sourceUrl: source.url,
-        evidenceClass: 'PUBLIC_GIS_REFERENCE',
+        evidenceClass: source.evidenceClass || 'PUBLIC_CITY_GIS',
         retrievedAt,
         methodVersion: TWIN_METHOD_VERSION,
         operationallyVerified: false,
@@ -67,6 +92,7 @@ export function normalizeFeature(feature, source, retrievedAt = new Date().toISO
     },
   };
 }
+
 export function normalizeFeatureCollection(collection, source, retrievedAt) {
   if (!collection || collection.type !== 'FeatureCollection' || !Array.isArray(collection.features)) {
     throw new Error('GIS response was not a GeoJSON FeatureCollection');
@@ -76,6 +102,7 @@ export function normalizeFeatureCollection(collection, source, retrievedAt) {
     features: collection.features.map(feature => normalizeFeature(feature, source, retrievedAt)).filter(Boolean),
   };
 }
+
 export function normalizeOsmBuildings(data, retrievedAt = new Date().toISOString()) {
   const elements = Array.isArray(data?.elements) ? data.elements : [];
   const features = elements.filter(element =>
@@ -111,9 +138,8 @@ export function normalizeOsmBuildings(data, retrievedAt = new Date().toISOString
   });
   return { type: 'FeatureCollection', features };
 }
+
 export function displayAddress(properties = {}) {
-  const candidate = Object.entries(properties).find(([key, value]) =>
-    /address|addr|site|location/i.test(key) && typeof value === 'string' && value.trim()
-  );
-  return candidate ? candidate[1] : properties.FULLADDR || properties.ADDRESS || properties.ADDRESS1 || 'Address point';
+  return properties.Address || properties.FULLADDR || properties.SITEADDRESS ||
+    properties.ADDRESS || properties.ADDRESS1 || 'Address point';
 }
