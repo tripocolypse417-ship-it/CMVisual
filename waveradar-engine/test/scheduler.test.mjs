@@ -51,7 +51,7 @@ describe('durable WaveRadar agent task scheduler', () => {
     const unsigned = await claimNextTask({ report: report(), workerId: 'forged', workerRole: 'Implementation Builder', ledgerPath });
     assert.equal(unsigned.reason, 'WORKER_ID_ROLE_PROOF_AND_LEDGER_REQUIRED');
     const wrongTrustRole = worker('reviewer','Implementation Builder','independent_reviewer');
-    assert.equal((await claim(ledgerPath,wrongTrustRole)).reason, 'TRUSTED_IMPLEMENTATION_WORKER_PROOF_REQUIRED');
+    assert.equal((await claim(ledgerPath,wrongTrustRole)).reason, 'TRUSTED_WORKER_ROLE_PROOF_REQUIRED');
     const good = worker('builder');
     assert.equal((await claim(ledgerPath,good)).status, 'CLAIMED');
     const replay = await claim(ledgerPath,good);
