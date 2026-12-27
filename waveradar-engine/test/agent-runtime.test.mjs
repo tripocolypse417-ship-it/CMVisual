@@ -60,7 +60,8 @@ describe('WaveRadar agent result boundary', () => {
     const { root, artifact } = await setup(t);
     const specialistTask = { ...task(), assigned_role: 'Contract Engineer' };
     const base = result(artifact);
-    const { attestation: _oldAttestation, ...subject } = base;
+    const subject = { ...base };
+    delete subject.attestation;
     const specialistSubject = { ...subject, worker_id: 'contract-agent', worker_role: 'Contract Engineer' };
     const statement = { ...specialistSubject, algorithm: 'Ed25519', key_id: 'contract-agent' };
     const specialistResult = {
