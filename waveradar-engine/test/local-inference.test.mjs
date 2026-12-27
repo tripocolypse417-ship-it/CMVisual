@@ -35,4 +35,22 @@ describe('WaveRadar local inference adapter', () => {
     assert.equal(result.content, 'Proposed test plan; no code changed.');
     assert.match(result.endpoint, /^http:\/\/127\.0\.0\.1:/);
   });
+  it('rejects oversized local model responses while streaming', async t => {
+    const server = createServer((req, res) => {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end('x'.repeat(2_000_001));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+    await assert.rejects(
+      callLocalModel({
+        baseUrl: 'http://127.0.0.1:' + server.address().port,
+        model: 'local-test',
+        messages: [{ role: 'user', content: 'bounded response test' }]
+      }),
+      /LOCAL_MODEL_RESPONSE_TOO_LARGE/
+    );
+  });
+
 });
