@@ -64,4 +64,4 @@ assert.equal(malformedResult.event_count, 0);
 assert.equal(malformedResult.rejected[0].reason, 'RECEIVED_AT_INVALID');
 
 assert.throws(() => buildLebanonTemporalEvidenceProjection({}), /EVENTS_MUST_BE_ARRAY/);
-console.log('Lebanon temporal evidence bridge: 14 assertions passed');
+console.log('Lebanon temporal evidence bridge: 18 assertions passed');
