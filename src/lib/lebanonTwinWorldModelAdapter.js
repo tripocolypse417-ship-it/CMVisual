@@ -42,7 +42,7 @@ export function buildLebanonWorldModelSnapshot({ layers = {}, capturedAt = new D
     .filter(layer => layer.feature_count > 0);
   const sourceManifest = sourceManifestFromLayers(layers);
   const featureCount = featureSets.reduce((sum, layer) => sum + layer.feature_count, 0);
-  const id = snapshotId || ('lebanon-mo-' + capturedAt.replace(/[^0-9]/g, '').slice(0, 14));
+  const id = snapshotId || ('lebanon-mo-' + capturedAt.replace(/[^0-9]/g, '').slice(0, 17));
 
   const geographicReference = {
     schema_version: '1.0.0',
