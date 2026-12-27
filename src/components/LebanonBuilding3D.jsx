@@ -64,7 +64,10 @@ export default function LebanonBuilding3D({ buildings }) {
     })));
     if (!allCoords.length) {
       setStatus('Loaded records do not contain supported polygon geometry.');
-      return () => renderer.dispose();
+      return () => {
+        renderer.dispose();
+        if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
+      };
     }
 
     const centerLon = allCoords.reduce((sum, point) => sum + point[0], 0) / allCoords.length;
@@ -91,7 +94,6 @@ export default function LebanonBuilding3D({ buildings }) {
 
     let knownHeightCount = 0;
     let footprintOnlyCount = 0;
-    const disposable = [];
 
     features.forEach(feature => {
       const props = feature.properties || {};
@@ -112,14 +114,12 @@ export default function LebanonBuilding3D({ buildings }) {
           const mesh = new THREE.Mesh(geometry, material);
           mesh.position.y = 0;
           scene.add(mesh);
-          disposable.push(geometry, material);
           knownHeightCount += 1;
         } else {
           const linePoints = points.map(point => new THREE.Vector3(point.x, 0.25, -point.z));
           const geometry = new THREE.BufferGeometry().setFromPoints(linePoints);
           const material = new THREE.LineBasicMaterial({ color: 0xf2c66d, transparent: true, opacity: 0.95 });
           scene.add(new THREE.LineLoop(geometry, material));
-          disposable.push(geometry, material);
           footprintOnlyCount += 1;
         }
       });
@@ -199,7 +199,6 @@ export default function LebanonBuilding3D({ buildings }) {
           materials.forEach(material => material.dispose());
         }
       });
-      disposable.forEach(item => item.dispose());
       renderer.dispose();
       if (renderer.domElement.parentNode === mount) mount.removeChild(renderer.domElement);
     };
