@@ -34,6 +34,9 @@ jobs:
       - name: Test Lebanon digital twin data contract
         run: npm run test:lebanon-digital-twin
 
+      - name: Test Lebanon temporal evidence bridge
+        run: npm run test:lebanon-temporal-evidence-bridge
+
       - name: Check JavaScript and JSX lint
         run: npm run lint
 
