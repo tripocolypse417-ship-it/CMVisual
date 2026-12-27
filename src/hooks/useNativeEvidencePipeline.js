@@ -7,6 +7,7 @@ import {
   appendLocalEvidenceEvent,
   getLocalEvidenceStatus,
   listPendingLocalEvidenceEvents,
+  selectUploadablePendingLocalEvidenceEvents,
   listLocalEvidenceEvents,
   markLocalEvidenceDelivered,
   holdLocalEvidence,
@@ -388,25 +389,20 @@ export default function useNativeEvidencePipeline(enabled = true, sessionId = nu
         setStatus((old) => ({ ...old, remoteIngestion: 'ENROLLMENT_BUNDLE_REQUIRED' }));
         return;
       }
-      const pending = await listPendingLocalEvidenceEvents({ limit: 100 });
-      if (!pending.length) {
+      const currentDeviceId = String(deviceIdRef.current || '');
+      // Scan the entire pending index, not only its first 100 rows: old
+      // unscoped evidence must never block newer authorized incident events.
+      const selection = await selectUploadablePendingLocalEvidenceEvents({ deviceId: currentDeviceId, limit: 100 });
+      const uploadable = selection.uploadable;
+      let identityHeld = 0;
+      for (const sampleKey of selection.identityMismatchKeys) {
+        if (await holdLocalEvidence(sampleKey, 'DEVICE_ID_MISMATCH_LOCAL_HOLD') === 'LOCAL_HOLD') identityHeld += 1;
+      }
+      const scopeHeld = selection.scopeHeld;
+      if (!uploadable.length && !scopeHeld && !identityHeld) {
         const storageStatus = await getLocalEvidenceStatus();
         setStatus((old) => ({ ...old, remoteIngestion: storageStatus.remoteIngestion }));
         return;
-      }
-      const currentDeviceId = String(deviceIdRef.current || '');
-      const uploadable = [];
-      let identityHeld = 0;
-      let scopeHeld = 0;
-      for (const record of pending) {
-        const eventDeviceId = String(record.event?.source?.device_id || '');
-        if (eventDeviceId && eventDeviceId === currentDeviceId) {
-          // Unscoped historical v1 originals remain pending, never rewritten or sent.
-          if (hasExplicitEventScope(record.event)) uploadable.push(record);
-          else scopeHeld += 1;
-        } else {
-          if (await holdLocalEvidence(record.sample_key, 'DEVICE_ID_MISMATCH_LOCAL_HOLD') === 'LOCAL_HOLD') identityHeld += 1;
-        }
       }
       if (!uploadable.length) {
         const storageStatus = await getLocalEvidenceStatus();
