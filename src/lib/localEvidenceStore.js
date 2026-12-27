@@ -212,6 +212,54 @@ export async function listPendingLocalEvidenceEvents({ limit = 50 } = {}) {
   });
 }
 
+/**
+ * Scan the complete pending index and select eligible events, rather than
+ * filtering only the first page. Unscoped originals therefore cannot starve
+ * later incident-scoped events. The scan never mutates event envelopes.
+ */
+export async function selectUploadablePendingLocalEvidenceEvents({ deviceId, limit = 100 } = {}) {
+  const expectedDeviceId = String(deviceId || '');
+  if (!expectedDeviceId) throw new TypeError('deviceId is required');
+  const db = await openEvidenceDb();
+  const max = Math.max(1, Math.min(1000, Number(limit) || 100));
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readonly');
+    const events = tx.objectStore(STORE_NAME);
+    const cursor = tx.objectStore(DELIVERY_STORE).index('status').openCursor('PENDING');
+    const uploadable = [];
+    const identityMismatchKeys = [];
+    let scopeHeld = 0;
+    tx.oncomplete = () => resolve({ uploadable, scopeHeld, identityMismatchKeys });
+    tx.onerror = () => reject(tx.error || new Error('INDEXED_DB_ELIGIBLE_SCAN_FAILED'));
+    cursor.onerror = () => {
+      reject(cursor.error || new Error('INDEXED_DB_ELIGIBLE_CURSOR_FAILED'));
+      try { tx.abort(); } catch {}
+    };
+    cursor.onsuccess = () => {
+      const current = cursor.result;
+      if (!current) return;
+      const key = current.value.sample_key;
+      const lookup = events.get(key);
+      lookup.onsuccess = () => {
+        const record = lookup.result;
+        if (record) {
+          const event = record.event || {};
+          const eventDeviceId = String(event.source?.device_id || '');
+          if (eventDeviceId !== expectedDeviceId) identityMismatchKeys.push(String(key));
+          else if (!(typeof event.event_id === 'string' && event.event_id.trim() &&
+            typeof event.incident_id === 'string' && event.incident_id.trim())) scopeHeld += 1;
+          else if (uploadable.length < max) uploadable.push(record);
+        }
+        current.continue();
+      };
+      lookup.onerror = () => {
+        reject(lookup.error || new Error('INDEXED_DB_ELIGIBLE_EVENT_LOOKUP_FAILED'));
+        try { tx.abort(); } catch {}
+      };
+    };
+  });
+}
+
 export async function getLocalEvidenceStatus() {
   const db = await openEvidenceDb();
   const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readonly');
