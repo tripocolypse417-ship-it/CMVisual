@@ -28,7 +28,7 @@ describe('WaveRadar owned agent role registry', () => {
     const registered = new Set(registry.roles.map(role => role.name));
     const gateRoles = capabilities.capabilities.flatMap(capability =>
       capability.gates.map(gate => gate.agent_role));
-    const promptRoles = prompts.split(/\\r?\\n/)
+    const promptRoles = prompts.split(/\r?\n/)
       .filter(line => line.startsWith('## ') && line !== '## Shared instructions for every role')
       .map(line => line.slice(3).trim());
 
