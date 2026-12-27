@@ -1,8 +1,8 @@
 # WaveRadar — Lebanon, Missouri Digital Twin V1
 
 Status: IMPLEMENTATION BRANCH / RESEARCH BASELINE  
-Branch: feat/lebanon-digital-twin-v1  
-Method: lebanon-twin-v1.0.0
+Branch: feat/lebanon-digital-twin-v1-ci-pass  
+Method: lebanon-twin-v1.1.0
 
 ## Purpose
 
@@ -13,7 +13,7 @@ Create the first persistent geographic deployment region for WaveRadar/WIS. The 
 - Lebanon-centered map using OpenStreetMap tiles.
 - 3D building-massing view generated from retrieved OSM building footprints; only explicitly tagged heights are extruded, and unknown-height structures remain ground-level outlines.
 - Read-only, viewport-bounded queries against City of Lebanon's public ArcGIS services: road centerlines, city boundary, wards, address points and a hydrants-only public view.
-- Address lookup against fields discovered from county address-point layer metadata.
+- Address lookup against fields discovered from the city address-point layer metadata.
 - Zoom-gated OpenStreetMap building-footprint retrieval through Overpass.
 - Provenance metadata attached to normalized features: source, URL, retrieval time, evidence class and method version.
 - Explicit separation of public reference data from independently verified measurements.
@@ -26,8 +26,8 @@ The V1 view does not claim a complete city model, accurate building heights wher
 
 1. City of Lebanon ArcGIS organization — public hosted feature services provide roads, boundary, wards and address points. Road layer 0 is queried from COL_RoadsWardsBoundry; city boundary layer 1 and ward layer 2 are queried from the same service; address point layer 0 is queried from EnergovWMP_Map. The address layer is restricted to an explicit safe field allowlist; owner mailing address and parcel-number fields are not requested.
 2. City of Lebanon public fire hydrant view — Lebanon_Fire_Hydrants_Public layer 0 is queried for hydrant locations and basic asset references only. Flow, pressure and inspection fields are deliberately excluded pending data-use and operational validation. This is not a live hydrant status feed.
-2. OpenStreetMap — building ways are retrieved only when the user zooms to building scale. OSM footprints are volunteer-mapped, incomplete and subject to ODbL attribution and terms. Building height is used only when explicitly present in source tags; otherwise height and floor count remain unknown.
-3. OpenStreetMap raster tiles — map baselayer with visible attribution.
+3. OpenStreetMap — building ways are retrieved only when the user zooms to building scale. OSM footprints are volunteer-mapped, incomplete and subject to ODbL attribution and terms. Building height is used only when explicitly present in source tags; otherwise height and floor count remain unknown.
+4. OpenStreetMap raster tiles — map baselayer with visible attribution.
 
 No parcel-owner mailing address or parcel-number fields are requested or displayed. Hydrant flow, pressure and inspection attributes are excluded. No private building interiors, resident/occupant data or protected emergency records are ingested.
 
@@ -105,4 +105,9 @@ The adapter does not upgrade public reference data to MEASURED. The WIS export l
 - [ ] WIS ingestion and replay use existing event/evidence contracts without a second ledger.
 - [ ] Independent ground-truth protocol completed before operational accuracy claims.
 
-Current state: implementation is in a draft PR. Live public City of Lebanon ArcGIS metadata and small read-only GeoJSON queries have been verified for address points, road centerlines, city boundary, wards and the hydrants-only public view. A known address lookup returned matching coordinates. The separate county assessor endpoints require a token and were excluded. The first CI run exposed an open-ring test fixture; it was corrected, but the current head still needs a fresh CI run, browser CORS verification and target-phone testing. No merge or deployment has occurred.
+## Current verification state — 2026-12-27
+
+- Commit 5438a49: all four GitHub Actions workflows passed, including the Lebanon digital-twin contract test, runtime safety audit, offline-cloud checks and Android debug APK build.
+- Commit 77b5296: added a regression guard that checks every configured City GIS / OSM evidence class against the feature schema. No CI run or combined status is visible for this newest commit yet; its test result is therefore NOT VERIFIED.
+- Browser CORS behavior, target-phone installation/performance, and physical ground-truth validation remain NOT TESTED.
+- No merge or deployment has occurred.
