@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://waveradar.local/schemas/lebanon-digital-twin-feature-v1.schema.json",
+  "title": "WaveRadar Lebanon Digital Twin Feature V1",
+  "type": "object",
+  "required": ["type", "geometry", "properties"],
+  "properties": {
+    "type": { "const": "Feature" },
+    "id": { "type": ["string", "number", "null"] },
+    "geometry": {
+      "type": ["object", "null"],
+      "required": ["type", "coordinates"],
+      "properties": {
+        "type": { "enum": ["Point", "MultiPoint", "LineString", "MultiLineString", "Polygon", "MultiPolygon"] },
+        "coordinates": { "type": "array" }
+      }
+    },
+    "properties": {
+      "type": "object",
+      "required": ["_twin"],
+      "properties": {
+        "_twin": {
+          "type": "object",
+          "required": ["sourceId", "sourceName", "sourceUrl", "evidenceClass", "retrievedAt", "methodVersion", "operationallyVerified"],
+          "properties": {
+            "sourceId": { "type": "string", "minLength": 1 },
+            "sourceName": { "type": "string", "minLength": 1 },
+            "sourceUrl": { "type": "string", "format": "uri" },
+            "evidenceClass": { "enum": ["PUBLIC_GIS_REFERENCE", "PUBLIC_VOLUNTEER_MAP_DATA", "MEASURED", "DERIVED", "INFERRED", "PREDICTED", "SIMULATED", "UNKNOWN", "UNAVAILABLE"] },
+            "retrievedAt": { "type": "string", "format": "date-time" },
+            "capturedAt": { "type": ["string", "null"] },
+            "coordinateReferenceSystem": { "type": ["string", "null"] },
+            "horizontalAccuracyM": { "type": ["number", "null"], "minimum": 0 },
+            "verticalAccuracyM": { "type": ["number", "null"], "minimum": 0 },
+            "methodVersion": { "type": "string", "minLength": 1 },
+            "operationallyVerified": { "const": false },
+            "geometryCompleteness": { "enum": ["KNOWN", "PARTIAL", "UNKNOWN"] }
+          },
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
