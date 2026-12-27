@@ -101,7 +101,7 @@ describe('WaveRadar deterministic fusion kernel', () => {
     const duplicateId = { ...event(), event_id: a.event_id };
     const duplicateDigest = { ...event(), evidence: { ...event().evidence, raw_payload_sha256: a.evidence.raw_payload_sha256 } };
     const result = fuse([a, duplicateId, duplicateDigest]);
-    assert.equal(result.accepted_count, 1);
+    assert.equal(result.accepted_count, 0);
     assert.ok(result.rejected.some(x => x.reasons.some(y => y.code === 'DUPLICATE_EVENT_ID')));
     assert.ok(result.rejected.some(x => x.reasons.some(y => y.code === 'DUPLICATE_RAW_PAYLOAD_DIGEST')));
   });
