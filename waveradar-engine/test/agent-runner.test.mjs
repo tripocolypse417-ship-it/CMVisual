@@ -18,13 +18,13 @@ const prompts = '## Shared instructions for every role\nNever invent evidence.\n
 describe('WaveRadar local specialist agent runner', () => {
   it('returns an explicitly untrusted proposal without claiming code execution', async t => {
     const server = createServer(async (req, res) => {
-      for await (const _ of req) { /* consume request */ }
+      for await (const chunk of req) { void chunk; }
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ choices: [{ message: { content: 'Inspect schema tests, then add negative fixtures.' } }] }));
     });
     server.listen(0, '127.0.0.1');
     await once(server, 'listening');
-    t.after(() => new Promise(resolve => server.close(resolve)));
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
     const result = await runLocalAgent({
       report, taskId: task.task_id, promptsMarkdown: prompts,
       baseUrl: 'http://127.0.0.1:' + server.address().port, model: 'local-test'
