@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  arcgisFeatureQueryUrl, buildAddressWhereClause, normalizeFeature,
+  CITY_GIS, arcgisFeatureQueryUrl, buildAddressWhereClause, normalizeFeature,
   normalizeFeatureCollection, normalizeOsmBuildings, safeAddressFields,
   safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION,
 } from '../src/lib/lebanonDigitalTwin.js';
@@ -26,6 +27,20 @@ assert.equal(buildAddressWhereClause(fields, 'ab'), null);
 assert.deepEqual(safeRoadFields([{ name: 'FENAME' }, { name: 'SPEED' }, { name: 'OWNER_NAME' }]), ['FENAME', 'SPEED']);
 assert.deepEqual(safeHydrantFields([{ name: 'AnnoID' }, { name: 'Line_Diam' }, { name: 'Flow_GPM' }]), ['AnnoID', 'Line_Diam']);
 
+// Contract guard: every evidence class emitted by the live GIS and OSM adapters
+// must remain admitted by the published feature schema.
+const featureSchema = JSON.parse(readFileSync(new URL('../schemas/lebanon-digital-twin-feature-v1.schema.json', import.meta.url), 'utf8'));
+const allowedEvidenceClasses = featureSchema.properties.properties.properties._twin.properties.evidenceClass.enum;
+const adapterEvidenceClasses = [
+  ...new Set([
+    ...Object.values(CITY_GIS.layers).map(layer => layer.sourceClass),
+    'PUBLIC_VOLUNTEER_MAP_DATA',
+  ]),
+];
+for (const evidenceClass of adapterEvidenceClasses) {
+  assert.ok(allowedEvidenceClasses.includes(evidenceClass), 'Schema must allow adapter evidence class: ' + evidenceClass);
+}
+
 const source = { id: 'fixture', label: 'Fixture GIS', url: 'https://example.org/layer', evidenceClass: 'PUBLIC_CITY_GIS', sourceLastEditAt: '2026-12-26T00:00:00.000Z' };
 const feature = normalizeFeature({ type: 'Feature', id: 7, geometry: { type: 'Point', coordinates: [-92.66, 37.68] }, properties: { Address: '100 Main St' } }, source, '2026-12-27T12:00:00.000Z');
 assert.equal(feature.properties._twin.evidenceClass, 'PUBLIC_CITY_GIS');
@@ -43,6 +58,7 @@ const buildings = normalizeOsmBuildings({ elements: [
 assert.equal(buildings.features.length, 1);
 assert.equal(buildings.features[0].properties._twin.geometryCompleteness, 'UNKNOWN');
 assert.equal(buildings.features[0].properties._twin.operationallyVerified, false);
+assert.equal(buildings.features[0].properties._twin.evidenceClass, 'PUBLIC_VOLUNTEER_MAP_DATA');
 
 const snapshot = buildLebanonWorldModelSnapshot({
   layers: { addresses: { type: 'FeatureCollection', features: [feature] }, buildings },
