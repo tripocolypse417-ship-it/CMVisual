@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, GeoJSON, CircleMarker, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
-import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, AlertTriangle } from 'lucide-react';
+import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, AlertTriangle, Download } from 'lucide-react';
 import LebanonBuilding3D from '../components/LebanonBuilding3D';
+import { buildLebanonWorldModelSnapshot } from '../lib/lebanonTwinWorldModelAdapter';
 import {
   LEBANON_CENTER, CITY_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields, safeHydrantFields,
@@ -204,6 +205,22 @@ export default function LebanonDigitalTwin() {
     }
   };
 
+  const exportWorldModelSnapshot = () => {
+    const snapshot = buildLebanonWorldModelSnapshot({
+      layers: { roads, addresses, cityBoundary, wards, hydrants, buildings },
+      capturedAt: new Date().toISOString(),
+    });
+    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'waveradar-lebanon-twin-snapshot.json';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const locateMe = () => {
     if (!navigator.geolocation) {
       setLocationMessage('Location services are not available in this browser.');
@@ -261,6 +278,7 @@ export default function LebanonDigitalTwin() {
             <button onClick={() => setViewMode('map')} className={'rounded-lg border px-3 py-2 text-xs ' + (viewMode === 'map' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 text-slate-400')}>2D MAP</button>
             <button onClick={() => setViewMode('3d')} className={'rounded-lg border px-3 py-2 text-xs ' + (viewMode === '3d' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 text-slate-400')}>3D MASSING</button>
             <button onClick={() => viewport && loadCityLayers(viewport)} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"><RefreshCw size={14}/> REFRESH</button>
+            <button onClick={exportWorldModelSnapshot} disabled={loading || !(roads || addresses || cityBoundary || wards || hydrants || buildings)} className="inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 py-2 text-xs text-emerald-200 disabled:opacity-40"><Download size={14}/> WIS SNAPSHOT</button>
           </div>
 
           {searchError && <div className="border-b border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200">{searchError}</div>}
@@ -364,6 +382,7 @@ export default function LebanonDigitalTwin() {
             <a className="block text-xs text-sky-300 underline" href={CITY_GIS.officialMaps} target="_blank" rel="noreferrer" >City of Lebanon official maps and GIS</a>
             <a className="mt-2 block text-xs text-sky-300 underline" href={CITY_GIS.countyGisDirectory} target="_blank" rel="noreferrer">Laclede County GIS directory (sign-in required for feature queries)</a>
             <a className="mt-2 block text-xs text-sky-300 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution and license</a>
+            <div className="mt-3 rounded-lg border border-emerald-400/15 bg-emerald-400/5 p-2 text-[10px] text-emerald-200">WIS WorldModelSnapshot export: reference-only, current viewport, no live write.</div>
             <div className="mt-3 text-[10px] text-slate-500">Method {TWIN_METHOD_VERSION}</div>
             <div className="text-[10px] text-slate-500">Last query: {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : 'not yet loaded'}</div>
             {buildingError && <div className="mt-2 text-[10px] text-amber-200">{buildingError}</div>}
