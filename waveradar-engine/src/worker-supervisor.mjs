@@ -1,5 +1,7 @@
 import { execFile as execFileCallback } from 'node:child_process';
 import { promisify } from 'node:util';
+import { mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildAgentDispatchPacket } from './dispatch.mjs';
 import { callLocalModel } from './local-inference.mjs';
