@@ -76,11 +76,7 @@ export default function LebanonBuilding3D({ buildings }) {
       z: -(coord[1] - centerLat) * metersPerDegreeLat,
     });
     const projected = allCoords.map(project);
-    const extent = Math.max(
-      ...projected.map(point => Math.abs(point.x)),
-      ...projected.map(point => Math.abs(point.z)),
-      30
-    );
+    const extent = projected.reduce((max, point) => Math.max(max, Math.abs(point.x), Math.abs(point.z)), 30);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(extent * 2.8, extent * 2.8),
