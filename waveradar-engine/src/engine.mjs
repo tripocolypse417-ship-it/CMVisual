@@ -52,7 +52,7 @@ export function verifyAttestation(statement, trustStore = {}, expectedPayload = 
       if (canonicalJson(payload) !== canonicalJson(expected)) return { status: 'FAIL', reason: 'ATTESTATION_SUBJECT_MISMATCH' };
     }
     const valid = cryptoVerify(null, Buffer.from(canonicalJson(payload)), createPublicKey(publicKeyPem), Buffer.from(statement.signature, 'base64'));
-    return valid ? { status: 'PASS', key_id: statement.key_id, identity: typeof trustedIdentity === 'object' ? { role: trustedIdentity.role ?? null, organization: trustedIdentity.organization ?? null } : null } : { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' };
+    return valid ? { status: 'PASS', key_id: statement.key_id, identity: typeof trustedIdentity === 'object' ? { role: trustedIdentity.role ?? null, organization: trustedIdentity.organization ?? null, worker_roles: Array.isArray(trustedIdentity.worker_roles) ? [...trustedIdentity.worker_roles] : [] } : null } : { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' };
   } catch { return { status: 'FAIL', reason: 'ATTESTATION_SIGNATURE_INVALID' }; }
 }
 
