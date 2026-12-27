@@ -60,7 +60,7 @@ Every worker result must include task ID, worker identity, base and head commits
 - Requires the task report to keep `operational_eligible=false` and requires all mandatory prohibited actions to be present.
 - Uses the existing hash-chained JSONL ledger. The ledger is tamper-evident, not WORM or externally signed storage.
 
-The scheduler coordinates work; it does not run arbitrary worker code, trust model output, execute tests, approve changes, merge branches or deploy.
+The scheduler coordinates work; it does not run arbitrary worker code, trust model output, execute tests, approve changes, merge branches or deploy. Specialist workers can be provisioned with a dedicated trust-store role ID (for example contract_engineer) or a shared agent_worker identity whose worker_roles array explicitly lists each permitted role. A shared key with no role allowlist is not authorized. The legacy implementation_builder identity remains limited to the Implementation Builder role.
 
 CLI examples:
 ```sh
@@ -77,3 +77,21 @@ The agent-result verifier requires a trusted worker signature keyed to the worke
 The ledger can be selected through `ledger_path` in the project input; its evidence and test-run records are replayed only after the full chain verifies. A stale writer lock requires operator investigation; do not delete it while a writer may still be active.
 
 The trust store is empty by default. Role-bound identities use public-key records with an explicit role and organization: `ci_attestor`, `implementation_builder`, `independent_reviewer` or `independent_assessor`. Public trust anchors must be provisioned through a separately reviewed process; private signing keys must never be committed. The engine does not generate trust in its own results. It performs no production writes, merge, deployment, submission, purchase, evidence deletion or equipment control.
+
+## Multi-specialist dispatch and local model execution
+
+Build a deterministic plan for every currently eligible specialist task:
+```sh
+npm run agent:team-plan -- waveradar-engine/artifacts/project-report.json waveradar-engine/agents/prompts.md waveradar-engine/artifacts/team-plan.json
+```
+The plan groups ready packets by specialist role and records blocked prerequisites. It does not start worker execution. Output files are created exclusively and are not overwritten.
+
+Run one specialist against a local OpenAI-compatible inference server:
+```sh
+npm run agent:run-local -- waveradar-engine/artifacts/project-report.json evidence_ingestion.event_contract waveradar-engine/agents/prompts.md http://127.0.0.1:1234 local-model-name waveradar-engine/artifacts/contract-proposal.json
+```
+The adapter permits only loopback HTTP endpoints (localhost, 127.0.0.0/8 or ::1) and calls the local /v1/chat/completions route. It sends no request to a hosted provider. Configure a local inference server separately; the repository does not install or download a model.
+
+Local model output is PROPOSAL_ONLY. The runner never executes generated code, modifies repository files, signs a worker result, reports tests as run, or accepts a proposal. A separate trusted worker process must perform any approved implementation under the task scope, produce signed artifacts and pass authoritative CI and independent review. If no local inference server is installed and running, the local runner cannot execute; the rest of the core remains usable.
+
+npm run test:verified-engine runs the full engine, scheduler, local adapter and proposal-runner test suite.
