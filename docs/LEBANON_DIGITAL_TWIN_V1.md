@@ -29,12 +29,13 @@ The V1 view does not claim a complete city model, accurate building heights wher
 2. OpenStreetMap — building ways are retrieved only when the user zooms to building scale. OSM footprints are volunteer-mapped, incomplete and subject to ODbL attribution and terms. Building height is used only when explicitly present in source tags; otherwise height and floor count remain unknown.
 3. OpenStreetMap raster tiles — map baselayer with visible attribution.
 
-No parcel-owner data is requested or displayed. No private building interiors, resident/occupant data or protected emergency records are ingested.
+No parcel-owner mailing address or parcel-number fields are requested or displayed. Hydrant flow, pressure and inspection attributes are excluded. No private building interiors, resident/occupant data or protected emergency records are ingested.
 
 ## Data contract
 
 Every feature carries _twin provenance:
 - source ID, source name and source URL;
+- provider last-edit timestamp where supplied;
 - source last-edit timestamp when supplied by provider;
 - evidence class;
 - retrieval timestamp;
@@ -42,7 +43,7 @@ Every feature carries _twin provenance:
 - operationallyVerified=false;
 - geometry completeness where relevant.
 
-The adapter does not upgrade public reference data to MEASURED. A later measured observation must retain its own device, sensor, capture-time, coordinate-frame, calibration, uncertainty, integrity and review provenance.
+The adapter does not upgrade public reference data to MEASURED. The WIS export leaves measured, historical, predicted and hazard collections empty; it sets quality to NOT_ASSESSED and places public map data in geographic_reference_json. Export is a local file only; it does not write to the live WIS core. A later measured observation must retain its own device, sensor, capture-time, coordinate-frame, calibration, uncertainty, integrity and review provenance.
 
 ## Known limitations / fail-closed behavior
 
@@ -55,6 +56,7 @@ The adapter does not upgrade public reference data to MEASURED. A later measured
 - The 3D massing view is not a surveyed city model; untagged heights are deliberately not estimated and terrain elevation is not yet integrated.
 - Public map data does not establish the location, condition or occupancy of people.
 - No sensor or incident feeds are connected in V1.
+- The WIS snapshot export is a compatibility bridge only; automatic ingestion, persistence and replay are not connected.
 - No production data is written and no historical evidence is modified.
 
 ## Development sequence
