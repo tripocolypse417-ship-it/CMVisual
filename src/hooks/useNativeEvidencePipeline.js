@@ -12,7 +12,7 @@ import {
   markLocalEvidenceDelivered,
   holdLocalEvidence,
 } from '../lib/localEvidenceStore';
-import { hasExplicitEventScope, isReceiptResponseContext } from '../lib/deliveryReceiptContract.js';
+import { isReceiptResponseContext } from '../lib/deliveryReceiptContract.js';
 
 const POLL_INTERVAL_MS = 1000;
 const NETWORK_EVENT_NAME = 'waveradar:capability-observations';
