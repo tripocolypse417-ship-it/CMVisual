@@ -12,6 +12,18 @@ function localEndpoint(value) {
   return url;
 }
 
+async function readBoundedBody(response, maxBytes) {
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of response.body ?? []) {
+    const bytes = Buffer.from(chunk);
+    total += bytes.length;
+    if (total > maxBytes) throw new Error('LOCAL_MODEL_RESPONSE_TOO_LARGE');
+    chunks.push(bytes);
+  }
+  return Buffer.concat(chunks, total).toString('utf8');
+}
+
 /** Calls only an explicitly configured loopback OpenAI-compatible inference server. */
 export async function callLocalModel({ baseUrl, model, messages, timeoutMs = 120_000, fetchImpl = fetch }) {
   if (typeof model !== 'string' || !model.trim() || !Array.isArray(messages) || !messages.length) throw new Error('LOCAL_MODEL_REQUEST_INVALID');
@@ -23,8 +35,7 @@ export async function callLocalModel({ baseUrl, model, messages, timeoutMs = 120
     body: JSON.stringify({ model, messages, stream: false, temperature: 0.1 }),
     signal: AbortSignal.timeout(timeoutMs)
   });
-  const text = await response.text();
-  if (text.length > 2_000_000) throw new Error('LOCAL_MODEL_RESPONSE_TOO_LARGE');
+  const text = await readBoundedBody(response, 2_000_000);
   if (!response.ok) throw new Error('LOCAL_MODEL_HTTP_' + response.status);
   let payload;
   try { payload = JSON.parse(text); } catch { throw new Error('LOCAL_MODEL_RESPONSE_NOT_JSON'); }
