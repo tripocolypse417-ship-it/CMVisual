@@ -1,8 +1,4 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { validateWorkerPatch, runParallelCodingWorkers } from '../src/worker-supervisor.mjs';
 
