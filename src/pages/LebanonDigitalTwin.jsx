@@ -79,9 +79,9 @@ export default function LebanonDigitalTwin() {
       const loadLayer = async (layerKey, targetSetter) => {
         const layer = CITY_GIS.layers[layerKey];
         const metadataResponse = await fetch(arcgisLayerMetadataUrl(layer.service, layer.id));
-        if (!metadataResponse.ok) throw new Error('County GIS metadata request failed');
+        if (!metadataResponse.ok) throw new Error('City GIS metadata request failed');
         const metadata = await metadataResponse.json();
-        if (metadata.error) throw new Error(metadata.error.message || 'County GIS metadata error');
+        if (metadata.error) throw new Error(metadata.error.message || 'City GIS metadata error');
         const fields = Array.isArray(metadata.fields) ? metadata.fields : [];
         const objectIdField = metadata.objectIdField || fields.find(field => field.type === 'esriFieldTypeOID')?.name;
         let selectedFields = objectIdField ? [objectIdField] : ['*'];
@@ -91,7 +91,7 @@ export default function LebanonDigitalTwin() {
         const response = await fetch(url);
         if (!response.ok) throw new Error('City GIS feature request failed for ' + layer.label);
         const json = await response.json();
-        if (json.error) throw new Error(json.error.message || 'County GIS feature query error');
+        if (json.error) throw new Error(json.error.message || 'City GIS feature query error');
         const normalized = normalizeFeatureCollection(json, {
           id: 'lebanon-' + layer.service + '-layer-' + layer.id,
           label: layer.label,
@@ -288,7 +288,7 @@ export default function LebanonDigitalTwin() {
                   const coordinates = feature.geometry?.coordinates;
                   if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
                   return <CircleMarker key={feature.id || index} center={[coordinates[1], coordinates[0]]} radius={4} pathOptions={{ color: '#fbbf24', weight: 1, fillColor: '#f59e0b', fillOpacity: 0.8 }} eventHandlers={{ click: () => setSelected({ kind: 'address', feature }) }}>
-                    <Popup><div className="text-xs"><strong>{displayAddress(feature.properties)}</strong><br/>County GIS address point<br/><span>Reference data only; not independently surveyed.</span></div></Popup>
+                    <Popup><div className="text-xs"><strong>{displayAddress(feature.properties)}</strong><br/>City GIS address point<br/><span>Reference data only; not independently surveyed.</span></div></Popup>
                   </CircleMarker>;
                 })}
               </MapContainer>
@@ -306,8 +306,8 @@ export default function LebanonDigitalTwin() {
             {loading && <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-amber-300/20 bg-slate-950/90 px-3 py-2 text-[10px] text-amber-200">Loading visible-area geographic records…</div>}
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-3 py-2 text-[10px] text-slate-400">
-            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)}/> County roads</label>}
-            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showAddresses} onChange={e => setShowAddresses(e.target.checked)}/> County address points</label>}
+            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)}/> City roads</label>}
+            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showAddresses} onChange={e => setShowAddresses(e.target.checked)}/> City address points</label>}
             {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showBuildings} onChange={e => setShowBuildings(e.target.checked)}/> OSM building footprints</label>}
             <span className="ml-auto">{viewMode === '3d' ? '3D height source: explicit source tags only' : 'Building fetch: ' + (viewport?.zoom >= MIN_BUILDING_ZOOM ? (buildingLoading ? 'loading' : buildingError ? 'unavailable' : 'zoom-dependent') : 'zoom in to level 15+')}</span>
           </div>
