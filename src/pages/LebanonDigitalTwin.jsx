@@ -1,0 +1,334 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { MapContainer, TileLayer, GeoJSON, CircleMarker, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
+import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, AlertTriangle } from 'lucide-react';
+import {
+  LEBANON_CENTER, LACLEDE_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
+  arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields,
+  buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress,
+} from '../lib/lebanonDigitalTwin';
+import 'leaflet/dist/leaflet.css';
+
+const OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
+const MIN_BUILDING_ZOOM = 15;
+
+function ViewportReporter({ onChange }) {
+  const map = useMapEvents({
+    moveend() { onChange({ bounds: map.getBounds(), zoom: map.getZoom() }); },
+    zoomend() { onChange({ bounds: map.getBounds(), zoom: map.getZoom() }); },
+  });
+  useEffect(() => { onChange({ bounds: map.getBounds(), zoom: map.getZoom() }); }, [map, onChange]);
+  return null;
+}
+
+function FlyTo({ target }) {
+  const map = useMap();
+  useEffect(() => {
+    if (target) map.flyTo(target, Math.max(map.getZoom(), 17), { duration: 0.7 });
+  }, [map, target]);
+  return null;
+}
+
+function StatusPill({ children, tone = 'muted' }) {
+  const tones = {
+    muted: 'border-white/10 bg-white/5 text-slate-300',
+    good: 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300',
+    warn: 'border-amber-400/30 bg-amber-400/10 text-amber-200',
+    bad: 'border-rose-400/30 bg-rose-400/10 text-rose-300',
+  };
+  return <span className={'inline-flex items-center rounded-full border px-2 py-1 text-[10px] tracking-wide ' + tones[tone]}>{children}</span>;
+}
+
+export default function LebanonDigitalTwin() {
+  const [viewport, setViewport] = useState(null);
+  const [roads, setRoads] = useState(null);
+  const [addresses, setAddresses] = useState(null);
+  const [buildings, setBuildings] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [buildingLoading, setBuildingLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [buildingError, setBuildingError] = useState('');
+  const [query, setQuery] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
+  const [flyTarget, setFlyTarget] = useState(null);
+  const [selected, setSelected] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [locationMessage, setLocationMessage] = useState('');
+  const [showRoads, setShowRoads] = useState(true);
+  const [showAddresses, setShowAddresses] = useState(true);
+  const [showBuildings, setShowBuildings] = useState(true);
+  const requestRef = useRef(0);
+  const buildingRequestRef = useRef(0);
+  const lastBuildingFetchRef = useRef(0);
+
+  const reportViewport = useCallback(next => setViewport(next), []);
+
+  const loadCountyLayers = useCallback(async current => {
+    if (!current?.bounds) return;
+    const requestId = ++requestRef.current;
+    setLoading(true);
+    setError('');
+    try {
+      const retrievedAt = new Date().toISOString();
+      const loadLayer = async (layerKey, targetSetter) => {
+        const layer = LACLEDE_GIS.layers[layerKey];
+        const metadataResponse = await fetch(arcgisLayerMetadataUrl(layer.id));
+        if (!metadataResponse.ok) throw new Error('County GIS metadata request failed');
+        const metadata = await metadataResponse.json();
+        if (metadata.error) throw new Error(metadata.error.message || 'County GIS metadata error');
+        const fields = Array.isArray(metadata.fields) ? metadata.fields : [];
+        let selectedFields = ['OBJECTID'];
+        if (layerKey === 'addresses') selectedFields = ['OBJECTID', ...safeAddressFields(fields)];
+        if (layerKey === 'roads') selectedFields = ['OBJECTID', ...safeAddressFields(fields).filter(name => /road|street|name/i.test(name))];
+        const url = arcgisFeatureQueryUrl(layer.id, current.bounds, { outFields: [...new Set(selectedFields)], limit: 1000 });
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('County GIS feature request failed for ' + layer.label);
+        const json = await response.json();
+        if (json.error) throw new Error(json.error.message || 'County GIS feature query error');
+        const normalized = normalizeFeatureCollection(json, {
+          id: 'laclede-layer-' + layer.id,
+          label: layer.label,
+          url: LACLEDE_GIS.serviceUrl + '/' + layer.id,
+        }, retrievedAt);
+        if (requestId === requestRef.current) targetSetter(normalized);
+      };
+      await Promise.all([loadLayer('roads', setRoads), loadLayer('addresses', setAddresses)]);
+      if (requestId === requestRef.current) setLastUpdated(retrievedAt);
+    } catch (cause) {
+      if (requestId === requestRef.current) setError(cause?.message || 'County GIS is unavailable');
+    } finally {
+      if (requestId === requestRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!viewport) return undefined;
+    const timer = setTimeout(() => loadCountyLayers(viewport), 500);
+    return () => clearTimeout(timer);
+  }, [viewport, loadCountyLayers]);
+
+  const loadBuildings = useCallback(async current => {
+    if (!current?.bounds || current.zoom < MIN_BUILDING_ZOOM) {
+      setBuildings(null);
+      setBuildingError('');
+      return;
+    }
+    const now = Date.now();
+    if (now - lastBuildingFetchRef.current < 12000) return;
+    lastBuildingFetchRef.current = now;
+    const requestId = ++buildingRequestRef.current;
+    setBuildingLoading(true);
+    setBuildingError('');
+    try {
+      const bounds = current.bounds;
+      const bbox = [bounds.getSouth(), bounds.getWest(), bounds.getNorth(), bounds.getEast()].join(',');
+      const q = '[out:json][timeout:20];way["building"](' + bbox + ');out body geom;';
+      const response = await fetch(OVERPASS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: q,
+      });
+      if (!response.ok) throw new Error('OpenStreetMap building query unavailable');
+      const json = await response.json();
+      const collection = normalizeOsmBuildings(json);
+      if (requestId === buildingRequestRef.current) setBuildings(collection);
+    } catch (cause) {
+      if (requestId === buildingRequestRef.current) setBuildingError(cause?.message || 'Building footprint data unavailable');
+    } finally {
+      if (requestId === buildingRequestRef.current) setBuildingLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!viewport) return undefined;
+    const timer = setTimeout(() => loadBuildings(viewport), 1600);
+    return () => clearTimeout(timer);
+  }, [viewport, loadBuildings]);
+
+  const searchAddress = async event => {
+    event?.preventDefault();
+    const term = query.trim();
+    if (term.length < 3) {
+      setSearchError('Enter at least three characters.');
+      return;
+    }
+    setSearching(true);
+    setSearchError('');
+    try {
+      const layer = LACLEDE_GIS.layers.addresses;
+      const metadataResponse = await fetch(arcgisLayerMetadataUrl(layer.id));
+      const metadata = await metadataResponse.json();
+      if (!metadataResponse.ok || metadata.error) throw new Error('Address directory is unavailable.');
+      const fields = metadata.fields || [];
+      const where = buildAddressWhereClause(fields, term);
+      if (!where) throw new Error('The county address layer does not expose a searchable address field.');
+      const params = new URLSearchParams({
+        where,
+        outFields: ['OBJECTID', ...safeAddressFields(fields)].join(','),
+        returnGeometry: 'true',
+        outSR: '4326',
+        f: 'geojson',
+        resultRecordCount: '20',
+      });
+      const response = await fetch(LACLEDE_GIS.serviceUrl + '/' + layer.id + '/query?' + params.toString());
+      const result = await response.json();
+      if (!response.ok || result.error) throw new Error(result.error?.message || 'Address search failed.');
+      if (!Array.isArray(result.features) || !result.features.length) throw new Error('No matching county address points were returned.');
+      const feature = result.features[0];
+      const coords = feature.geometry?.coordinates;
+      if (!Array.isArray(coords) || coords.length < 2) throw new Error('The matching address has no usable geographic point.');
+      setFlyTarget([coords[1], coords[0]]);
+      setSelected({ kind: 'address', feature });
+      setAddresses(normalizeFeatureCollection(result, {
+        id: 'laclede-layer-' + layer.id,
+        label: layer.label,
+        url: LACLEDE_GIS.serviceUrl + '/' + layer.id,
+      }));
+    } catch (cause) {
+      setSearchError(cause?.message || 'Address search failed.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const locateMe = () => {
+    if (!navigator.geolocation) {
+      setLocationMessage('Location services are not available in this browser.');
+      return;
+    }
+    setLocationMessage('Requesting device location permission…');
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        setFlyTarget([position.coords.latitude, position.coords.longitude]);
+        setLocationMessage('Device location acquired. Accuracy: ' + Math.round(position.coords.accuracy) + ' m. This is a phone GNSS reading, not survey ground truth.');
+      },
+      cause => setLocationMessage('Location unavailable: ' + (cause.message || 'permission denied')),
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+  };
+
+  const addressFeatures = useMemo(() => addresses?.features || [], [addresses]);
+  const roadFeatures = useMemo(() => roads?.features || [], [roads]);
+  const buildingFeatures = useMemo(() => buildings?.features || [], [buildings]);
+  const roadStyle = useMemo(() => ({ color: '#38bdf8', weight: 2, opacity: 0.72 }), []);
+  const buildingStyle = useMemo(() => ({ color: '#34d399', weight: 1.2, opacity: 0.9, fillColor: '#10b981', fillOpacity: 0.16 }), []);
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="border-b border-emerald-400/15 bg-slate-950/95 px-4 py-3">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link to="/" className="rounded-lg border border-white/10 p-2 text-slate-300 hover:bg-white/5" aria-label="Back to WaveRadar"><ArrowLeft size={17}/></Link>
+            <div>
+              <div className="text-[10px] tracking-[0.24em] text-emerald-300">WAVERADAR / WIS</div>
+              <h1 className="font-display text-sm font-bold tracking-wide sm:text-lg">LEBANON DIGITAL TWIN</h1>
+              <div className="text-[10px] text-slate-500">Laclede County, Missouri · geographic baseline V1</div>
+            </div>
+          </div>
+          <StatusPill tone="warn">RESEARCH / NOT OPERATIONAL</StatusPill>
+        </div>
+      </header>
+
+      <main className="mx-auto grid max-w-[1600px] gap-3 p-3 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <section className="min-w-0 overflow-hidden rounded-xl border border-emerald-400/20 bg-slate-900">
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/10 p-3">
+            <form onSubmit={searchAddress} className="flex min-w-[230px] flex-1 gap-2">
+              <div className="relative flex-1">
+                <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
+                <input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search a Lebanon / Laclede address" className="w-full rounded-lg border border-white/10 bg-slate-950 py-2 pl-9 pr-3 text-xs text-white outline-none focus:border-emerald-400/50"/>
+              </div>
+              <button disabled={searching} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 text-xs text-emerald-200 disabled:opacity-50">{searching ? 'SEARCHING' : 'FIND'}</button>
+            </form>
+            <button onClick={locateMe} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"><LocateFixed size={14}/> MY LOCATION</button>
+            <button onClick={() => viewport && loadCountyLayers(viewport)} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"><RefreshCw size={14}/> REFRESH</button>
+          </div>
+
+          {searchError && <div className="border-b border-amber-400/20 bg-amber-400/5 px-3 py-2 text-xs text-amber-200">{searchError}</div>}
+          {locationMessage && <div className="border-b border-white/10 px-3 py-2 text-[11px] text-slate-400">{locationMessage}</div>}
+
+          <div className="relative h-[68vh] min-h-[440px] w-full">
+            <MapContainer center={LEBANON_CENTER} zoom={14} minZoom={10} maxZoom={19} zoomControl={false} className="h-full w-full" preferCanvas>
+              <TileLayer attribution={OSM_ATTRIBUTION} url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}/>
+              <ZoomControl position="bottomright"/>
+              <ViewportReporter onChange={reportViewport}/>
+              <FlyTo target={flyTarget}/>
+              {showRoads && roads && <GeoJSON data={roads} style={roadStyle}/>}
+              {showBuildings && buildings && <GeoJSON data={buildings} style={buildingStyle} onEachFeature={(feature, layer) => {
+                layer.on({ click: () => setSelected({ kind: 'building', feature }) });
+                layer.bindTooltip(feature.properties?.name || feature.properties?.address || 'Mapped building footprint', { sticky: true });
+              }}/>}
+              {showAddresses && addressFeatures.map((feature, index) => {
+                const coordinates = feature.geometry?.coordinates;
+                if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+                return <CircleMarker key={feature.id || index} center={[coordinates[1], coordinates[0]]} radius={4} pathOptions={{ color: '#fbbf24', weight: 1, fillColor: '#f59e0b', fillOpacity: 0.8 }} eventHandlers={{ click: () => setSelected({ kind: 'address', feature }) }}>
+                  <Popup><div className="text-xs"><strong>{displayAddress(feature.properties)}</strong><br/>County GIS address point<br/><span>Reference data only; not independently surveyed.</span></div></Popup>
+                </CircleMarker>;
+              })}
+            </MapContainer>
+            <div className="pointer-events-none absolute left-3 top-3 z-[500] flex flex-wrap gap-2">
+              <StatusPill tone={loading ? 'warn' : error ? 'bad' : 'good'}>{loading ? 'SYNCING COUNTY GIS' : error ? 'COUNTY GIS UNAVAILABLE' : 'COUNTY GIS CONNECTED'}</StatusPill>
+              <StatusPill>{addressFeatures.length} ADDRESS POINTS</StatusPill>
+              <StatusPill>{roadFeatures.length} ROAD FEATURES</StatusPill>
+              <StatusPill>{buildingFeatures.length} OSM BUILDINGS</StatusPill>
+            </div>
+            {loading && <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-amber-300/20 bg-slate-950/90 px-3 py-2 text-[10px] text-amber-200">Loading visible-area geographic records…</div>}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-3 py-2 text-[10px] text-slate-400">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)}/> County roads</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showAddresses} onChange={e => setShowAddresses(e.target.checked)}/> County address points</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showBuildings} onChange={e => setShowBuildings(e.target.checked)}/> OSM building footprints</label>
+            <span className="ml-auto">Building fetch: {viewport?.zoom >= MIN_BUILDING_ZOOM ? (buildingLoading ? 'loading' : buildingError ? 'unavailable' : 'zoom-dependent') : 'zoom in to level 15+'}</span>
+          </div>
+        </section>
+
+        <aside className="space-y-3">
+          <section className="rounded-xl border border-emerald-400/20 bg-slate-900 p-3">
+            <div className="mb-3 flex items-center gap-2 text-xs font-semibold tracking-widest text-emerald-300"><Layers3 size={15}/> WORLD MODEL STATUS</div>
+            <div className="space-y-3">
+              <div><div className="text-[10px] text-slate-500">GEOGRAPHIC REFERENCE</div><div className="text-sm">Lebanon, Missouri</div><StatusPill tone="good">REAL MAP BASE LAYER</StatusPill></div>
+              <div><div className="text-[10px] text-slate-500">COUNTY ADDRESS / ROAD DATA</div><div className="text-sm">{error ? 'Unavailable' : 'Public GIS reference'}</div><StatusPill tone={error ? 'bad' : 'warn'}>{error ? 'NOT LOADED' : 'NOT INDEPENDENTLY VERIFIED'}</StatusPill></div>
+              <div><div className="text-[10px] text-slate-500">BUILDING GEOMETRY</div><div className="text-sm">{buildingFeatures.length} mapped footprints in view</div><StatusPill tone="warn">OSM COVERAGE INCOMPLETE</StatusPill></div>
+              <div><div className="text-[10px] text-slate-500">BUILDING HEIGHT / INTERIORS</div><div className="text-sm">Unknown unless explicitly mapped or supplied</div><StatusPill tone="warn">NOT ESTABLISHED</StatusPill></div>
+              <div><div className="text-[10px] text-slate-500">SENSORS / LIVE INCIDENTS / PREDICTIONS</div><div className="text-sm">No authorized live feed connected</div><StatusPill>NOT CONNECTED</StatusPill></div>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-widest text-sky-300"><MapPin size={15}/> SELECTED FEATURE</div>
+            {selected ? <div className="space-y-2 text-xs">
+              <div className="font-semibold text-white">{selected.kind === 'building' ? (selected.feature.properties?.name || 'Mapped building footprint') : displayAddress(selected.feature.properties)}</div>
+              <div className="text-slate-400">Feature class: {selected.kind}</div>
+              <div className="text-slate-400">Source: {selected.feature.properties?._twin?.sourceName || 'Laclede County GIS'}</div>
+              <div className="text-slate-500">Evidence class: public reference data; not independently verified.</div>
+            </div> : <div className="text-xs text-slate-500">Select a mapped address or building footprint to inspect its source classification.</div>}
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-widest text-amber-200"><AlertTriangle size={15}/> DATA LIMITATIONS</div>
+            <ul className="list-disc space-y-2 pl-4 text-[11px] leading-relaxed text-slate-400">
+              <li>County GIS and OpenStreetMap coverage may be incomplete or stale.</li>
+              <li>Mapped footprints do not establish building height, floor count, room layout or safe access.</li>
+              <li>Phone GNSS is an observation with reported accuracy, not survey ground truth.</li>
+              <li>No sensor coverage, occupancy, hazard state or emergency route is inferred from map presence.</li>
+              <li>Historical and predicted states are not yet connected to this geographic view.</li>
+            </ul>
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-widest text-slate-300"><Building2 size={15}/> SOURCE REGISTER</div>
+            <a className="block text-xs text-sky-300 underline" href={LACLEDE_GIS.serviceDirectory} target="_blank" rel="noreferrer">Laclede County GIS service</a>
+            <a className="mt-2 block text-xs text-sky-300 underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap attribution and license</a>
+            <div className="mt-3 text-[10px] text-slate-500">Method {TWIN_METHOD_VERSION}</div>
+            <div className="text-[10px] text-slate-500">Last refresh: {lastUpdated ? new Date(lastUpdated).toLocaleTimeString() : 'not yet loaded'}</div>
+            {buildingError && <div className="mt-2 text-[10px] text-amber-200">{buildingError}</div>}
+          </section>
+        </aside>
+      </main>
+      <footer className="mx-auto flex max-w-[1600px] items-center justify-between px-4 pb-4 text-[10px] text-slate-600">
+        <span>WIS geographic twin · V1 baseline · no operational reliance</span>
+        <Link to="/" className="text-emerald-300 hover:underline">Return to WaveRadar</Link>
+      </footer>
+    </div>
+  );
+}
