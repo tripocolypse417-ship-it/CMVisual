@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, GeoJSON, CircleMarker, Popup, ZoomControl, useMap, useMapEvents } from 'react-leaflet';
 import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, AlertTriangle } from 'lucide-react';
+import LebanonBuilding3D from '../components/LebanonBuilding3D';
 import {
   LEBANON_CENTER, LACLEDE_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields,
@@ -55,6 +56,7 @@ export default function LebanonDigitalTwin() {
   const [selected, setSelected] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [locationMessage, setLocationMessage] = useState('');
+  const [viewMode, setViewMode] = useState('map');
   const [showRoads, setShowRoads] = useState(true);
   const [showAddresses, setShowAddresses] = useState(true);
   const [showBuildings, setShowBuildings] = useState(true);
@@ -241,6 +243,8 @@ export default function LebanonDigitalTwin() {
               <button disabled={searching} className="rounded-lg border border-emerald-400/30 bg-emerald-400/10 px-3 text-xs text-emerald-200 disabled:opacity-50">{searching ? 'SEARCHING' : 'FIND'}</button>
             </form>
             <button onClick={locateMe} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"><LocateFixed size={14}/> MY LOCATION</button>
+            <button onClick={() => setViewMode('map')} className={'rounded-lg border px-3 py-2 text-xs ' + (viewMode === 'map' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 text-slate-400')}>2D MAP</button>
+            <button onClick={() => setViewMode('3d')} className={'rounded-lg border px-3 py-2 text-xs ' + (viewMode === '3d' ? 'border-emerald-400/40 bg-emerald-400/10 text-emerald-200' : 'border-white/10 text-slate-400')}>3D MASSING</button>
             <button onClick={() => viewport && loadCountyLayers(viewport)} className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/5"><RefreshCw size={14}/> REFRESH</button>
           </div>
 
@@ -248,24 +252,27 @@ export default function LebanonDigitalTwin() {
           {locationMessage && <div className="border-b border-white/10 px-3 py-2 text-[11px] text-slate-400">{locationMessage}</div>}
 
           <div className="relative h-[68vh] min-h-[440px] w-full">
-            <MapContainer center={LEBANON_CENTER} zoom={14} minZoom={10} maxZoom={19} zoomControl={false} className="h-full w-full" preferCanvas>
-              <TileLayer attribution={OSM_ATTRIBUTION} url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}/>
-              <ZoomControl position="bottomright"/>
-              <ViewportReporter onChange={reportViewport}/>
-              <FlyTo target={flyTarget}/>
-              {showRoads && roads && <GeoJSON data={roads} style={roadStyle}/>}
-              {showBuildings && buildings && <GeoJSON data={buildings} style={buildingStyle} onEachFeature={(feature, layer) => {
-                layer.on({ click: () => setSelected({ kind: 'building', feature }) });
-                layer.bindTooltip(feature.properties?.name || feature.properties?.address || 'Mapped building footprint', { sticky: true });
-              }}/>}
-              {showAddresses && addressFeatures.map((feature, index) => {
-                const coordinates = feature.geometry?.coordinates;
-                if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
-                return <CircleMarker key={feature.id || index} center={[coordinates[1], coordinates[0]]} radius={4} pathOptions={{ color: '#fbbf24', weight: 1, fillColor: '#f59e0b', fillOpacity: 0.8 }} eventHandlers={{ click: () => setSelected({ kind: 'address', feature }) }}>
-                  <Popup><div className="text-xs"><strong>{displayAddress(feature.properties)}</strong><br/>County GIS address point<br/><span>Reference data only; not independently surveyed.</span></div></Popup>
-                </CircleMarker>;
-              })}
-            </MapContainer>
+            {viewMode === 'map' ? (
+              <MapContainer center={LEBANON_CENTER} zoom={14} minZoom={10} maxZoom={19} zoomControl={false} className="h-full w-full" preferCanvas>
+                <TileLayer attribution={OSM_ATTRIBUTION} url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" maxZoom={19}/>
+                <ZoomControl position="bottomright"/>
+                <ViewportReporter onChange={reportViewport}/>
+                <FlyTo target={flyTarget}/>
+                {showRoads && roads && <GeoJSON data={roads} style={roadStyle}/>}
+                {showBuildings && buildings && <GeoJSON data={buildings} style={buildingStyle} onEachFeature={(feature, layer) => {
+                  layer.on({ click: () => setSelected({ kind: 'building', feature }) });
+                  layer.bindTooltip(feature.properties?.name || feature.properties?.address || 'Mapped building footprint', { sticky: true });
+                }}/>}
+                {showAddresses && addressFeatures.map((feature, index) => {
+                  const coordinates = feature.geometry?.coordinates;
+                  if (!Array.isArray(coordinates) || coordinates.length < 2) return null;
+                  return <CircleMarker key={feature.id || index} center={[coordinates[1], coordinates[0]]} radius={4} pathOptions={{ color: '#fbbf24', weight: 1, fillColor: '#f59e0b', fillOpacity: 0.8 }} eventHandlers={{ click: () => setSelected({ kind: 'address', feature }) }}>
+                    <Popup><div className="text-xs"><strong>{displayAddress(feature.properties)}</strong><br/>County GIS address point<br/><span>Reference data only; not independently surveyed.</span></div></Popup>
+                  </CircleMarker>;
+                })}
+              </MapContainer>
+            ) : <LebanonBuilding3D buildings={buildings} />}
+
             <div className="pointer-events-none absolute left-3 top-3 z-[500] flex flex-wrap gap-2">
               <StatusPill tone={loading ? 'warn' : error ? 'bad' : 'good'}>{loading ? 'SYNCING COUNTY GIS' : error ? 'COUNTY GIS UNAVAILABLE' : 'COUNTY GIS CONNECTED'}</StatusPill>
               <StatusPill>{addressFeatures.length} ADDRESS POINTS</StatusPill>
@@ -275,10 +282,10 @@ export default function LebanonDigitalTwin() {
             {loading && <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-lg border border-amber-300/20 bg-slate-950/90 px-3 py-2 text-[10px] text-amber-200">Loading visible-area geographic records…</div>}
           </div>
           <div className="flex flex-wrap items-center gap-3 border-t border-white/10 px-3 py-2 text-[10px] text-slate-400">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)}/> County roads</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showAddresses} onChange={e => setShowAddresses(e.target.checked)}/> County address points</label>
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showBuildings} onChange={e => setShowBuildings(e.target.checked)}/> OSM building footprints</label>
-            <span className="ml-auto">Building fetch: {viewport?.zoom >= MIN_BUILDING_ZOOM ? (buildingLoading ? 'loading' : buildingError ? 'unavailable' : 'zoom-dependent') : 'zoom in to level 15+'}</span>
+            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showRoads} onChange={e => setShowRoads(e.target.checked)}/> County roads</label>}
+            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showAddresses} onChange={e => setShowAddresses(e.target.checked)}/> County address points</label>}
+            {viewMode === 'map' && <label className="flex items-center gap-2"><input type="checkbox" checked={showBuildings} onChange={e => setShowBuildings(e.target.checked)}/> OSM building footprints</label>}
+            <span className="ml-auto">{viewMode === '3d' ? '3D height source: explicit source tags only' : 'Building fetch: ' + (viewport?.zoom >= MIN_BUILDING_ZOOM ? (buildingLoading ? 'loading' : buildingError ? 'unavailable' : 'zoom-dependent') : 'zoom in to level 15+')}</span>
           </div>
         </section>
 
