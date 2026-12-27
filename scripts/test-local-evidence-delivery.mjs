@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { IDBObjectStore } from 'fake-indexeddb';
 import assert from 'node:assert/strict';
-import { appendLocalEvidenceEvent, markLocalEvidenceDelivered, holdLocalEvidence, listPendingLocalEvidenceEvents, listLocalEvidenceEvents, getLocalEvidenceStatus } from '../src/lib/localEvidenceStore.js';
+import { appendLocalEvidenceEvent, markLocalEvidenceDelivered, holdLocalEvidence, listPendingLocalEvidenceEvents, selectUploadablePendingLocalEvidenceEvents, listLocalEvidenceEvents, getLocalEvidenceStatus } from '../src/lib/localEvidenceStore.js';
 import { prepareEnvelope, canonicalEnvelope } from '../src/lib/deliveryReceiptContract.js';
 
 const endpoint = 'https://example.invalid/api/events/device-ingest';
@@ -50,4 +50,19 @@ for (const e of [a,b,c,d]) assert.equal(canonicalEnvelope(restored.find(x => x.s
 assert.equal((await getLocalEvidenceStatus()).quarantined,2);
 assert.equal((await getLocalEvidenceStatus()).pending,0);
 assert.equal((await getLocalEvidenceStatus()).remoteIngestion,'QUARANTINED');
+
+// Regression: more than one page of unscoped originals must not starve a
+// later properly scoped event. Selection scans past the entire ineligible prefix.
+for (let i = 0; i < 105; i++) {
+  const legacy = { event_id: 'legacy-' + i, source: { device_id: 'test-device' },
+    session_id: 'session-not-an-incident', provenance: { evidence_class: 'SIMULATED' }, payload: { i } };
+  await appendLocalEvidenceEvent(legacy, 'legacy-' + i);
+}
+const eligible = event('eligible-after-legacy-prefix');
+await appendLocalEvidenceEvent(eligible, 'eligible-after-legacy-prefix');
+const selection = await selectUploadablePendingLocalEvidenceEvents({ deviceId: 'test-device', limit: 10 });
+assert.deepEqual(selection.uploadable.map(record => record.event.event_id), ['eligible-after-legacy-prefix']);
+assert.equal(selection.scopeHeld, 105);
+assert.deepEqual(selection.identityMismatchKeys, []);
+console.log('PASS: eligible event selected after 105 unscoped pending originals; originals remain unchanged');
 console.log('PASS: simulated IndexedDB transaction rollback, concurrent retry, terminal state and original preservation; not Android storage proof');
