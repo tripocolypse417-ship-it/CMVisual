@@ -98,6 +98,20 @@ await assert.rejects(
 );
 assert.equal(blockedOverpassCalls, 0);
 
+
+let addressQueryFields = '';
+await fetchLebanonCityLayer('addresses', {
+  fetchImpl: async (url) => {
+    addressQueryFields = new URL(url).searchParams.get('outFields');
+    return response({ type: 'FeatureCollection', features: [] });
+  },
+});
+assert.equal(addressQueryFields.includes('OWNADD'), false);
+await assert.rejects(
+  fetchLebanonCityLayer('addresses', { outFields: 'OBJECTID,OWNADD1', fetchImpl: async () => response({ type: 'FeatureCollection', features: [] }) }),
+  /Owner mailing-address fields are excluded/
+);
+
 let pageCalls = 0;
 const pagedFetch = async (url) => {
   const parsed = new URL(url);
