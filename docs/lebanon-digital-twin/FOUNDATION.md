@@ -163,7 +163,7 @@ No gate is passed by this specification alone. No merge, deployment, partner con
 
 ## Preview workspace
 
-The branch adds a separate authenticated `/lebanon-twin` page linked from the WaveRadar home HUD. It is intentionally separate from the local scan/floorplan workspace. Users can load City boundary/roads/safe address points/zoning, Microsoft/Esri footprints, OSM reference footprints, and USGS coverage-index layers on demand. The page performs transient browser reads only; it does not write to the database, cache, or persist source records. It labels the evidence/rights state and exposes the remaining WIS integration gates. This is a reference-layer preview, not the completed temporal/sensor/incident/prediction twin.
+The branch adds a separate authenticated `/lebanon-twin` page linked from the WaveRadar home HUD. It is intentionally separate from the local scan/floorplan workspace. Users can load City boundary/roads/safe address points/zoning, search the loaded address points, select building reference footprints, load OSM reference footprints, and inspect USGS coverage-index layers on demand. The page performs transient browser reads only; it does not write to the database, cache, or persist source records. It labels the evidence/rights state and exposes the remaining WIS integration gates. This is a geographic reference-layer preview, not the completed temporal/sensor/incident/prediction twin.
 
 ## Immediate blockers
 
