@@ -30,6 +30,48 @@ The first verified gap is the absence of an admitted Lebanon municipal boundary/
 - Missouri statewide imagery license reference: https://registry.opendata.aws/mo-gis-imagery/
 - MoDOT 2021 Lebanon city map (transportation context, not a current parcel/building dataset): https://www.modot.org/sites/default/files/documents/CityMap_LEBANON.pdf
 
+## Source verification update (2026-12-28)
+
+### Official City of Lebanon layers located
+
+The City's public ArcGIS web map (item `1bd59c32195a44f98e2af40f09c2bf15`) exposes these read-only query endpoints:
+
+| Layer | Feature layer | Count observed |
+|---|---|---:|
+| Municipal boundary | [COL_RoadsWardsBoundry/1](https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/1) | 1 polygon |
+| Road centerlines | [COL_RoadsWardsBoundry/0](https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/0) | 1,941 |
+| Address points | [EnergovWMP_Map/0](https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/EnergovWMP_Map/FeatureServer/0) | 7,919 |
+| Zoning districts | [Zoning_District/0](https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/Zoning_District/FeatureServer/0) | 216 |
+
+The municipal boundary query returned exactly one polygon in EPSG:4326. The app's web map metadata and feature-layer metadata do not declare a clear reuse license or accessInformation/copyright statement. Therefore these endpoints are **publicly queryable, but reuse rights remain unresolved**. The adapter returns source metadata and explicitly sets `persistence_allowed: false`; do not create permanent copies, offline caches, or redistribute these records until the City confirms terms.
+
+County GIS remains a separate access path. Its viewer/REST service requires login; do not bypass it. The City's public ArcGIS services above are distinct from that restricted county service.
+
+### OpenStreetMap fallback
+
+Nominatim resolves the Lebanon, Missouri administrative boundary to OSM relation `140312`. An Overpass area query against that relation returned **6,939 building ways** at OSM base timestamp `2026-12-28T19:53:20Z`. This is a count of mapped OSM building ways, not a verified physical building count, not a completeness estimate, and not a substitute for the City's official boundary or building records. OSM building ways are used only as unverified reference geometry; ODbL attribution and terms apply.
+
+### USGS 3DEP LiDAR and elevation located
+
+The USGS National Map 3DEP Lidar Point Cloud index returned an intersecting project footprint for Lebanon:
+
+- Project: `MO_FEMA_R7_North_2017_D18`
+- Work unit: `MO_FEMAR7_North_A4_2017`
+- Quality level: **QL2** (nominal pulse spacing approximately 0.7 m)
+- Collection window: 2017-12-01 through 2018-04-24
+- Associated DEM ground-sample distance: **1 m**
+- Point-cloud publication date: 2019-06-09
+- 1-meter DEM index publication date: 2019-06-13
+- Point-cloud product: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_FEMA_R7_North_2017_D18/MO_FEMAR7_North_A4_2017
+- 1-meter DEM product: https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/1m/Projects/MO_FEMAR7_North_A4_2017
+- Metadata: https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/metadata/MO_FEMA_R7_North_2017_D18/MO_FEMAR7_North_A4_2017
+
+This is a major elevation-data lead. The index query confirms an intersecting project footprint, not complete tile coverage or verified per-pixel quality over every part of the municipal polygon. The project is a 2017-era dataset; freshness and vertical datum/accuracy must be checked against its metadata and any newer coverage. USGS 3DEP products are public domain/free of use restrictions per USGS product guidance.
+
+### MSDIS LiDAR check
+
+The queried MSDIS ImageServer catalog candidates returned zero raster catalog records intersecting the Lebanon AOI where spatial query was supported. Two other candidate services did not support that query operation. Do not infer coverage from broad service bounding boxes. USGS 3DEP is the confirmed source lead for the initial elevation layer; continue checking for newer local acquisitions through the USGS index and the City's/county's authorized records.
+
 ## Canonical data model
 
 All layers must be versioned, source-attributed, and independently refreshable.
@@ -87,7 +129,7 @@ No gate is passed by this specification alone. No merge, deployment, partner con
 
 - The authoritative municipal boundary/building-footprint export and data-use terms have not yet been obtained.
 - County GIS viewer access appears restricted; obtain a lawful public export or written permission rather than automating around the login.
-- Exact MSDIS LiDAR service coverage and source quality for Lebanon have not yet been resolved.
+- A USGS 3DEP QL2 LiDAR project and associated 1-meter DEM product are indexed over the Lebanon AOI; tile-level download, coverage, metadata, vertical datum, and accuracy checks remain pending. Queried MSDIS catalog candidates did not confirm coverage.
 - Current WIS map is a local scan workspace, not yet a geographic city twin.
 - Address-to-building joins, building vertical attributes, and operational infrastructure layers remain unavailable.
 
