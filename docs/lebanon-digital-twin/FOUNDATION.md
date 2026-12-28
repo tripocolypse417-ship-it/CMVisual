@@ -180,3 +180,33 @@ The branch adds a separate authenticated `/lebanon-twin` page linked from the Wa
 - MSDIS REST Services: https://msdis.missouri.edu/web-services/
 - Missouri DNR imagery/LiDAR: https://dnr.mo.gov/land-geology/what-were-doing/imagery-light-detection-ranging-lidar
 - MoDOT Lebanon City Map: https://www.modot.org/sites/default/files/documents/CityMap_LEBANON.pdf
+
+
+## Additional source qualification — 2026-12-28
+
+### Missouri statewide 2023/2024 six-inch imagery
+
+MSDIS exposes both cached and dynamic ArcGIS ImageServer services for `Missouri_6inch_Statewide_2023_2024`:
+
+- Dynamic service: https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Dynamic/ImageServer
+- Cached service: https://stateimagery.msdis.missouri.edu/arcgis/rest/services/Missouri_6inch_Statewide_2023_2024_Cached/ImageServer
+- The service metadata reports 0.15 m pixel size and EPSG:26915; the cached service exposes 19 levels of detail.
+- MSDIS identifies the collection as statewide 2023/2024 six-inch imagery. The Missouri imagery collection registry declares CC BY 4.0. Cite MSDIS and retain attribution on every view/export.
+- The service's statewide extent intersects the broad Missouri region, but the exact Lebanon mosaic footprint, local acquisition date, cloud/shadow quality, and per-pixel completeness must be checked through image-service metadata/identify before using it to QA individual buildings.
+- This is a high-value current orthophoto candidate for visual comparison of Microsoft/Esri and OSM footprints. It is imagery, not a building-footprint dataset, elevation model, or proof of occupancy/interior geometry.
+
+Sources:
+- MSDIS service directory: https://stateimagery.msdis.missouri.edu/arcgis/rest/services
+- MSDIS REST service documentation: https://msdis.missouri.edu/web-services/
+- Missouri statewide imagery license registry: https://registry.opendata.aws/mo-gis-imagery/
+- Missouri DNR imagery overview: https://dnr.mo.gov/land-geology/what-were-doing/imagery-light-detection-ranging-lidar
+
+### Missouri GIS disclosure / licensing context
+
+Missouri Revised Statutes §82.1035 states that GIS information generally is not to be withheld unless properly closed, but does not require disclosure in computer-readable/manipulable form absent a license agreement; it also recognizes municipal authority to license GIS use. This is not a legal determination about the specific City ArcGIS endpoints or any particular dataset. It reinforces the existing conservative control: public query access is not treated as a blanket commercial-reuse grant. Obtain written City terms or a suitable license before persistent ingestion, redistribution, or commercial derivative use.
+
+Source: https://revisor.mo.gov/main/OneSection.aspx?section=82.1035
+
+### Next implementation opportunity
+
+Add the CC BY 4.0 MSDIS orthophoto as an optional, attributed visual QA layer in the Lebanon workspace, with explicit acquisition-date/coverage metadata and no local raster caching. Keep the OSM basemap as a fallback. Use the orthophoto to identify footprint mismatches for human review only; do not automatically rewrite source geometry or promote building records to verified status.
