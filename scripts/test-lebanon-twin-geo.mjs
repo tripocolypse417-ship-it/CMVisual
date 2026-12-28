@@ -75,6 +75,8 @@ assert.equal(imported.metadata.boundary_source_id, 'city:COL_RoadsWardsBoundry/1
 assert.equal(imported.features.length, 1);
 assert.equal(imported.features[0].properties.validation_state, 'UNVERIFIED');
 assert.equal(imported.features[0].properties.license, 'ODbL-1.0');
+assert.equal(imported.metadata.persistence_allowed, false);
+assert.equal(imported.metadata.rights_state, 'MIXED_SOURCE_RIGHTS_UNRESOLVED');
 
 let blockedOverpassCalls = 0;
 await assert.rejects(
