@@ -161,6 +161,10 @@ All layers must be versioned, source-attributed, and independently refreshable.
 
 No gate is passed by this specification alone. No merge, deployment, partner contact, data purchase, or restricted-data access is authorized by this change.
 
+## Preview workspace
+
+The branch adds a separate authenticated `/lebanon-twin` page linked from the WaveRadar home HUD. It is intentionally separate from the local scan/floorplan workspace. Users can load City boundary/roads/safe address points/zoning, Microsoft/Esri footprints, OSM reference footprints, and USGS coverage-index layers on demand. The page performs transient browser reads only; it does not write to the database, cache, or persist source records. It labels the evidence/rights state and exposes the remaining WIS integration gates. This is a reference-layer preview, not the completed temporal/sensor/incident/prediction twin.
+
 ## Immediate blockers
 
 - The City boundary, roads, address points, and zoning layers are publicly queryable, but their reuse license/terms are not yet established. The public City map has no building-footprint layer. Microsoft/Esri ODbL footprints are the current free fallback candidate (7,452 features intersect the municipal bounding box), but local geometry and imagery vintage need QA and ODbL obligations need review.
