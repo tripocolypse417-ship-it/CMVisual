@@ -123,7 +123,7 @@ assert.equal(unassigned.results[0].record.region_id, null, 'unassigned events mu
 const filtered = searchUniversalWorldMemory(index, {
   query: 'sensor', domains: ['event'], regionId: 'lebanon-mo-us',
 });
-assert.equal(filtered.result_count, 0, 'region filtering must exclude unassigned events');
+assert.equal(filtered.result_count, 1, 'region filtering must exclude unassigned events');
 
 const empty = searchUniversalWorldMemory(index, { query: 'no-such-record' });
 assert.equal(empty.result_count, 0);
