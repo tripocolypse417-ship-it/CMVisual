@@ -868,6 +868,8 @@ export default function Home() {
           <span className="font-mono text-[9px] text-muted-foreground hidden sm:block">LIVE SENSOR DATA · DEVICE-DEPENDENT RANGE/RESOLUTION</span>
           <Link to="/how-it-works" className="font-mono text-[9px] text-muted-foreground hover:text-primary transition-colors">HOW IT WORKS</Link>
           <span className="w-px h-3 bg-border" />
+          <Link to="/lebanon-twin" className="font-mono text-[9px] text-emerald-400 hover:text-emerald-300 transition-colors">LEBANON TWIN</Link>
+          <span className="w-px h-3 bg-border" />
           <Link to="/about" className="font-mono text-[9px] text-muted-foreground hover:text-primary transition-colors">ABOUT</Link>
           <span className="w-px h-3 bg-border" />
           <Link to="/contact" className="font-mono text-[9px] text-muted-foreground hover:text-primary transition-colors">CONTACT</Link>
