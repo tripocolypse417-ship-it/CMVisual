@@ -6,6 +6,8 @@ import {
   fetchLebanonCityLayer,
   fetchLebanonOfficialBoundary,
   fetchLebanonOsmBuildings,
+  fetchLebanonUsgsLidarCoverage,
+  fetchLebanonUsgsOneMeterDemCoverage,
   isPolygonGeometry,
   pointInPolygonGeometry,
 } from '../src/lib/lebanonTwin/geo.js';
@@ -77,10 +79,16 @@ assert.equal(imported.features[0].properties.license, 'ODbL-1.0');
 let blockedOverpassCalls = 0;
 await assert.rejects(
   fetchLebanonOsmBuildings({
-    fetchImpl: async () => response({
-      type: 'FeatureCollection',
-      features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-92.65, 37.65] }, properties: {} }],
-    }),
+    fetchImpl: async (url) => {
+      if (String(url).includes('/FeatureServer/1/query')) {
+        return response({
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-92.65, 37.65] }, properties: {} }],
+        });
+      }
+      blockedOverpassCalls += 1;
+      return response({ elements: [] });
+    },
     overpassEndpoint: 'https://overpass.test/api/interpreter',
   }),
   /exactly one valid municipal polygon/
@@ -100,5 +108,33 @@ const roads = await fetchLebanonCityLayer('roads', { fetchImpl: pagedFetch, page
 assert.equal(pageCalls, 2);
 assert.equal(roads.features.length, 3);
 assert.equal(roads.metadata.rights_state, 'UNRESOLVED');
+
+
+const lidarIndex = await fetchLebanonUsgsLidarCoverage(square, {
+  fetchImpl: async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname.endsWith('/MapServer/8/query'), true);
+    assert.equal(parsed.searchParams.get('inSR'), '4326');
+    return response({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: square,
+        properties: { project: 'MO_FEMA_R7_North_2017_D18', workunit: 'MO_FEMAR7_North_A4_2017', ql: 'QL 2', dem_gsd_meters: 1 },
+      }],
+    });
+  },
+});
+assert.equal(lidarIndex.features[0].properties.ql, 'QL 2');
+assert.equal(lidarIndex.metadata.rights_state, 'PUBLIC_DOMAIN');
+
+const demIndex = await fetchLebanonUsgsOneMeterDemCoverage(square, {
+  fetchImpl: async (url) => {
+    assert.equal(new URL(url).pathname.endsWith('/MapServer/18/query'), true);
+    return response({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: square, properties: { project: 'MO_FEMA_R7_North_2017_D18' } }] });
+  },
+});
+assert.equal(demIndex.metadata.layer, '1 Meter DEM');
+await assert.rejects(fetchLebanonUsgsLidarCoverage({ type: 'Point', coordinates: [0, 0] }), /valid Lebanon municipal polygon/);
 
 console.log('Lebanon twin geospatial intake tests passed.');
