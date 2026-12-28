@@ -4,7 +4,7 @@ import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
-  ArrowLeft, Building2, MapPinned, Route, Map as MapIcon, Layers3,
+  ArrowLeft, Building2, MapPinned, Map as MapIcon, Layers3,
   Mountain, RefreshCw, ShieldAlert, Database, Eye, EyeOff,
 } from 'lucide-react';
 import {
