@@ -4,6 +4,7 @@ import {
   buildOverpassBuildingQuery,
   centroidOfRing,
   fetchLebanonCityLayer,
+  fetchLebanonMicrosoftBuildingFootprints,
   fetchLebanonOfficialBoundary,
   fetchLebanonOsmBuildings,
   fetchLebanonUsgsLidarCoverage,
@@ -111,6 +112,40 @@ assert.equal(pageCalls, 2);
 assert.equal(roads.features.length, 3);
 assert.equal(roads.metadata.rights_state, 'UNRESOLVED');
 
+
+
+const footprint = (x1, y1, x2, y2, objectId) => ({
+  type: 'Feature',
+  id: objectId,
+  properties: { OBJECTID: objectId, BlockgroupID: '290899999991', StateAbbrev: 'MO' },
+  geometry: { type: 'Polygon', coordinates: [[[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]] },
+});
+let microsoftPages = 0;
+const microsoft = await fetchLebanonMicrosoftBuildingFootprints({
+  boundaryFeatureCollection: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: square, properties: {} }] },
+  pageSize: 2,
+  fetchImpl: async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname.endsWith('/MSBFP2/FeatureServer/0/query'), true);
+    assert.equal(parsed.searchParams.get('outSR'), '4326');
+    const offset = Number(parsed.searchParams.get('resultOffset'));
+    microsoftPages += 1;
+    return response({
+      type: 'FeatureCollection',
+      exceededTransferLimit: offset === 0,
+      features: offset === 0
+        ? [footprint(-92.66,37.64,-92.65,37.65,101), footprint(-92.85,37.64,-92.84,37.65,102)]
+        : [footprint(-92.64,37.66,-92.63,37.67,103)],
+    });
+  },
+});
+assert.equal(microsoftPages, 2);
+assert.equal(microsoft.features.length, 2);
+assert.equal(microsoft.features[0].id, 'microsoft:USBuildingFootprints:101');
+assert.equal(microsoft.features[0].properties.license, 'ODbL-1.0');
+assert.equal(microsoft.features[0].properties.height, null);
+assert.equal(microsoft.metadata.rights_state, 'ODBL_REVIEW_REQUIRED');
+assert.equal(microsoft.metadata.persistence_allowed, false);
 
 const lidarIndex = await fetchLebanonUsgsLidarCoverage(square, {
   fetchImpl: async (url) => {
