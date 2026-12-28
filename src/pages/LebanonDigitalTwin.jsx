@@ -233,8 +233,8 @@ export default function LebanonDigitalTwin() {
                 {layers.boundary && <GeoJSON data={layers.boundary} style={{ color: '#22c55e', weight: 3, fillColor: '#22c55e', fillOpacity: 0.035 }} />}
                 {layers.zoning && <GeoJSON data={layers.zoning} style={{ color: '#a78bfa', weight: 1, fillColor: '#8b5cf6', fillOpacity: 0.10 }} />}
                 {layers.roads && <GeoJSON data={layers.roads} style={{ color: '#38bdf8', weight: 1.5, opacity: 0.85 }} />}
-                {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={{ color: '#fb923c', weight: 0.7, fillColor: '#fb923c', fillOpacity: 0.28 }} onEachFeature={selectBuildingFeature} />}
-                {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={{ color: '#22d3ee', weight: 0.7, fillColor: '#22d3ee', fillOpacity: 0.18 }} onEachFeature={selectBuildingFeature} />}
+                {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#fb923c', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#fb923c', fillOpacity: selectedBuilding?.id === feature.id ? 0.55 : 0.28 })} onEachFeature={selectBuildingFeature} />}
+                {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#22d3ee', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#22d3ee', fillOpacity: selectedBuilding?.id === feature.id ? 0.45 : 0.18 })} onEachFeature={selectBuildingFeature} />}
                 {layers.addresses && <GeoJSON data={layers.addresses} pointToLayer={(_feature, latlng) => L.circleMarker(latlng, { radius: 2, color: '#facc15', weight: 0.7, fillColor: '#facc15', fillOpacity: 0.75 })} onEachFeature={(feature, layer) => layer.on({ click: () => setSelectedAddress(feature) })} />}
                 {selectedAddress && <FlyToFeature feature={selectedAddress} />}
                 {layers.lidar && <GeoJSON data={layers.lidar} style={{ color: '#f87171', weight: 2, dashArray: '5 4', fillOpacity: 0 }} />}
@@ -322,7 +322,9 @@ export default function LebanonDigitalTwin() {
           {selectedBuilding && <section className="rounded-xl border border-orange-400/20 bg-slate-900 p-3 text-[10px]">
             <h2 className="mb-2 text-[10px] font-mono tracking-widest text-orange-200">SELECTED BUILDING REFERENCE</h2>
             <div className="break-all font-mono text-slate-400">{selectedBuilding.properties?.source_id || selectedBuilding.id || 'Source ID unavailable'}</div>
-            <div className="mt-2 text-slate-300">Type: {selectedBuilding.properties?.building_type || selectedBuilding.properties?.building || 'Not supplied'}</div>
+            <div className="mt-2 text-slate-300">Source: {selectedBuilding.properties?.source || 'Not supplied'}</div>
+            <div className="mt-1 text-slate-300">Type: {selectedBuilding.properties?.building_type || selectedBuilding.properties?.building || 'Not supplied'}</div>
+            <div className="mt-1 text-slate-400">License: {selectedBuilding.properties?.license || 'Not supplied'} · State: {selectedBuilding.properties?.validation_state || 'UNVERIFIED'}</div>
             <div className="mt-1 text-slate-400">Height / floors / occupancy: unknown</div>
             <div className="mt-1 text-slate-500">Reference geometry only · not safety-validated</div>
             <button onClick={() => setSelectedBuilding(null)} className="mt-2 text-[9px] text-slate-400 hover:text-white">CLEAR SELECTION</button>
