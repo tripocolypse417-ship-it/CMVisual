@@ -3,9 +3,14 @@ import { readFileSync } from 'node:fs';
 import {
   CITY_GIS, arcgisFeatureQueryUrl, buildAddressWhereClause, normalizeFeature,
   normalizeFeatureCollection, normalizeOsmBuildings, safeAddressFields,
-  safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION,
+  safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION, isCurrentBuildingRequest,
 } from '../src/lib/lebanonDigitalTwin.js';
 import { buildLebanonWorldModelSnapshot } from '../src/lib/lebanonTwinWorldModelAdapter.js';
+
+assert.equal(isCurrentBuildingRequest(4, 4, 16), true);
+assert.equal(isCurrentBuildingRequest(4, 5, 16), false, 'Superseded viewport responses must be discarded.');
+assert.equal(isCurrentBuildingRequest(4, 4, 14), false, 'Responses below the building zoom threshold must be discarded.');
+assert.equal(isCurrentBuildingRequest(4, 4, Number.NaN), false, 'Invalid zoom values must not authorize rendering.');
 
 const bounds = { getWest: () => -92.70, getSouth: () => 37.65, getEast: () => -92.62, getNorth: () => 37.71 };
 const url = new URL(arcgisFeatureQueryUrl('addresses', 0, bounds, { outFields: ['FID', 'Address'], limit: 100 }));
