@@ -220,6 +220,83 @@ export async function fetchLebanonOfficialBoundary(options = {}) {
   };
 }
 
+
+const USGS_3DEP_INDEX = 'https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer';
+
+async function fetchUsgsIndexLayer(layerId, boundaryGeometry, {
+  fetchImpl = globalThis.fetch,
+  now = () => new Date().toISOString(),
+  outFields = '*',
+} = {}) {
+  if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
+  if (!isPolygonGeometry(boundaryGeometry)) throw new TypeError('A valid Lebanon municipal polygon is required.');
+  const bounds = boundsOfGeometry(boundaryGeometry);
+  const url = new URL(`${USGS_3DEP_INDEX}/${layerId}/query`);
+  url.search = new URLSearchParams({
+    where: '1=1',
+    geometry: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
+    geometryType: 'esriGeometryEnvelope',
+    inSR: '4326',
+    spatialRel: 'esriSpatialRelIntersects',
+    outFields,
+    returnGeometry: 'true',
+    outSR: '4326',
+    f: 'geojson',
+  }).toString();
+  const payload = await readJson(
+    await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }),
+    'USGS 3DEP index'
+  );
+  if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
+    throw new Error('USGS 3DEP index did not return a GeoJSON FeatureCollection.');
+  }
+  return {
+    type: 'FeatureCollection',
+    features: payload.features,
+    metadata: {
+      region: 'Lebanon, Missouri, USA',
+      source: 'U.S. Geological Survey 3D Elevation Program',
+      source_url: `${USGS_3DEP_INDEX}/${layerId}`,
+      retrieved_at: now(),
+      query_bounds: bounds,
+      feature_count: payload.features.length,
+      license: 'Public domain',
+      rights_state: 'PUBLIC_DOMAIN',
+      validation_state: 'SOURCE_INDEX_INTERSECTION_CONFIRMED',
+      boundary_source_id: 'city:COL_RoadsWardsBoundry/1:1',
+    },
+  };
+}
+
+/** Return USGS 3DEP lidar point-cloud project footprints intersecting Lebanon. */
+export async function fetchLebanonUsgsLidarCoverage(boundaryGeometry, options = {}) {
+  const result = await fetchUsgsIndexLayer(8, boundaryGeometry, {
+    ...options,
+    outFields: 'workunit,project,ql,collect_start,collect_end,dem_gsd_meters,lpc_pub_date,lpc_link,metadata_link',
+  });
+  return {
+    ...result,
+    metadata: {
+      ...result.metadata,
+      layer: 'Lidar Point Cloud',
+      warning: 'An intersecting project footprint confirms indexed project coverage, not that every tile is present, downloaded, or validated for this exact AOI.',
+    },
+  };
+}
+
+/** Return USGS 3DEP 1-meter DEM project footprints intersecting Lebanon. */
+export async function fetchLebanonUsgsOneMeterDemCoverage(boundaryGeometry, options = {}) {
+  const result = await fetchUsgsIndexLayer(18, boundaryGeometry, options);
+  return {
+    ...result,
+    metadata: {
+      ...result.metadata,
+      layer: '1 Meter DEM',
+      warning: 'An intersecting index footprint is not a substitute for checking individual downloadable raster tiles and their nodata coverage.',
+    },
+  };
+}
+
 function normalizeBuildingWay(element, boundaryGeometry, retrievedAt) {
   if (element?.type !== 'way' || !element.tags?.building || !Array.isArray(element.geometry)) return null;
   const ring = element.geometry.map((point) => [Number(point.lon), Number(point.lat)]);
