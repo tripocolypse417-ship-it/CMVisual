@@ -37,6 +37,9 @@ jobs:
       - name: Test Lebanon temporal evidence bridge
         run: npm run test:lebanon-temporal-evidence-bridge
 
+      - name: Test Universal Memory V1
+        run: npm run test:universal-memory
+
       - name: Check JavaScript and JSX lint
         run: npm run lint
 
