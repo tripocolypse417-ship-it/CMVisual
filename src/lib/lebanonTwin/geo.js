@@ -6,7 +6,7 @@
  */
 export const LEBANON_QUERY = 'Lebanon, Missouri, USA';
 export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
-export const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
+export const OVERPASS_ENDPOINT = 'https://overpass.kumi.systems/api/interpreter';
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
@@ -90,7 +90,12 @@ export function centroidOfRing(ring) {
   return [cx / (3 * twiceArea), cy / (3 * twiceArea)];
 }
 
-export function buildOverpassBuildingQuery(bounds) {
+export function buildOverpassBuildingQuery(bounds, areaId = null) {
+  if (areaId != null) {
+    const id = Number(areaId);
+    if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError('A valid Overpass area ID is required.');
+    return `[out:json][timeout:60];way["building"](area:${id});out meta geom;`;
+  }
   const values = [bounds?.south, bounds?.west, bounds?.north, bounds?.east].map(Number);
   if (!values.every(Number.isFinite) || values[0] >= values[2] || values[1] >= values[3]) {
     throw new TypeError('Valid south, west, north, east bounds are required.');
@@ -158,7 +163,11 @@ export async function fetchLebanonOsmBuildings({
   if (!boundary) throw new Error('No verified Lebanon, Missouri administrative boundary polygon was returned; no building query was run.');
 
   const bounds = boundsOfGeometry(boundary.geojson);
-  const query = buildOverpassBuildingQuery(bounds);
+  if (String(boundary.osm_type || '').toLowerCase() !== 'relation' || !Number.isSafeInteger(Number(boundary.osm_id))) {
+    throw new Error('The resolved municipal boundary has no usable OSM relation ID; no building query was run.');
+  }
+  const areaId = 3600000000 + Number(boundary.osm_id);
+  const query = buildOverpassBuildingQuery(bounds, areaId);
   const overpassResponse = await fetchImpl(overpassEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' },
@@ -181,7 +190,8 @@ export async function fetchLebanonOsmBuildings({
       attribution: OSM_ATTRIBUTION,
       license: 'ODbL-1.0',
       retrieved_at: retrievedAt,
-      boundary_source_id: boundary.osm_id ? `osm:${String(boundary.osm_type || 'relation').toLowerCase()}/${boundary.osm_id}` : null,
+      boundary_source_id: `osm:relation/${boundary.osm_id}`,
+      overpass_area_id: areaId,
       boundary_display_name: boundary.display_name,
       boundary_geometry_type: boundary.geojson.type,
       query_bounds: bounds,
