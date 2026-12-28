@@ -9,7 +9,7 @@ export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 export const OVERPASS_ENDPOINT = 'https://overpass-api.de/api/interpreter';
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
-const finite = (value) => Number.isFinite(Number(value));
+const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const validPosition = (position) =>
   Array.isArray(position) && position.length >= 2 &&
   finite(position[0]) && finite(position[1]) &&
