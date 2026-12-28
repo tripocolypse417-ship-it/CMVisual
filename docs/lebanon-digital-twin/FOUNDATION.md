@@ -16,9 +16,10 @@ The first verified gap is the absence of an admitted Lebanon municipal boundary/
 
 1. **City of Lebanon official maps and records.** The City's Maps page links official maps and a public ArcGIS web map with queryable municipal boundary, road, address-point, and zoning layers. The City layers are accessible for read-only queries, but their reuse license is not declared. The separate county GIS viewer/REST service presents a sign-in/access restriction; do not scrape it or bypass access.
 2. **Missouri Spatial Data Information Service (MSDIS).** Missouri's primary spatial-data clearinghouse provides public vector data, imagery, LiDAR-derived elevation data, and REST services. The 2023/2024 statewide six-inch imagery is publicly served and documented as CC BY 4.0. LiDAR is organized by project/service; coverage and acquisition date must be checked at the Lebanon AOI before use.
-3. **OpenStreetMap (OSM).** Use as a bootstrap/reference source for roads, buildings, and points of interest only when a valid Lebanon municipal boundary polygon is resolved. OSM building completeness and positional quality vary. Preserve ODbL attribution and source/version metadata. OSM is not an authoritative cadastral or building-safety record.
-4. **USGS 3DEP / elevation.** Use only after confirming the exact tile/service footprint, collection date, quality level, vertical datum, and terms for the Lebanon AOI.
-5. **Operational/partner data.** Add only through documented authorization, data-use rights, privacy controls, and source-specific provenance.
+3. **Open building-footprint aggregations.** Microsoft/Esri's U.S. building footprints and Overture's global buildings theme are available under ODbL. They provide broad fallback coverage but include mixed-vintage or ML-derived geometry. Preserve source identity, source date where available, and license obligations; validate locally against current imagery and authoritative records. Overture updates monthly and conflates multiple open sources, but its Lebanon source mix still needs inspection.
+4. **OpenStreetMap (OSM).** Use as an additional bootstrap/reference source for roads, buildings, and points of interest only when a valid Lebanon municipal boundary polygon is resolved. OSM building completeness and positional quality vary. Preserve ODbL attribution and source/version metadata. OSM is not an authoritative cadastral or building-safety record.
+5. **USGS 3DEP / elevation.** Use only after confirming the exact tile/service footprint, collection date, quality level, vertical datum, and terms for the Lebanon AOI.
+6. **Operational/partner data.** Add only through documented authorization, data-use rights, privacy controls, and source-specific provenance.
 
 ## Initial source findings (2026-12-28)
 
@@ -115,7 +116,7 @@ All layers must be versioned, source-attributed, and independently refreshable.
 |---|---|---|---|
 | Administrative AOI | Municipal boundary, county boundary, service area | City/county/state | Source-checked; geometry QA pending |
 | Address & street network | Address points, road centerlines, names, routing attributes | City/county/911/MSDIS; OSM fallback | Source-specific; completeness pending |
-| Building footprints | 2D outlines, stable source IDs, attributes, source date | City/county/MSDIS; OSM fallback | Reference geometry; unverified |
+| Building footprints | 2D outlines, stable source IDs, attributes, source date | City/county/MSDIS; Microsoft/Esri, Overture, OSM fallbacks | Reference geometry; unverified |
 | Building model | Height, floors, roof, entrance, vertical circulation, interior topology | Authoritative plans/records and controlled scans | Unknown until sourced |
 | Terrain & elevation | DEM/DTM/DSM, contours, vertical datum, quality | MSDIS/USGS 3DEP | Coverage pending |
 | Imagery | Orthophoto tiles, capture date, resolution, license | MSDIS | Public service identified; AOI check pending |
