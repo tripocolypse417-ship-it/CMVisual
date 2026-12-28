@@ -80,3 +80,9 @@ The regression suite checks deterministic rebuilds, source references, evidence-
 - Physical accuracy, building completeness, occupancy, hazard truth or operational qualification.
 
 These require separate source, authorization, security and validation gates. This V1 is a local, deterministic integration adapter, not a deployed universal memory service.
+
+## Specialist-agent retrieval adapter
+
+The companion module `src/lib/universalMemoryAgentAdapter.js` provides task-scoped, read-only context from the same index. It requires a stable task ID and a query (or task title/objective), returns source references and trust labels, and explicitly denies memory writes, evidence promotion and operational authority. It does not authenticate workers or execute agents; those controls remain with the owned agent runtime and its signed task/review protocol.
+
+Run `npm run test:universal-memory-agent` for the adapter regression checks.
