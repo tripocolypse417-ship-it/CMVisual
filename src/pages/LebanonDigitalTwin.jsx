@@ -8,7 +8,7 @@ import {
   LEBANON_CENTER, CITY_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields, safeHydrantFields,
   buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress,
-  isCurrentBuildingRequest,
+  isCurrentBuildingRequest, getBuildingFetchDelay,
 } from '../lib/lebanonDigitalTwin';
 import 'leaflet/dist/leaflet.css';
 
@@ -171,7 +171,14 @@ export default function LebanonDigitalTwin() {
       setBuildingError('');
       return undefined;
     }
-    const timer = setTimeout(() => loadBuildings(viewport), 1600);
+    // Never leave footprints from the previous viewport looking current.
+    // If the public Overpass endpoint is rate-limited, queue the latest viewport
+    // for the first safe fetch window instead of silently dropping the request.
+    setBuildings(null);
+    setBuildingLoading(false);
+    setBuildingError('');
+    const delay = getBuildingFetchDelay(lastBuildingFetchRef.current, Date.now());
+    const timer = setTimeout(() => loadBuildings(viewport), delay);
     return () => clearTimeout(timer);
   }, [viewport, loadBuildings]);
 
