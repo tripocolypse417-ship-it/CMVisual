@@ -53,5 +53,17 @@
       "etag": "4143a30fc9448b0f3fc9aaddca3fe098-86",
       "state": "CANDIDATE_NOT_DOWNLOADED"
     }
-  ]
+  ],
+  "point_cloud_inventory": {
+    "manifest_url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/LPC/Projects/MO_FEMA_R7_North_2017_D18/MO_FEMAR7_North_A4_2017/0_file_download_links.txt",
+    "listed_laz_tile_count": 4428,
+    "city_mgrs_100m_range": {
+      "southwest": "15SWB265643",
+      "northeast": "15SWB332745"
+    },
+    "matching_laz_tile_count": 0,
+    "status": "PROJECT_INDEX_INTERSECTS_BUT_CITY_LAS_TILES_NOT_CONFIRMED",
+    "interpretation": "The USGS project-level point-cloud index footprint intersects the Lebanon AOI, but the downloadable LAZ filename inventory contains no tile IDs in the city's computed 100 m MGRS range. Treat actual point-cloud coverage inside Lebanon as unavailable/unverified until source metadata or tile footprints prove otherwise. Do not use this project index polygon alone to claim building-height or roof-surface coverage."
+  },
+  "dem_candidate_interpretation": "The four 1 m DEM tile objects exist in the USGS project bucket, but exact municipal polygon intersection and nodata masks have not been checked. DEM coverage does not establish building-height/roof-surface availability."
 }
