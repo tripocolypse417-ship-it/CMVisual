@@ -13,21 +13,25 @@ export const LEBANON_CITY_LAYERS = Object.freeze({
     title: 'City of Lebanon municipal boundary',
     url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/1',
     sourceId: 'city:COL_RoadsWardsBoundry/1',
+    outFields: 'FID,STATEFP,PLACEFP,NAME,NAMELSAD,CLASSFP,ACRES,SQMI,GlobalID,EditDate',
   },
   roads: {
     title: 'City of Lebanon road centerlines',
     url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/0',
     sourceId: 'city:COL_RoadsWardsBoundry/0',
+    outFields: 'FID,StreetName,StreetType,SufDir,StreetAll,Display_fo,Classified,ONEWAY,SPEED,TLID,GlobalID,EditDate',
   },
   addresses: {
     title: 'City of Lebanon address points',
     url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/EnergovWMP_Map/FeatureServer/0',
     sourceId: 'city:EnergovWMP_Map/0',
+    outFields: 'FID,OBJECTID,PRIM_NUM,SUF_NUM,PRE_DIR,STR_NAM,STR_TYPE,SUF_DIR,UNIT_NAM,UNIT_TYPE,UNIT_NUM,CITY,ST,ZIP5,Address,TsAddress,Comm_Muni,Full_Road_,Type,HouseNumbe,GlobalID',
   },
   zoning: {
     title: 'City of Lebanon zoning districts',
     url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/Zoning_District/FeatureServer/0',
     sourceId: 'city:Zoning_District/0',
+    outFields: 'FID,Name,ZONE_CODE,GlobalID,EditDate',
   },
 });
 
@@ -137,12 +141,16 @@ export async function fetchLebanonCityLayer(layerKey, {
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
   pageSize = 2000,
-  outFields = '*',
+  outFields = null,
   where = '1=1',
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
   const layer = LEBANON_CITY_LAYERS[layerKey];
   if (!layer) throw new TypeError(`Unknown Lebanon city layer: ${layerKey}`);
+  const requestedFields = outFields || layer.outFields;
+  if (layerKey === 'addresses' && requestedFields.split(',').some((field) => /^\\s*OWNADD/i.test(field))) {
+    throw new Error('Owner mailing-address fields are excluded from the WaveRadar city address adapter.');
+  }
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
     throw new TypeError('pageSize must be an integer from 1 to 2000.');
   }
@@ -154,7 +162,7 @@ export async function fetchLebanonCityLayer(layerKey, {
     const url = new URL(`${layer.url}/query`);
     url.search = new URLSearchParams({
       where,
-      outFields,
+      outFields: requestedFields,
       returnGeometry: 'true',
       outSR: '4326',
       f: 'geojson',
@@ -193,6 +201,7 @@ export async function fetchLebanonCityLayer(layerKey, {
       rights_state: 'UNRESOLVED',
       validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED',
       persistence_allowed: false,
+      privacy_state: layerKey === 'addresses' ? 'OWNER_MAILING_ADDRESS_FIELDS_EXCLUDED' : 'NO_PERSONAL_OWNER_MAILING_FIELDS_REQUESTED',
       warning: 'Public query access was verified, but an explicit reuse license was not found. Do not persist, redistribute, or use offline until data terms are confirmed.',
     },
   };
