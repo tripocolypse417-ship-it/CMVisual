@@ -151,7 +151,7 @@ export async function fetchLebanonOsmBuildings({
   const candidates = await boundaryResponse.json();
   const boundary = Array.isArray(candidates) ? candidates.find((candidate) =>
     String(candidate?.display_name || '').toLowerCase().includes('missouri') &&
-    candidate?.class === 'boundary' &&
+    (candidate?.category ?? candidate?.class) === 'boundary' &&
     candidate?.type === 'administrative' &&
     isPolygonGeometry(candidate?.geojson)
   ) : null;
