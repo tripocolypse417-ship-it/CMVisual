@@ -221,6 +221,129 @@ export async function fetchLebanonOfficialBoundary(options = {}) {
 }
 
 
+
+const MICROSOFT_US_BUILDINGS_LAYER = 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/MSBFP2/FeatureServer/0';
+
+function ringArea(ring) {
+  let area = 0;
+  for (let i = 0; i < ring.length - 1; i += 1) {
+    area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
+  }
+  return Math.abs(area / 2);
+}
+
+function outerRingForGeometry(geometry) {
+  if (!isPolygonGeometry(geometry)) return null;
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  return polygons.map((rings) => rings[0]).sort((a, b) => ringArea(b) - ringArea(a))[0] || null;
+}
+
+/**
+ * Query Microsoft's ODbL US building-footprint layer through Esri for the
+ * Lebanon AOI. The service is spatially queried by city bounds, then filtered
+ * by footprint centroid against the official City polygon. The source service
+ * exposes no per-feature capture date or building-height fields.
+ */
+export async function fetchLebanonMicrosoftBuildingFootprints({
+  fetchImpl = globalThis.fetch,
+  now = () => new Date().toISOString(),
+  boundaryFeatureCollection = null,
+  pageSize = 2000,
+} = {}) {
+  if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
+    throw new TypeError('pageSize must be an integer from 1 to 2000.');
+  }
+  const boundary = boundaryFeatureCollection || await fetchLebanonOfficialBoundary({ fetchImpl, now });
+  const boundaryGeometry = boundary?.features?.[0]?.geometry;
+  if (!isPolygonGeometry(boundaryGeometry)) {
+    throw new Error('A valid official Lebanon municipal boundary is required for building-footprint filtering.');
+  }
+
+  const bounds = boundsOfGeometry(boundaryGeometry);
+  const features = [];
+  let offset = 0;
+  let pages = 0;
+  while (true) {
+    const url = new URL(`${MICROSOFT_US_BUILDINGS_LAYER}/query`);
+    url.search = new URLSearchParams({
+      where: '1=1',
+      geometry: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
+      geometryType: 'esriGeometryEnvelope',
+      inSR: '4326',
+      spatialRel: 'esriSpatialRelIntersects',
+      outFields: 'OBJECTID,BlockgroupID,StateAbbrev',
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultOffset: String(offset),
+      resultRecordCount: String(pageSize),
+    }).toString();
+    const payload = await readJson(
+      await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }),
+      'Microsoft US building footprints'
+    );
+    if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
+      throw new Error('Microsoft building service did not return a GeoJSON FeatureCollection.');
+    }
+    for (const feature of payload.features) {
+      const outerRing = outerRingForGeometry(feature.geometry);
+      if (!outerRing) continue;
+      const centroid = centroidOfRing(outerRing);
+      if (!pointInPolygonGeometry(centroid, boundaryGeometry)) continue;
+      const attributes = feature.properties || feature.attributes || {};
+      const sourceId = attributes.OBJECTID ?? feature.id;
+      features.push({
+        ...feature,
+        id: `microsoft:USBuildingFootprints:${sourceId}`,
+        properties: {
+          ...attributes,
+          source_id: `microsoft:USBuildingFootprints:${sourceId}`,
+          source: 'Microsoft US Building Footprints (hosted by Esri)',
+          source_service: MICROSOFT_US_BUILDINGS_LAYER,
+          source_data_last_edit: '2022-04-13',
+          source_image_vintage: 'UNKNOWN_FOR_THIS_FEATURE; DATASET VINTAGE IS MIXED',
+          license: 'ODbL-1.0',
+          attribution: 'Microsoft; hosted by Esri',
+          evidence_class: 'REFERENCE_DATA',
+          validation_state: 'UNVERIFIED',
+          height: null,
+          floor_count: null,
+          occupancy: null,
+          spatial_filter: 'CENTROID_WITHIN_OFFICIAL_CITY_BOUNDARY',
+        },
+      });
+    }
+    pages += 1;
+    if (payload.exceededTransferLimit !== true && payload.features.length < pageSize) break;
+    if (payload.features.length === 0) break;
+    offset += payload.features.length;
+    if (offset > 100000) throw new Error('Microsoft building query exceeded the 100,000-feature safety limit.');
+  }
+
+  return {
+    type: 'FeatureCollection',
+    features,
+    metadata: {
+      region: 'Lebanon, Missouri, USA',
+      source: 'Microsoft US Building Footprints, hosted by Esri',
+      source_url: MICROSOFT_US_BUILDINGS_LAYER,
+      retrieved_at: now(),
+      source_data_last_edit: '2022-04-13',
+      source_image_vintage: 'MIXED; THIS FEATURE SERVICE DOES NOT EXPOSE PER-FOOTPRINT CAPTURE DATES',
+      license: 'ODbL-1.0',
+      attribution: 'Microsoft; hosted by Esri',
+      rights_state: 'ODBL_REVIEW_REQUIRED',
+      persistence_allowed: false,
+      query_bounds: bounds,
+      page_count: pages,
+      feature_count: features.length,
+      validation_state: 'UNVERIFIED',
+      warning: 'Computer-generated footprints from mixed-vintage imagery. The hosted feature layer exposes no per-feature imagery date, height, floors, occupancy, or use. Validate geometry against current orthophotography and independent sources before operational use.',
+    },
+  };
+}
+
 const USGS_3DEP_INDEX = 'https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer';
 
 async function fetchUsgsIndexLayer(layerId, boundaryGeometry, {
