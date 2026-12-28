@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -30,6 +30,33 @@ function FitToBoundary({ data }) {
   return null;
 }
 
+
+function formatAddress(properties = {}) {
+  const direct = properties.Address || properties.TsAddress;
+  if (direct) return String(direct);
+  return [
+    properties.PRIM_NUM, properties.SUF_NUM, properties.PRE_DIR,
+    properties.STR_NAM, properties.STR_TYPE, properties.SUF_DIR,
+    properties.UNIT_TYPE, properties.UNIT_NUM, properties.CITY,
+    properties.ST, properties.ZIP5,
+  ].filter((part) => part != null && String(part).trim()).join(' ');
+}
+
+function FlyToFeature({ feature }) {
+  const map = useMap();
+  React.useEffect(() => {
+    if (!feature?.geometry) return;
+    if (feature.geometry.type === 'Point') {
+      const [longitude, latitude] = feature.geometry.coordinates;
+      map.flyTo([latitude, longitude], 17, { duration: 0.8 });
+      return;
+    }
+    const bounds = L.geoJSON(feature).getBounds();
+    if (bounds.isValid()) map.flyToBounds(bounds.pad(0.5), { maxZoom: 18, duration: 0.8 });
+  }, [feature, map]);
+  return null;
+}
+
 function countOf(data) {
   return Number(data?.metadata?.feature_count ?? data?.features?.length ?? 0);
 }
@@ -53,6 +80,15 @@ export default function LebanonDigitalTwin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [basemapVisible, setBasemapVisible] = useState(true);
+  const [addressSearch, setAddressSearch] = useState('');
+  const [selectedAddress, setSelectedAddress] = useState(null);
+  const [selectedBuilding, setSelectedBuilding] = useState(null);
+  const addressMatches = useMemo(() => {
+    const query = addressSearch.trim().toLowerCase();
+    if (query.length < 2 || !layers.addresses?.features) return [];
+    return layers.addresses.features.filter((feature) => formatAddress(feature.properties).toLowerCase().includes(query)).slice(0, 8);
+  }, [addressSearch, layers.addresses]);
+  const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
   const loadCityBase = async () => {
     if (loading) return;
@@ -197,9 +233,10 @@ export default function LebanonDigitalTwin() {
                 {layers.boundary && <GeoJSON data={layers.boundary} style={{ color: '#22c55e', weight: 3, fillColor: '#22c55e', fillOpacity: 0.035 }} />}
                 {layers.zoning && <GeoJSON data={layers.zoning} style={{ color: '#a78bfa', weight: 1, fillColor: '#8b5cf6', fillOpacity: 0.10 }} />}
                 {layers.roads && <GeoJSON data={layers.roads} style={{ color: '#38bdf8', weight: 1.5, opacity: 0.85 }} />}
-                {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={{ color: '#fb923c', weight: 0.7, fillColor: '#fb923c', fillOpacity: 0.28 }} />}
-                {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={{ color: '#22d3ee', weight: 0.7, fillColor: '#22d3ee', fillOpacity: 0.18 }} />}
-                {layers.addresses && <GeoJSON data={layers.addresses} pointToLayer={(_feature, latlng) => L.circleMarker(latlng, { radius: 2, color: '#facc15', weight: 0.7, fillColor: '#facc15', fillOpacity: 0.75 })} />}
+                {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={{ color: '#fb923c', weight: 0.7, fillColor: '#fb923c', fillOpacity: 0.28 }} onEachFeature={selectBuildingFeature} />}
+                {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={{ color: '#22d3ee', weight: 0.7, fillColor: '#22d3ee', fillOpacity: 0.18 }} onEachFeature={selectBuildingFeature} />}
+                {layers.addresses && <GeoJSON data={layers.addresses} pointToLayer={(_feature, latlng) => L.circleMarker(latlng, { radius: 2, color: '#facc15', weight: 0.7, fillColor: '#facc15', fillOpacity: 0.75 })} onEachFeature={(feature, layer) => layer.on({ click: () => setSelectedAddress(feature) })} />}
+                {selectedAddress && <FlyToFeature feature={selectedAddress} />}
                 {layers.lidar && <GeoJSON data={layers.lidar} style={{ color: '#f87171', weight: 2, dashArray: '5 4', fillOpacity: 0 }} />}
                 {layers.dem && <GeoJSON data={layers.dem} style={{ color: '#fbbf24', weight: 1.5, dashArray: '2 4', fillOpacity: 0 }} />}
                 {layers.boundary && <FitToBoundary data={layers.boundary} />}
@@ -220,6 +257,33 @@ export default function LebanonDigitalTwin() {
         </section>
 
         <aside className="space-y-3">
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <h2 className="mb-2 flex items-center gap-2 text-[10px] font-mono tracking-widest text-slate-300">
+              <MapPinned className="h-3.5 w-3.5 text-yellow-300" /> ADDRESS LOOKUP
+            </h2>
+            <input
+              value={addressSearch}
+              onChange={(event) => setAddressSearch(event.target.value)}
+              disabled={!layers.addresses}
+              placeholder={layers.addresses ? 'Search loaded city addresses…' : 'Load City Base to enable search'}
+              className="w-full rounded-lg border border-white/10 bg-black/30 px-3 py-2 text-xs text-white outline-none placeholder:text-slate-600 focus:border-emerald-400/40 disabled:opacity-50"
+            />
+            {addressMatches.length > 0 && <div className="mt-2 max-h-48 space-y-1 overflow-y-auto">
+              {addressMatches.map((feature, index) => (
+                <button key={feature.id ?? feature.properties?.OBJECTID ?? index} onClick={() => setSelectedAddress(feature)} className="w-full rounded-md px-2 py-2 text-left text-[10px] text-slate-300 hover:bg-white/5">
+                  <span className="block">{formatAddress(feature.properties)}</span>
+                  <span className="mt-0.5 block font-mono text-[9px] text-slate-600">CITY SOURCE · ADDRESS POINT</span>
+                </button>
+              ))}
+            </div>}
+            {addressSearch.trim().length >= 2 && layers.addresses && addressMatches.length === 0 && <p className="mt-2 text-[10px] text-slate-500">No match in the loaded address points.</p>}
+            {selectedAddress && <div className="mt-2 rounded-md border border-yellow-400/20 bg-yellow-400/5 p-2 text-[10px] text-yellow-100/80">
+              <div className="font-mono text-[9px] text-yellow-300">SELECTED ADDRESS</div>
+              <div className="mt-1">{formatAddress(selectedAddress.properties)}</div>
+              <button onClick={() => setSelectedAddress(null)} className="mt-2 text-[9px] text-slate-400 hover:text-white">CLEAR SELECTION</button>
+            </div>}
+          </section>
+
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
             <h2 className="mb-3 flex items-center gap-2 text-[10px] font-mono tracking-widest text-slate-300">
               <Layers3 className="h-3.5 w-3.5 text-emerald-400" /> SOURCE LAYERS
@@ -254,6 +318,15 @@ export default function LebanonDigitalTwin() {
             <LayerStatus label="3DEP 1 m DEM index" data={layers.dem} tone="text-yellow-300" />
             {!hasAnyLayer && <p className="py-2 text-[10px] text-slate-500">No source layers loaded. Choose a source action above.</p>}
           </section>
+
+          {selectedBuilding && <section className="rounded-xl border border-orange-400/20 bg-slate-900 p-3 text-[10px]">
+            <h2 className="mb-2 text-[10px] font-mono tracking-widest text-orange-200">SELECTED BUILDING REFERENCE</h2>
+            <div className="break-all font-mono text-slate-400">{selectedBuilding.properties?.source_id || selectedBuilding.id || 'Source ID unavailable'}</div>
+            <div className="mt-2 text-slate-300">Type: {selectedBuilding.properties?.building_type || selectedBuilding.properties?.building || 'Not supplied'}</div>
+            <div className="mt-1 text-slate-400">Height / floors / occupancy: unknown</div>
+            <div className="mt-1 text-slate-500">Reference geometry only · not safety-validated</div>
+            <button onClick={() => setSelectedBuilding(null)} className="mt-2 text-[9px] text-slate-400 hover:text-white">CLEAR SELECTION</button>
+          </section>}
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
             <h2 className="mb-2 text-[10px] font-mono tracking-widest text-slate-300">WIS INTEGRATION STATUS</h2>
