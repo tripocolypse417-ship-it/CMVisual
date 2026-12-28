@@ -160,3 +160,10 @@ export function isCurrentBuildingRequest(requestId, currentRequestId, zoom, minZ
     && Number.isFinite(minZoom)
     && zoom >= minZoom;
 }
+
+/** Debounce viewport changes while respecting the Overpass request interval. */
+export function getBuildingFetchDelay(lastFetchAt, now, minIntervalMs = 12000, debounceMs = 1600) {
+  if (![lastFetchAt, now, minIntervalMs, debounceMs].every(Number.isFinite)) return debounceMs;
+  const remaining = Math.max(0, minIntervalMs - Math.max(0, now - lastFetchAt));
+  return Math.max(debounceMs, remaining + (remaining > 0 ? 25 : 0));
+}
