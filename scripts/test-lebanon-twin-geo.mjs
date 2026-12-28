@@ -19,6 +19,8 @@ assert.equal(pointInPolygonGeometry([-92.65, 37.65], square), true);
 assert.equal(pointInPolygonGeometry([-92.8, 37.65], square), false);
 assert.deepEqual(centroidOfRing(square.coordinates[0]).map((v) => Number(v.toFixed(4))), [-92.65, 37.65]);
 assert.match(buildOverpassBuildingQuery(boundsOfGeometry(square)), /way\["building"\]/);
+assert.match(buildOverpassBuildingQuery(boundsOfGeometry(square), 3600140312), /area:3600140312/);
+assert.throws(() => buildOverpassBuildingQuery(boundsOfGeometry(square), -1), /Overpass area ID/);
 assert.throws(() => buildOverpassBuildingQuery({ south: 1, west: 2, north: 0, east: 3 }), /Valid south/);
 
 console.log('Lebanon twin geospatial intake tests passed.');
@@ -41,6 +43,7 @@ const mockFetch = async (url, options = {}) => {
   }
   overpassCalls += 1;
   assert.equal(options.method, 'POST');
+  assert.match(decodeURIComponent(options.body), /area:3600140312/);
   return {
     ok: true,
     json: async () => ({
