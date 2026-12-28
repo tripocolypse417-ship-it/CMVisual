@@ -56,6 +56,30 @@ The municipal boundary query returned exactly one polygon in EPSG:4326. The app'
 
 County GIS remains a separate access path. Its viewer/REST service requires login; do not bypass it. The City's public ArcGIS services above are distinct from that restricted county service.
 
+### Microsoft building footprints candidate
+
+A second, stronger footprint source is available through Esri's public hosted feature service for Microsoft's U.S. building-footprint dataset:
+
+- Feature service: https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/MSBFP2/FeatureServer/0
+- Esri item: https://www.arcgis.com/home/item.html?id=bb69f10baf334d4c935a0fb23d758f38
+- License: ODbL 1.0 (explicitly declared in the item metadata)
+- Service geometry: polygon; spatial query and pagination supported; maximum 2,000 features per page.
+- Query against the Lebanon city bounding box returned **7,452 intersecting footprint features**. This is a bounding-box count, not the final municipal-boundary count; the branch adapter applies centroid-in-official-boundary filtering.
+- The Missouri source archive lists 3,190,076 footprints (840.28 MiB uncompressed). The hosted feature layer's data edit timestamp is 2022-04-13 and exposes only OBJECTID, BlockgroupID, StateAbbrev and geometry; no per-feature imagery date, height, floor count, occupancy, or use.
+- Microsoft states that the national dataset has mixed imagery vintage; areas outside the highlighted 2019–2020 refresh region average approximately 2012. Whether Lebanon is within the refresh region is not established. The repository was archived on 2026-10-08.
+
+This is the best current free footprint candidate for the city, but not an authoritative municipal inventory. Use as ODbL reference geometry, compare with OSM and current orthophotography, preserve source IDs, and do not infer building height or occupancy. ODbL obligations require a deliberate license decision before persisting or distributing a derived database. The adapter therefore sets `persistence_allowed: false` pending review.
+
+### Overture Maps cross-check candidate
+
+Overture Maps publishes monthly, cloud-native GeoParquet building and building-part data with global coverage. Its buildings theme combines OSM with compatible community/authoritative sources and ML-derived footprints; the buildings theme is ODbL because it includes OSM-derived data. It is a useful independent cross-check and may provide source-level attribution or 3D attributes for some buildings, but coverage and attribute provenance must be inspected for Lebanon before admission. No Overture data has been queried or downloaded in this work.
+
+References:
+- Microsoft U.S. building footprints README: https://github.com/microsoft/USBuildingFootprints
+- Microsoft/Esri hosted feature layer: https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/MSBFP2/FeatureServer/0
+- Overture buildings guide: https://docs.overturemaps.org/guides/buildings/
+- Overture attribution/licensing: https://docs.overturemaps.org/attribution/
+
 ### OpenStreetMap fallback
 
 Nominatim resolves the Lebanon, Missouri administrative boundary to OSM relation `140312`. An Overpass area query against that relation returned **6,939 building ways** at OSM base timestamp `2026-12-28T19:53:20Z`. This is a count of mapped OSM building ways, not a verified physical building count, not a completeness estimate, and not a substitute for the City's official boundary or building records. OSM building ways are used only as unverified reference geometry; ODbL attribution and terms apply.
