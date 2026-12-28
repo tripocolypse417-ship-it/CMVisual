@@ -257,11 +257,11 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
   boundaryFeatureCollection = null,
-  pageSize = 2000,
+  batchSize = 1000,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
-    throw new TypeError('pageSize must be an integer from 1 to 2000.');
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000) {
+    throw new TypeError('batchSize must be an integer from 1 to 1000.');
   }
   const boundary = boundaryFeatureCollection || await fetchLebanonOfficialBoundary({ fetchImpl, now });
   const boundaryGeometry = boundary?.features?.[0]?.geometry;
@@ -270,27 +270,46 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
   }
 
   const bounds = boundsOfGeometry(boundaryGeometry);
+  const idUrl = new URL(`${MICROSOFT_US_BUILDINGS_LAYER}/query`);
+  idUrl.search = new URLSearchParams({
+    where: '1=1',
+    geometry: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
+    geometryType: 'esriGeometryEnvelope',
+    inSR: '4326',
+    spatialRel: 'esriSpatialRelIntersects',
+    returnIdsOnly: 'true',
+    f: 'pjson',
+  }).toString();
+  const idPayload = await readJson(
+    await fetchImpl(idUrl.toString(), { headers: { Accept: 'application/json' } }),
+    'Microsoft building footprint ID query'
+  );
+  if (!Array.isArray(idPayload.objectIds)) {
+    throw new Error('Microsoft building service did not return an objectIds array.');
+  }
+
+  const selectedIds = idPayload.objectIds;
   const features = [];
-  let offset = 0;
   let pages = 0;
-  while (true) {
-    const url = new URL(`${MICROSOFT_US_BUILDINGS_LAYER}/query`);
-    url.search = new URLSearchParams({
-      where: '1=1',
-      geometry: [bounds.west, bounds.south, bounds.east, bounds.north].join(','),
-      geometryType: 'esriGeometryEnvelope',
-      inSR: '4326',
-      spatialRel: 'esriSpatialRelIntersects',
+  for (let offset = 0; offset < selectedIds.length; offset += batchSize) {
+    const batch = selectedIds.slice(offset, offset + batchSize);
+    const body = new URLSearchParams({
+      objectIds: batch.join(','),
       outFields: 'OBJECTID,BlockgroupID,StateAbbrev',
       returnGeometry: 'true',
       outSR: '4326',
       f: 'geojson',
-      resultOffset: String(offset),
-      resultRecordCount: String(pageSize),
     }).toString();
     const payload = await readJson(
-      await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }),
-      'Microsoft US building footprints'
+      await fetchImpl(`${MICROSOFT_US_BUILDINGS_LAYER}/query`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+          Accept: 'application/geo+json, application/json',
+        },
+        body,
+      }),
+      'Microsoft building footprint geometry batch'
     );
     if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
       throw new Error('Microsoft building service did not return a GeoJSON FeatureCollection.');
@@ -325,10 +344,6 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
       });
     }
     pages += 1;
-    if (payload.exceededTransferLimit !== true && payload.features.length < pageSize) break;
-    if (payload.features.length === 0) break;
-    offset += payload.features.length;
-    if (offset > 100000) throw new Error('Microsoft building query exceeded the 100,000-feature safety limit.');
   }
 
   return {
@@ -346,6 +361,7 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
       rights_state: 'ODBL_REVIEW_REQUIRED',
       persistence_allowed: false,
       query_bounds: bounds,
+      selected_object_id_count: selectedIds.length,
       page_count: pages,
       feature_count: features.length,
       validation_state: 'UNVERIFIED',
