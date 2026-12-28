@@ -1,0 +1,22 @@
+name: Lebanon digital twin geospatial intake
+on:
+  pull_request:
+    paths:
+      - "src/lib/lebanonTwin/**"
+      - "scripts/test-lebanon-twin-geo.mjs"
+      - ".github/workflows/lebanon-twin-geo.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geospatial-intake-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Run deterministic geospatial intake tests
+        run: node scripts/test-lebanon-twin-geo.mjs
