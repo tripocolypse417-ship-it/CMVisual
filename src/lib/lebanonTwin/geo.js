@@ -148,7 +148,7 @@ export async function fetchLebanonCityLayer(layerKey, {
   const layer = LEBANON_CITY_LAYERS[layerKey];
   if (!layer) throw new TypeError(`Unknown Lebanon city layer: ${layerKey}`);
   const requestedFields = outFields || layer.outFields;
-  if (layerKey === 'addresses' && requestedFields.split(',').some((field) => /^\\s*OWNADD/i.test(field))) {
+  if (layerKey === 'addresses' && requestedFields.split(',').some((field) => /^\s*OWNADD/i.test(field))) {
     throw new Error('Owner mailing-address fields are excluded from the WaveRadar city address adapter.');
   }
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
