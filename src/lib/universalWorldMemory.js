@@ -324,7 +324,7 @@ export function searchUniversalWorldMemory(index, {
       ...(record.source_refs || []).flatMap(ref => Object.values(ref || {}).filter(value => typeof value === 'string')),
     ].join(' '));
     const tokenSet = new Set(haystack);
-    const matchedTerms = terms.filter(term => tokenSet.has(term));
+    const matchedTerms = terms.filter(term => [...tokenSet].some(token => token === term || token.startsWith(term)));
     if (terms.length && matchedTerms.length === 0) continue;
     matches.push({
       record,
