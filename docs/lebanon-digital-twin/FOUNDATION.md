@@ -56,6 +56,8 @@ The municipal boundary query returned exactly one polygon in EPSG:4326. The app'
 
 County GIS remains a separate access path. Its viewer/REST service requires login; do not bypass it. The City's public ArcGIS services above are distinct from that restricted county service.
 
+**Address privacy:** the City's address-point schema also exposes owner mailing-address fields (`OWNADD1`, `OWNADD2`, `OWNADDCITY`, `OWNADDST`, `OWNADDZIP`). The adapter explicitly excludes all `OWNADD*` fields and blocks callers from requesting them. It fetches only situs address/location fields needed for navigation; no owner mailing addresses are required for the twin.
+
 ### Microsoft building footprints candidate
 
 A second, stronger footprint source is available through Esri's public hosted feature service for Microsoft's U.S. building-footprint dataset:
@@ -160,7 +162,7 @@ No gate is passed by this specification alone. No merge, deployment, partner con
 
 ## Immediate blockers
 
-- The City boundary, roads, address points, and zoning layers are publicly queryable, but their reuse license/terms are not yet established; building footprints are not present in the public City web map. Obtain written terms and a building-footprint source.
+- The City boundary, roads, address points, and zoning layers are publicly queryable, but their reuse license/terms are not yet established. The public City map has no building-footprint layer. Microsoft/Esri ODbL footprints are the current free fallback candidate (7,452 features intersect the municipal bounding box), but local geometry and imagery vintage need QA and ODbL obligations need review.
 - County GIS viewer access appears restricted; obtain a lawful public export or written permission rather than automating around the login.
 - A USGS 3DEP QL2 project footprint and associated 1-meter DEM product intersect the Lebanon AOI at index level. Four 10-km 1-meter DEM tile candidates (x52y416, x52y417, x53y416, x53y417) were identified; exact polygon intersection and nodata coverage remain pending. The 4,428-file LAZ manifest has no tile IDs in Lebanon's computed 100 m MGRS range, so actual point-cloud coverage is not established. Queried MSDIS catalog candidates did not confirm coverage.
 - Current WIS map is a local scan workspace, not yet a geographic city twin.
