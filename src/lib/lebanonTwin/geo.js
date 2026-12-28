@@ -301,6 +301,7 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
           source_id: `microsoft:USBuildingFootprints:${sourceId}`,
           source: 'Microsoft US Building Footprints (hosted by Esri)',
           source_service: MICROSOFT_US_BUILDINGS_LAYER,
+          boundary_source_id: 'city:COL_RoadsWardsBoundry/1:1',
           source_data_last_edit: '2022-04-13',
           source_image_vintage: 'UNKNOWN_FOR_THIS_FEATURE; DATASET VINTAGE IS MIXED',
           license: 'ODbL-1.0',
@@ -434,6 +435,7 @@ function normalizeBuildingWay(element, boundaryGeometry, retrievedAt) {
     properties: {
       source_id: `osm:way/${element.id}`,
       source: 'OpenStreetMap',
+      boundary_source_id: 'city:COL_RoadsWardsBoundry/1:1',
       source_version: element.version ?? null,
       source_timestamp: element.timestamp ?? null,
       retrieved_at: retrievedAt,
