@@ -521,6 +521,9 @@ export async function fetchLebanonOsmBuildings({
       boundary_source_id: 'city:COL_RoadsWardsBoundry/1:1',
       query_bounds: bounds,
       feature_count: features.length,
+      rights_state: 'MIXED_SOURCE_RIGHTS_UNRESOLVED',
+      persistence_allowed: false,
+      validation_state: 'UNVERIFIED_REFERENCE_GEOMETRY',
       coverage_warning: 'OSM building completeness and positional accuracy are not guaranteed. These footprints are unverified reference geometry, not authoritative parcel, occupancy, floorplan, or life-safety data.',
     },
   };
