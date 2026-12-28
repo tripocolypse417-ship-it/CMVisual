@@ -1,20 +1,42 @@
 /**
  * Lebanon, Missouri digital-twin geospatial intake primitives.
  *
- * OSM is a reference-data bootstrap, not an authoritative parcel/building
- * source. Every returned footprint is explicitly marked UNVERIFIED.
+ * Official City of Lebanon ArcGIS layers are the preferred municipal source.
+ * OSM building footprints are a fallback reference dataset and remain
+ * explicitly UNVERIFIED until source completeness and positional quality
+ * have been assessed.
  */
-export const LEBANON_QUERY = 'Lebanon, Missouri, USA';
-export const NOMINATIM_ENDPOINT = 'https://nominatim.openstreetmap.org/search';
 export const OVERPASS_ENDPOINT = 'https://overpass.kumi.systems/api/interpreter';
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
+export const LEBANON_CITY_LAYERS = Object.freeze({
+  boundary: {
+    title: 'City of Lebanon municipal boundary',
+    url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/1',
+    sourceId: 'city:COL_RoadsWardsBoundry/1',
+  },
+  roads: {
+    title: 'City of Lebanon road centerlines',
+    url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/0',
+    sourceId: 'city:COL_RoadsWardsBoundry/0',
+  },
+  addresses: {
+    title: 'City of Lebanon address points',
+    url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/EnergovWMP_Map/FeatureServer/0',
+    sourceId: 'city:EnergovWMP_Map/0',
+  },
+  zoning: {
+    title: 'City of Lebanon zoning districts',
+    url: 'https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/Zoning_District/FeatureServer/0',
+    sourceId: 'city:Zoning_District/0',
+  },
+});
 
 const finite = (value) => typeof value === 'number' && Number.isFinite(value);
 const validPosition = (position) =>
   Array.isArray(position) && position.length >= 2 &&
   finite(position[0]) && finite(position[1]) &&
-  Number(position[0]) >= -180 && Number(position[0]) <= 180 &&
-  Number(position[1]) >= -90 && Number(position[1]) <= 90;
+  position[0] >= -180 && position[0] <= 180 &&
+  position[1] >= -90 && position[1] <= 90;
 
 export function isPolygonGeometry(geometry) {
   if (!geometry || !['Polygon', 'MultiPolygon'].includes(geometry.type)) return false;
@@ -42,8 +64,8 @@ export function boundsOfGeometry(geometry) {
     for (const child of coordinates) visit(child);
   };
   visit(geometry.coordinates);
-  const xs = positions.map((p) => Number(p[0]));
-  const ys = positions.map((p) => Number(p[1]));
+  const xs = positions.map((p) => p[0]);
+  const ys = positions.map((p) => p[1]);
   return { west: Math.min(...xs), south: Math.min(...ys), east: Math.max(...xs), north: Math.max(...ys) };
 }
 
@@ -90,18 +112,112 @@ export function centroidOfRing(ring) {
   return [cx / (3 * twiceArea), cy / (3 * twiceArea)];
 }
 
-export function buildOverpassBuildingQuery(bounds, areaId = null) {
-  if (areaId != null) {
-    const id = Number(areaId);
-    if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError('A valid Overpass area ID is required.');
-    return `[out:json][timeout:60];way["building"](area:${id});out meta geom;`;
-  }
+export function buildOverpassBuildingQuery(bounds) {
   const values = [bounds?.south, bounds?.west, bounds?.north, bounds?.east].map(Number);
   if (!values.every(Number.isFinite) || values[0] >= values[2] || values[1] >= values[3]) {
     throw new TypeError('Valid south, west, north, east bounds are required.');
   }
   const [south, west, north, east] = values.map((v) => v.toFixed(6));
   return `[out:json][timeout:60];way["building"](${south},${west},${north},${east});out meta geom;`;
+}
+
+async function readJson(response, sourceName) {
+  if (!response?.ok) throw new Error(`${sourceName} request failed: HTTP ${response?.status ?? 'unknown'}`);
+  const payload = await response.json();
+  if (payload?.error) throw new Error(`${sourceName} returned an error: ${payload.error.message || JSON.stringify(payload.error)}`);
+  return payload;
+}
+
+/**
+ * Fetch a public City of Lebanon ArcGIS FeatureServer layer as GeoJSON.
+ * Data is returned transiently with unresolved reuse rights; this function
+ * does not persist, cache, or redistribute the result.
+ */
+export async function fetchLebanonCityLayer(layerKey, {
+  fetchImpl = globalThis.fetch,
+  now = () => new Date().toISOString(),
+  pageSize = 2000,
+  outFields = '*',
+  where = '1=1',
+} = {}) {
+  if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
+  const layer = LEBANON_CITY_LAYERS[layerKey];
+  if (!layer) throw new TypeError(`Unknown Lebanon city layer: ${layerKey}`);
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
+    throw new TypeError('pageSize must be an integer from 1 to 2000.');
+  }
+
+  const features = [];
+  let offset = 0;
+  let pages = 0;
+  while (true) {
+    const url = new URL(`${layer.url}/query`);
+    url.search = new URLSearchParams({
+      where,
+      outFields,
+      returnGeometry: 'true',
+      outSR: '4326',
+      f: 'geojson',
+      resultOffset: String(offset),
+      resultRecordCount: String(pageSize),
+    }).toString();
+    const payload = await readJson(
+      await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }),
+      layer.title
+    );
+    if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
+      throw new Error(`${layer.title} did not return a GeoJSON FeatureCollection.`);
+    }
+    features.push(...payload.features);
+    pages += 1;
+    if (payload.exceededTransferLimit !== true && payload.features.length < pageSize) break;
+    if (payload.features.length === 0) break;
+    offset += payload.features.length;
+    if (offset > 100000) throw new Error(`${layer.title} exceeded the 100,000-feature safety limit.`);
+  }
+
+  return {
+    type: 'FeatureCollection',
+    features,
+    metadata: {
+      region: 'Lebanon, Missouri, USA',
+      layer: layerKey,
+      title: layer.title,
+      source: 'City of Lebanon, Missouri',
+      source_id: layer.sourceId,
+      source_url: layer.url,
+      retrieved_at: now(),
+      feature_count: features.length,
+      page_count: pages,
+      coordinate_reference: 'EPSG:4326',
+      rights_state: 'UNRESOLVED',
+      validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED',
+      persistence_allowed: false,
+      warning: 'Public query access was verified, but an explicit reuse license was not found. Do not persist, redistribute, or use offline until data terms are confirmed.',
+    },
+  };
+}
+
+export async function fetchLebanonOfficialBoundary(options = {}) {
+  const result = await fetchLebanonCityLayer('boundary', options);
+  if (result.features.length !== 1 || !isPolygonGeometry(result.features[0]?.geometry)) {
+    throw new Error('The City of Lebanon boundary layer did not return exactly one valid municipal polygon.');
+  }
+  const feature = result.features[0];
+  return {
+    ...result,
+    features: [{
+      ...feature,
+      id: 'city:COL_RoadsWardsBoundry/1:1',
+      properties: {
+        ...(feature.properties || {}),
+        source_id: 'city:COL_RoadsWardsBoundry/1:1',
+        source: 'City of Lebanon, Missouri',
+        evidence_class: 'REFERENCE_DATA',
+        validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED',
+      },
+    }],
+  };
 }
 
 function normalizeBuildingWay(element, boundaryGeometry, retrievedAt) {
@@ -134,50 +250,35 @@ function normalizeBuildingWay(element, boundaryGeometry, retrievedAt) {
 }
 
 /**
- * Fetch OSM buildings inside a verified Lebanon administrative polygon.
- * Fails closed if Nominatim does not return a Missouri administrative polygon.
- * Pass fetchImpl in tests; callers should cache results and respect OSM usage
- * policies. This public endpoint path is for controlled bootstrap/import only,
+ * Fetch OSM building ways inside the official City of Lebanon boundary.
+ * OSM is only a fallback reference source; no footprint is promoted to an
+ * authoritative building record. This is a controlled bootstrap/import path,
  * not a high-volume production tile service.
  */
 export async function fetchLebanonOsmBuildings({
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
-  nominatimEndpoint = NOMINATIM_ENDPOINT,
   overpassEndpoint = OVERPASS_ENDPOINT,
+  boundaryFeatureCollection = null,
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
-  const searchUrl = new URL(nominatimEndpoint);
-  searchUrl.search = new URLSearchParams({
-    q: LEBANON_QUERY, format: 'jsonv2', polygon_geojson: '1', limit: '10',
-  }).toString();
-  const boundaryResponse = await fetchImpl(searchUrl.toString(), { headers: { Accept: 'application/json' } });
-  if (!boundaryResponse.ok) throw new Error(`Nominatim boundary lookup failed: HTTP ${boundaryResponse.status}`);
-  const candidates = await boundaryResponse.json();
-  const boundary = Array.isArray(candidates) ? candidates.find((candidate) =>
-    String(candidate?.display_name || '').toLowerCase().includes('missouri') &&
-    (candidate?.category ?? candidate?.class) === 'boundary' &&
-    candidate?.type === 'administrative' &&
-    isPolygonGeometry(candidate?.geojson)
-  ) : null;
-  if (!boundary) throw new Error('No verified Lebanon, Missouri administrative boundary polygon was returned; no building query was run.');
-
-  const bounds = boundsOfGeometry(boundary.geojson);
-  if (String(boundary.osm_type || '').toLowerCase() !== 'relation' || !Number.isSafeInteger(Number(boundary.osm_id))) {
-    throw new Error('The resolved municipal boundary has no usable OSM relation ID; no building query was run.');
+  const boundaryCollection = boundaryFeatureCollection || await fetchLebanonOfficialBoundary({ fetchImpl, now });
+  const boundaryGeometry = boundaryCollection?.features?.[0]?.geometry;
+  if (!isPolygonGeometry(boundaryGeometry)) {
+    throw new Error('A valid official Lebanon municipal boundary is required; no building query was run.');
   }
-  const areaId = 3600000000 + Number(boundary.osm_id);
-  const query = buildOverpassBuildingQuery(bounds, areaId);
+
+  const bounds = boundsOfGeometry(boundaryGeometry);
+  const query = buildOverpassBuildingQuery(bounds);
   const overpassResponse = await fetchImpl(overpassEndpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8', Accept: 'application/json' },
     body: new URLSearchParams({ data: query }).toString(),
   });
-  if (!overpassResponse.ok) throw new Error(`Overpass building query failed: HTTP ${overpassResponse.status}`);
-  const payload = await overpassResponse.json();
+  const payload = await readJson(overpassResponse, 'Overpass building query');
   const retrievedAt = now();
   const features = (Array.isArray(payload?.elements) ? payload.elements : [])
-    .map((element) => normalizeBuildingWay(element, boundary.geojson, retrievedAt))
+    .map((element) => normalizeBuildingWay(element, boundaryGeometry, retrievedAt))
     .filter(Boolean);
 
   return {
@@ -190,10 +291,7 @@ export async function fetchLebanonOsmBuildings({
       attribution: OSM_ATTRIBUTION,
       license: 'ODbL-1.0',
       retrieved_at: retrievedAt,
-      boundary_source_id: `osm:relation/${boundary.osm_id}`,
-      overpass_area_id: areaId,
-      boundary_display_name: boundary.display_name,
-      boundary_geometry_type: boundary.geojson.type,
+      boundary_source_id: 'city:COL_RoadsWardsBoundry/1:1',
       query_bounds: bounds,
       feature_count: features.length,
       coverage_warning: 'OSM building completeness and positional accuracy are not guaranteed. These footprints are unverified reference geometry, not authoritative parcel, occupancy, floorplan, or life-safety data.',
