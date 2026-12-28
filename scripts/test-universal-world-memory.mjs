@@ -92,7 +92,7 @@ const index = buildUniversalWorldMemoryIndex({
 
 assert.deepEqual(Object.keys(index.counts), [...MEMORY_DOMAINS]);
 assert.equal(index.counts.world, 1);
-assert.equal(index.counts.evidence, 2);
+assert.equal(index.counts.evidence, 3);
 assert.equal(index.counts.event, 2);
 assert.equal(index.counts.technical, 1);
 assert.equal(index.controls.authoritative_source, false);
