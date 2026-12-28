@@ -255,6 +255,18 @@ export default function LebanonDigitalTwin() {
             {!hasAnyLayer && <p className="py-2 text-[10px] text-slate-500">No source layers loaded. Choose a source action above.</p>}
           </section>
 
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <h2 className="mb-2 text-[10px] font-mono tracking-widest text-slate-300">WIS INTEGRATION STATUS</h2>
+            <div className="space-y-2 text-[10px]">
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Geographic source intake</span><span className="text-emerald-300">PREVIEW ONLY</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Building identities / quality</span><span className="text-amber-300">PENDING QA</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Terrain / 3D surfaces</span><span className="text-amber-300">INDEX ONLY</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Verified point-cloud coverage</span><span className="text-red-300">NOT ESTABLISHED</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Temporal history / replay</span><span className="text-slate-500">NOT CONNECTED</span></div>
+              <div className="flex justify-between gap-2"><span className="text-slate-400">Sensors / incidents / prediction</span><span className="text-slate-500">NOT CONNECTED</span></div>
+            </div>
+          </section>
+
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3 text-[10px] leading-relaxed text-slate-400">
             <div className="mb-2 flex items-center gap-2 text-slate-300"><ShieldAlert className="h-3.5 w-3.5 text-amber-300" /> EVIDENCE BOUNDARIES</div>
             <ul className="list-disc space-y-1 pl-4">
