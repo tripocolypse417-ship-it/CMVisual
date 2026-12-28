@@ -111,6 +111,10 @@ await assert.rejects(
   fetchLebanonCityLayer('addresses', { outFields: 'OBJECTID,OWNADD1', fetchImpl: async () => response({ type: 'FeatureCollection', features: [] }) }),
   /Owner mailing-address fields are excluded/
 );
+await assert.rejects(
+  fetchLebanonCityLayer('addresses', { outFields: '*', fetchImpl: async () => response({ type: 'FeatureCollection', features: [] }) }),
+  /Owner mailing-address fields are excluded/
+);
 
 let pageCalls = 0;
 const pagedFetch = async (url) => {
