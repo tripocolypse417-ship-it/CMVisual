@@ -137,23 +137,26 @@ const footprint = (x1, y1, x2, y2, objectId) => ({
 let microsoftPages = 0;
 const microsoft = await fetchLebanonMicrosoftBuildingFootprints({
   boundaryFeatureCollection: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: square, properties: {} }] },
-  pageSize: 2,
-  fetchImpl: async (url) => {
+  batchSize: 2,
+  fetchImpl: async (url, options = {}) => {
+    if (options.method === 'POST') {
+      microsoftPages += 1;
+      const ids = new URLSearchParams(options.body).get('objectIds').split(',').map(Number);
+      return response({
+        type: 'FeatureCollection',
+        features: ids.map((id) => id === 102
+          ? footprint(-92.85,37.64,-92.84,37.65,id)
+          : footprint(-92.66,37.64,-92.65,37.65,id)),
+      });
+    }
     const parsed = new URL(url);
     assert.equal(parsed.pathname.endsWith('/MSBFP2/FeatureServer/0/query'), true);
-    assert.equal(parsed.searchParams.get('outSR'), '4326');
-    const offset = Number(parsed.searchParams.get('resultOffset'));
-    microsoftPages += 1;
-    return response({
-      type: 'FeatureCollection',
-      exceededTransferLimit: offset === 0,
-      features: offset === 0
-        ? [footprint(-92.66,37.64,-92.65,37.65,101), footprint(-92.85,37.64,-92.84,37.65,102)]
-        : [footprint(-92.64,37.66,-92.63,37.67,103)],
-    });
+    assert.equal(parsed.searchParams.get('returnIdsOnly'), 'true');
+    return response({ objectIds: [101, 102, 103] });
   },
 });
 assert.equal(microsoftPages, 2);
+assert.equal(microsoft.metadata.selected_object_id_count, 3);
 assert.equal(microsoft.features.length, 2);
 assert.equal(microsoft.features[0].id, 'microsoft:USBuildingFootprints:101');
 assert.equal(microsoft.features[0].properties.license, 'ODbL-1.0');
