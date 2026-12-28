@@ -8,6 +8,7 @@ import {
   LEBANON_CENTER, CITY_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields, safeHydrantFields,
   buildAddressWhereClause, normalizeFeatureCollection, normalizeOsmBuildings, displayAddress,
+  isCurrentBuildingRequest,
 } from '../lib/lebanonDigitalTwin';
 import 'leaflet/dist/leaflet.css';
 
@@ -126,7 +127,10 @@ export default function LebanonDigitalTwin() {
 
   const loadBuildings = useCallback(async current => {
     if (!current?.bounds || current.zoom < MIN_BUILDING_ZOOM) {
+      // Invalidate any in-flight Overpass response before clearing the layer.
+      buildingRequestRef.current += 1;
       setBuildings(null);
+      setBuildingLoading(false);
       setBuildingError('');
       return;
     }
@@ -148,16 +152,25 @@ export default function LebanonDigitalTwin() {
       if (!response.ok) throw new Error('OpenStreetMap building query unavailable');
       const json = await response.json();
       const collection = normalizeOsmBuildings(json);
-      if (requestId === buildingRequestRef.current) setBuildings(collection);
+      if (isCurrentBuildingRequest(requestId, buildingRequestRef.current, current.zoom, MIN_BUILDING_ZOOM)) setBuildings(collection);
     } catch (cause) {
-      if (requestId === buildingRequestRef.current) setBuildingError(cause?.message || 'Building footprint data unavailable');
+      if (isCurrentBuildingRequest(requestId, buildingRequestRef.current, current.zoom, MIN_BUILDING_ZOOM)) setBuildingError(cause?.message || 'Building footprint data unavailable');
     } finally {
-      if (requestId === buildingRequestRef.current) setBuildingLoading(false);
+      if (isCurrentBuildingRequest(requestId, buildingRequestRef.current, current.zoom, MIN_BUILDING_ZOOM)) setBuildingLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (!viewport) return undefined;
+    // Invalidate older viewport work immediately, not after the debounce.
+    // This prevents a delayed response from drawing buildings for an obsolete view.
+    buildingRequestRef.current += 1;
+    if (viewport.zoom < MIN_BUILDING_ZOOM) {
+      setBuildings(null);
+      setBuildingLoading(false);
+      setBuildingError('');
+      return undefined;
+    }
     const timer = setTimeout(() => loadBuildings(viewport), 1600);
     return () => clearTimeout(timer);
   }, [viewport, loadBuildings]);
