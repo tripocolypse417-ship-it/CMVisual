@@ -1,0 +1,100 @@
+# Lebanon Digital Twin — Foundation
+
+**Status:** foundation specification; no city dataset has been ingested or independently validated by this change.
+
+## Mission
+
+Lebanon, Missouri is WaveRadar's first permanent geographic deployment region. The twin is a durable, versioned representation of the real place, not a disposable visualization or a synthetic demo. It is the shared geographic and temporal backbone for WIS, incident context, spatial reconstruction, sensor fusion, prediction, verification, and replay.
+
+## What exists versus what is missing
+
+The current application has a spatial workspace, detection/track/prediction pathways, a world-model search component, and a scan-oriented local floorplan. The local floorplan is not city-scale geographic data. A world-model snapshot is not proof of a complete or geographically registered city model.
+
+The first verified gap is the absence of an admitted Lebanon municipal boundary/building-footprint dataset and a persistent geographic layer pipeline.
+
+## Source hierarchy
+
+1. **City of Lebanon official maps and records.** The City's Maps page links the official city map, ward boundaries, zoning map, and Laclede County GIS. Use these to identify authoritative municipal layers and request data terms. The county GIS viewer currently presents a sign-in/access restriction; do not scrape it or bypass access.
+2. **Missouri Spatial Data Information Service (MSDIS).** Missouri's primary spatial-data clearinghouse provides public vector data, imagery, LiDAR-derived elevation data, and REST services. The 2023/2024 statewide six-inch imagery is publicly served and documented as CC BY 4.0. LiDAR is organized by project/service; coverage and acquisition date must be checked at the Lebanon AOI before use.
+3. **OpenStreetMap (OSM).** Use as a bootstrap/reference source for roads, buildings, and points of interest only when a valid Lebanon municipal boundary polygon is resolved. OSM building completeness and positional quality vary. Preserve ODbL attribution and source/version metadata. OSM is not an authoritative cadastral or building-safety record.
+4. **USGS 3DEP / elevation.** Use only after confirming the exact tile/service footprint, collection date, quality level, vertical datum, and terms for the Lebanon AOI.
+5. **Operational/partner data.** Add only through documented authorization, data-use rights, privacy controls, and source-specific provenance.
+
+## Initial source findings (2026-12-28)
+
+- City of Lebanon official Maps page: https://www.lebanonmissouri.org/366/Maps
+- City zoning web map item: https://lebcity10.maps.arcgis.com/apps/mapviewer/index.html?webmap=1bd59c32195a44f98e2af40f09c2bf15
+- Laclede County GIS viewer: https://lacledegis.integritygis.com/H5/Index.html?viewer=laclede (access appears restricted; no bypass)
+- MSDIS REST services documentation: https://msdis.missouri.edu/web-services/
+- MSDIS main clearinghouse: https://msdis.missouri.edu/
+- Missouri statewide imagery license reference: https://registry.opendata.aws/mo-gis-imagery/
+- MoDOT 2021 Lebanon city map (transportation context, not a current parcel/building dataset): https://www.modot.org/sites/default/files/documents/CityMap_LEBANON.pdf
+
+## Canonical data model
+
+All layers must be versioned, source-attributed, and independently refreshable.
+
+| Layer | Required content | Initial authority | Evidence / quality state |
+|---|---|---|---|
+| Administrative AOI | Municipal boundary, county boundary, service area | City/county/state | Source-checked; geometry QA pending |
+| Address & street network | Address points, road centerlines, names, routing attributes | City/county/911/MSDIS; OSM fallback | Source-specific; completeness pending |
+| Building footprints | 2D outlines, stable source IDs, attributes, source date | City/county/MSDIS; OSM fallback | Reference geometry; unverified |
+| Building model | Height, floors, roof, entrance, vertical circulation, interior topology | Authoritative plans/records and controlled scans | Unknown until sourced |
+| Terrain & elevation | DEM/DTM/DSM, contours, vertical datum, quality | MSDIS/USGS 3DEP | Coverage pending |
+| Imagery | Orthophoto tiles, capture date, resolution, license | MSDIS | Public service identified; AOI check pending |
+| Infrastructure | Hydrants, water, gas, electric, telecom, access controls | Authorized utility/municipal exports | Not available until authorized |
+| Risk & hazards | Flood, wildfire, weather exposure, road closure, hazmat context | Official agency feeds | Source-specific |
+| Incident history | Calls, event timelines, outcomes, command decisions | Authorized records only | Not ingested |
+| Live observations | Phone, camera, thermal, UWB, RF, drone/vehicle sensors | Authorized device adapters | Separate from reference geography |
+| Prediction & replay | Versioned forecasts, outcomes, as-known-at-time snapshots | WaveRadar derived from admissible inputs | Not validated for operational use |
+
+## Spatial and temporal rules
+
+- Use EPSG:4326 for interchange and web display; transform to a documented metric CRS (initially NAD83 / UTM zone 15N, EPSG:26915) for metric distances and area calculations. Confirm source datum before transformation.
+- Every feature carries stable source ID, source organization, canonical URL, dataset/version, source timestamp, retrieval timestamp, license/rights, coordinate reference system, transformation history, and geometry QA status.
+- Preserve source geometry unchanged. Store normalized/derived geometry as a separate version linked to the original.
+- Never infer a building's height, floors, occupancy, room layout, or structural properties from a 2D footprint alone.
+- Unknown is a first-class state. No synthetic geometry or model inference may silently fill a missing building or attribute.
+- Historical replay must use ingestion/receipt time as well as source time. Data without a trustworthy receipt timestamp cannot support strict “what was known then” reconstruction.
+- Corrections are append-only and versioned. Do not rewrite legacy observations or promote source data to validated merely because it loaded successfully.
+
+## Acquisition and admission gates
+
+1. Resolve the official municipal boundary and document source, CRS, version, and rights.
+2. Obtain building footprints and address/road layers from the highest-authority accessible source; use OSM only as a clearly labeled fallback.
+3. Check geometry validity, duplicates, coordinate range, topology, positional consistency against current imagery, and coverage gaps.
+4. Confirm the LiDAR/DEM footprint and quality metadata for the actual city AOI.
+5. Register immutable source manifests and checksums for downloaded files.
+6. Admit each layer only after rights, provenance, schema, CRS, coverage, and quality checks pass.
+7. Integrate the admitted layers into a geographic WIS view; keep existing local scan/floorplan mode separate.
+8. Add building-level 3D attributes only when supported by authoritative source data or calibrated capture.
+
+## Acceptance gates
+
+- **G0 — AOI:** authoritative Lebanon municipal boundary resolved; CRS and boundary version recorded.
+- **G1 — Basemap:** roads, addresses, imagery, and building footprints loaded with attribution, source date, coverage counts, and QA results.
+- **G2 — Building registry:** each building has a stable source identity, geometry version, provenance, and explicit unknown fields.
+- **G3 — 3D:** elevations/heights and vertical geometry have a source and uncertainty; no extrusion-as-fact.
+- **G4 — WIS integration:** address search, map selection, building context, layers, and offline cache all use the same canonical feature IDs.
+- **G5 — Temporal twin:** append-only change history and deterministic as-known-at-time replay.
+- **G6 — Sensors:** observations attach to explicit coordinate frames and uncertainty; no unregistered point placement.
+- **G7 — Prediction/verification:** forecast horizon, probability, calibration, uncertainty, source versions, and outcome evaluation are recorded.
+- **G8 — Field readiness:** independent geographic and physical validation, security/privacy review, offline/recovery tests, and human-factors review.
+
+No gate is passed by this specification alone. No merge, deployment, partner contact, data purchase, or restricted-data access is authorized by this change.
+
+## Immediate blockers
+
+- The authoritative municipal boundary/building-footprint export and data-use terms have not yet been obtained.
+- County GIS viewer access appears restricted; obtain a lawful public export or written permission rather than automating around the login.
+- Exact MSDIS LiDAR service coverage and source quality for Lebanon have not yet been resolved.
+- Current WIS map is a local scan workspace, not yet a geographic city twin.
+- Address-to-building joins, building vertical attributes, and operational infrastructure layers remain unavailable.
+
+## Primary references
+
+- City of Lebanon Maps: https://www.lebanonmissouri.org/366/Maps
+- MSDIS: https://msdis.missouri.edu/
+- MSDIS REST Services: https://msdis.missouri.edu/web-services/
+- Missouri DNR imagery/LiDAR: https://dnr.mo.gov/land-geology/what-were-doing/imagery-light-detection-ranging-lidar
+- MoDOT Lebanon City Map: https://www.modot.org/sites/default/files/documents/CityMap_LEBANON.pdf
