@@ -75,7 +75,7 @@ The USGS National Map 3DEP Lidar Point Cloud index returned an intersecting proj
 - 1-meter DEM product: https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/1m/Projects/MO_FEMAR7_North_A4_2017
 - Metadata: https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/metadata/MO_FEMA_R7_North_2017_D18/MO_FEMAR7_North_A4_2017
 
-This is a major elevation-data lead. The index query confirms an intersecting project footprint, not complete tile coverage or verified per-pixel quality over every part of the municipal polygon. The project is a 2017-era dataset; freshness and vertical datum/accuracy must be checked against its metadata and any newer coverage. USGS 3DEP products are public domain/free of use restrictions per USGS product guidance.
+This is a major terrain-data lead, but the point-cloud result needs a stricter qualification. The project-level index query confirms an intersecting footprint, but the public LAS/LAZ download manifest lists 4,428 tile IDs and none fall within the computed Lebanon municipal 100 m MGRS range (15SWB265643 to 15SWB332745). Therefore actual point-cloud coverage inside Lebanon is not established and appears absent from this project; do not claim building-height/roof-surface coverage from the project footprint. The associated 1-meter DEM product has four candidate GeoTIFF objects in the expected UTM tile range, but exact polygon intersection and nodata coverage remain unverified. The project is historical (2017–2018); freshness, vertical datum, and accuracy must be checked. USGS 3DEP products are public domain/free of use restrictions per USGS product guidance.
 
 ### MSDIS LiDAR check
 
@@ -138,7 +138,7 @@ No gate is passed by this specification alone. No merge, deployment, partner con
 
 - The City boundary, roads, address points, and zoning layers are publicly queryable, but their reuse license/terms are not yet established; building footprints are not present in the public City web map. Obtain written terms and a building-footprint source.
 - County GIS viewer access appears restricted; obtain a lawful public export or written permission rather than automating around the login.
-- A USGS 3DEP QL2 LiDAR project and associated 1-meter DEM product are indexed over the Lebanon AOI. Four 10-km 1-meter DEM tile candidates (x52y416, x52y417, x53y416, x53y417) were identified from the project object listing; exact tile intersection, nodata coverage, download/clip, metadata, vertical datum, and accuracy checks remain pending. Queried MSDIS catalog candidates did not confirm coverage.
+- A USGS 3DEP QL2 project footprint and associated 1-meter DEM product intersect the Lebanon AOI at index level. Four 10-km 1-meter DEM tile candidates (x52y416, x52y417, x53y416, x53y417) were identified; exact polygon intersection and nodata coverage remain pending. The 4,428-file LAZ manifest has no tile IDs in Lebanon's computed 100 m MGRS range, so actual point-cloud coverage is not established. Queried MSDIS catalog candidates did not confirm coverage.
 - Current WIS map is a local scan workspace, not yet a geographic city twin.
 - Address-to-building joins, building vertical attributes, and operational infrastructure layers remain unavailable.
 
