@@ -40,6 +40,9 @@ jobs:
       - name: Test Universal Memory V1
         run: npm run test:universal-memory
 
+      - name: Test Universal Memory agent context
+        run: npm run test:universal-memory-agent
+
       - name: Check JavaScript and JSX lint
         run: npm run lint
 
