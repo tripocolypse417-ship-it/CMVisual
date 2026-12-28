@@ -19,7 +19,8 @@
     "test:capability-knowledge-graph": "node scripts/test-capability-knowledge-graph.mjs",
     "test:lebanon-digital-twin": "node scripts/test-lebanon-digital-twin-contract.mjs",
     "test:lebanon-temporal-evidence-bridge": "node scripts/test-lebanon-temporal-evidence-bridge.mjs",
-    "test:universal-memory": "node scripts/test-universal-world-memory.mjs"
+    "test:universal-memory": "node scripts/test-universal-world-memory.mjs",
+    "test:universal-memory-agent": "node scripts/test-universal-memory-agent.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
