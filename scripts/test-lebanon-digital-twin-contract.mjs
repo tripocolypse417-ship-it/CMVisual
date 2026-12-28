@@ -3,9 +3,17 @@ import { readFileSync } from 'node:fs';
 import {
   CITY_GIS, arcgisFeatureQueryUrl, buildAddressWhereClause, normalizeFeature,
   normalizeFeatureCollection, normalizeOsmBuildings, safeAddressFields,
-  safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION,
+  safeRoadFields, safeHydrantFields, TWIN_METHOD_VERSION, isCurrentBuildingRequest, getBuildingFetchDelay,
 } from '../src/lib/lebanonDigitalTwin.js';
 import { buildLebanonWorldModelSnapshot } from '../src/lib/lebanonTwinWorldModelAdapter.js';
+
+assert.equal(isCurrentBuildingRequest(4, 4, 16), true);
+assert.equal(isCurrentBuildingRequest(4, 5, 16), false, 'Superseded viewport responses must be discarded.');
+assert.equal(isCurrentBuildingRequest(4, 4, 14), false, 'Responses below the building zoom threshold must be discarded.');
+assert.equal(isCurrentBuildingRequest(4, 4, Number.NaN), false, 'Invalid zoom values must not authorize rendering.');
+assert.equal(getBuildingFetchDelay(1000, 2000), 11025, 'A throttled viewport must be queued for the next safe fetch window.');
+assert.equal(getBuildingFetchDelay(1000, 13000), 1600, 'An elapsed fetch interval should use the normal debounce.');
+assert.equal(getBuildingFetchDelay(0, 1000), 1600, 'The initial viewport should not wait for a historical fetch.');
 
 const bounds = { getWest: () => -92.70, getSouth: () => 37.65, getEast: () => -92.62, getNorth: () => 37.71 };
 const url = new URL(arcgisFeatureQueryUrl('addresses', 0, bounds, { outFields: ['FID', 'Address'], limit: 100 }));

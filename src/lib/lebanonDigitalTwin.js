@@ -151,3 +151,19 @@ export function displayAddress(properties = {}) {
   return properties.Address || properties.FULLADDR || properties.SITEADDRESS ||
     properties.ADDRESS || properties.ADDRESS1 || 'Address point';
 }
+
+/** True only while a building response belongs to the active, sufficiently zoomed-in request. */
+export function isCurrentBuildingRequest(requestId, currentRequestId, zoom, minZoom = 15) {
+  return Number.isInteger(requestId)
+    && requestId === currentRequestId
+    && Number.isFinite(zoom)
+    && Number.isFinite(minZoom)
+    && zoom >= minZoom;
+}
+
+/** Debounce viewport changes while respecting the Overpass request interval. */
+export function getBuildingFetchDelay(lastFetchAt, now, minIntervalMs = 12000, debounceMs = 1600) {
+  if (![lastFetchAt, now, minIntervalMs, debounceMs].every(Number.isFinite) || lastFetchAt <= 0 || now < lastFetchAt) return debounceMs;
+  const remaining = Math.max(0, minIntervalMs - Math.max(0, now - lastFetchAt));
+  return Math.max(debounceMs, remaining + (remaining > 0 ? 25 : 0));
+}
