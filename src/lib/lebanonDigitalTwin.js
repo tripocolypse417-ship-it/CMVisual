@@ -151,3 +151,12 @@ export function displayAddress(properties = {}) {
   return properties.Address || properties.FULLADDR || properties.SITEADDRESS ||
     properties.ADDRESS || properties.ADDRESS1 || 'Address point';
 }
+
+/** True only while a building response belongs to the active, sufficiently zoomed-in request. */
+export function isCurrentBuildingRequest(requestId, currentRequestId, zoom, minZoom = 15) {
+  return Number.isInteger(requestId)
+    && requestId === currentRequestId
+    && Number.isFinite(zoom)
+    && Number.isFinite(minZoom)
+    && zoom >= minZoom;
+}
