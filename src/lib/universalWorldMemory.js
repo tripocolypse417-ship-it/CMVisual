@@ -19,7 +19,7 @@ function parseJson(value, fallback) {
   if (typeof value !== 'string') return fallback;
   try {
     const parsed = JSON.parse(value);
-    return object(parsed) ? parsed : fallback;
+    return (object(parsed) || Array.isArray(parsed)) ? parsed : fallback;
   } catch {
     return fallback;
   }
@@ -119,13 +119,14 @@ export function buildUniversalWorldMemoryIndex({
         evidenceClass: source.evidenceClass || 'UNKNOWN',
         integrityState: 'UNASSESSED',
         regionId,
-        eventTime: source.sourceLastEditAt ?? capturedAt,
+        eventTime: null,
         knowledgeTime: indexedAt,
         attributes: {
           layer_key: layer.layer_key ?? null,
           source_name: source.sourceName ?? null,
           source_url: source.sourceUrl ?? null,
           operationally_verified: false,
+          source_last_edit_at: source.sourceLastEditAt ?? null,
           geometry_present: Boolean(feature?.geometry),
         },
       }));
@@ -151,11 +152,13 @@ export function buildUniversalWorldMemoryIndex({
       evidenceClass: source.evidence_class || 'UNKNOWN',
       integrityState: 'UNASSESSED',
       regionId,
-      eventTime: source.source_last_edit_at ?? source.retrieved_at ?? capturedAt,
+      eventTime: null,
       knowledgeTime: indexedAt,
       attributes: {
         source_url: source.source_url ?? null,
         method_version: source.method_version ?? null,
+        retrieved_at: source.retrieved_at ?? null,
+        source_last_edit_at: source.source_last_edit_at ?? null,
         layer_keys: Array.isArray(source.layer_keys) ? [...source.layer_keys] : [],
         operationally_verified: false,
       },
