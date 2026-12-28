@@ -14,7 +14,7 @@ The first verified gap is the absence of an admitted Lebanon municipal boundary/
 
 ## Source hierarchy
 
-1. **City of Lebanon official maps and records.** The City's Maps page links the official city map, ward boundaries, zoning map, and Laclede County GIS. Use these to identify authoritative municipal layers and request data terms. The county GIS viewer currently presents a sign-in/access restriction; do not scrape it or bypass access.
+1. **City of Lebanon official maps and records.** The City's Maps page links official maps and a public ArcGIS web map with queryable municipal boundary, road, address-point, and zoning layers. The City layers are accessible for read-only queries, but their reuse license is not declared. The separate county GIS viewer/REST service presents a sign-in/access restriction; do not scrape it or bypass access.
 2. **Missouri Spatial Data Information Service (MSDIS).** Missouri's primary spatial-data clearinghouse provides public vector data, imagery, LiDAR-derived elevation data, and REST services. The 2023/2024 statewide six-inch imagery is publicly served and documented as CC BY 4.0. LiDAR is organized by project/service; coverage and acquisition date must be checked at the Lebanon AOI before use.
 3. **OpenStreetMap (OSM).** Use as a bootstrap/reference source for roads, buildings, and points of interest only when a valid Lebanon municipal boundary polygon is resolved. OSM building completeness and positional quality vary. Preserve ODbL attribution and source/version metadata. OSM is not an authoritative cadastral or building-safety record.
 4. **USGS 3DEP / elevation.** Use only after confirming the exact tile/service footprint, collection date, quality level, vertical datum, and terms for the Lebanon AOI.
@@ -23,8 +23,17 @@ The first verified gap is the absence of an admitted Lebanon municipal boundary/
 ## Initial source findings (2026-12-28)
 
 - City of Lebanon official Maps page: https://www.lebanonmissouri.org/366/Maps
-- City zoning web map item: https://lebcity10.maps.arcgis.com/apps/mapviewer/index.html?webmap=1bd59c32195a44f98e2af40f09c2bf15
+- Public City ArcGIS web map item: https://www.arcgis.com/home/item.html?id=1bd59c32195a44f98e2af40f09c2bf15
+- City municipal boundary layer: https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/1
+- City road centerlines: https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/COL_RoadsWardsBoundry/FeatureServer/0
+- City address points: https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/EnergovWMP_Map/FeatureServer/0
+- City zoning: https://services2.arcgis.com/wtqvuAomubgNu4Q2/arcgis/rest/services/Zoning_District/FeatureServer/0
 - Laclede County GIS viewer: https://lacledegis.integritygis.com/H5/Index.html?viewer=laclede (access appears restricted; no bypass)
+- USGS 3DEP LiDAR Point Cloud index: https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer/8
+- USGS 3DEP 1-meter DEM index: https://index.nationalmap.gov/arcgis/rest/services/3DEPElevationIndex/MapServer/18
+- USGS identified Lebanon project: MO_FEMA_R7_North_2017_D18 / MO_FEMAR7_North_A4_2017 (QL2; collected 2017-12-01 through 2018-04-24; 1 m DEM GSD)
+- USGS 1 m DEM project product: https://prd-tnm.s3.amazonaws.com/index.html?prefix=StagedProducts/Elevation/1m/Projects/MO_FEMAR7_North_A4_2017
+- USGS point cloud project folder: https://rockyweb.usgs.gov/vdelivery/Datasets/Staged/Elevation/LPC/Projects/MO_FEMA_R7_North_2017_D18/MO_FEMAR7_North_A4_2017
 - MSDIS REST services documentation: https://msdis.missouri.edu/web-services/
 - MSDIS main clearinghouse: https://msdis.missouri.edu/
 - Missouri statewide imagery license reference: https://registry.opendata.aws/mo-gis-imagery/
@@ -127,9 +136,9 @@ No gate is passed by this specification alone. No merge, deployment, partner con
 
 ## Immediate blockers
 
-- The authoritative municipal boundary/building-footprint export and data-use terms have not yet been obtained.
+- The City boundary, roads, address points, and zoning layers are publicly queryable, but their reuse license/terms are not yet established; building footprints are not present in the public City web map. Obtain written terms and a building-footprint source.
 - County GIS viewer access appears restricted; obtain a lawful public export or written permission rather than automating around the login.
-- A USGS 3DEP QL2 LiDAR project and associated 1-meter DEM product are indexed over the Lebanon AOI; tile-level download, coverage, metadata, vertical datum, and accuracy checks remain pending. Queried MSDIS catalog candidates did not confirm coverage.
+- A USGS 3DEP QL2 LiDAR project and associated 1-meter DEM product are indexed over the Lebanon AOI. Four 10-km 1-meter DEM tile candidates (x52y416, x52y417, x53y416, x53y417) were identified from the project object listing; exact tile intersection, nodata coverage, download/clip, metadata, vertical datum, and accuracy checks remain pending. Queried MSDIS catalog candidates did not confirm coverage.
 - Current WIS map is a local scan workspace, not yet a geographic city twin.
 - Address-to-building joins, building vertical attributes, and operational infrastructure layers remain unavailable.
 
