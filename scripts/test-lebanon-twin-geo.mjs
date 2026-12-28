@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict';
+import {
+  boundsOfGeometry,
+  buildOverpassBuildingQuery,
+  centroidOfRing,
+  fetchLebanonCityLayer,
+  fetchLebanonMicrosoftBuildingFootprints,
+  fetchLebanonOfficialBoundary,
+  fetchLebanonOsmBuildings,
+  fetchLebanonUsgsLidarCoverage,
+  fetchLebanonUsgsOneMeterDemCoverage,
+  isPolygonGeometry,
+  pointInPolygonGeometry,
+} from '../src/lib/lebanonTwin/geo.js';
+
+const square = {
+  type: 'Polygon',
+  coordinates: [[[-92.7, 37.6], [-92.6, 37.6], [-92.6, 37.7], [-92.7, 37.7], [-92.7, 37.6]]],
+};
+const response = (payload) => ({ ok: true, status: 200, json: async () => payload });
+
+assert.equal(isPolygonGeometry(square), true);
+assert.equal(isPolygonGeometry({ type: 'Point', coordinates: [-92.65, 37.65] }), false);
+assert.deepEqual(boundsOfGeometry(square), { west: -92.7, south: 37.6, east: -92.6, north: 37.7 });
+assert.equal(pointInPolygonGeometry([-92.65, 37.65], square), true);
+assert.equal(pointInPolygonGeometry([-92.8, 37.65], square), false);
+assert.deepEqual(centroidOfRing(square.coordinates[0]).map((v) => Number(v.toFixed(4))), [-92.65, 37.65]);
+assert.match(buildOverpassBuildingQuery(boundsOfGeometry(square)), /way\["building"\]/);
+assert.throws(() => buildOverpassBuildingQuery({ south: 1, west: 2, north: 0, east: 3 }), /Valid south/);
+
+const cityBoundaryMock = async (url) => {
+  const parsed = new URL(url);
+  assert.equal(parsed.searchParams.get('f'), 'geojson');
+  assert.equal(parsed.searchParams.get('outSR'), '4326');
+  return response({
+    type: 'FeatureCollection',
+    features: [{ type: 'Feature', id: 1, properties: { NAME: 'Lebanon' }, geometry: square }],
+  });
+};
+const officialBoundary = await fetchLebanonOfficialBoundary({ fetchImpl: cityBoundaryMock, now: () => '2026-12-28T00:00:00.000Z' });
+assert.equal(officialBoundary.features.length, 1);
+assert.equal(officialBoundary.features[0].properties.source_id, 'city:COL_RoadsWardsBoundry/1:1');
+assert.equal(officialBoundary.metadata.rights_state, 'UNRESOLVED');
+assert.equal(officialBoundary.metadata.persistence_allowed, false);
+
+let overpassCalls = 0;
+const mockFetch = async (url, options = {}) => {
+  if (String(url).includes('/FeatureServer/1/query')) return cityBoundaryMock(url);
+  overpassCalls += 1;
+  assert.equal(options.method, 'POST');
+  assert.match(decodeURIComponent(options.body), /way\["building"\]/);
+  return response({
+    elements: [{
+      type: 'way',
+      id: 987654,
+      version: 3,
+      timestamp: '2026-12-01T00:00:00Z',
+      tags: { building: 'yes', name: 'Test Building' },
+      geometry: [
+        { lon: -92.66, lat: 37.64 },
+        { lon: -92.65, lat: 37.64 },
+        { lon: -92.65, lat: 37.65 },
+        { lon: -92.66, lat: 37.65 },
+        { lon: -92.66, lat: 37.64 },
+      ],
+    }],
+  });
+};
+const imported = await fetchLebanonOsmBuildings({
+  fetchImpl: mockFetch,
+  now: () => '2026-12-28T00:00:00.000Z',
+  overpassEndpoint: 'https://overpass.test/api/interpreter',
+});
+assert.equal(overpassCalls, 1);
+assert.equal(imported.metadata.boundary_source_id, 'city:COL_RoadsWardsBoundry/1:1');
+assert.equal(imported.features.length, 1);
+assert.equal(imported.features[0].properties.validation_state, 'UNVERIFIED');
+assert.equal(imported.features[0].properties.license, 'ODbL-1.0');
+assert.equal(imported.metadata.persistence_allowed, false);
+assert.equal(imported.metadata.rights_state, 'MIXED_SOURCE_RIGHTS_UNRESOLVED');
+
+let blockedOverpassCalls = 0;
+await assert.rejects(
+  fetchLebanonOsmBuildings({
+    fetchImpl: async (url) => {
+      if (String(url).includes('/FeatureServer/1/query')) {
+        return response({
+          type: 'FeatureCollection',
+          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-92.65, 37.65] }, properties: {} }],
+        });
+      }
+      blockedOverpassCalls += 1;
+      return response({ elements: [] });
+    },
+    overpassEndpoint: 'https://overpass.test/api/interpreter',
+  }),
+  /exactly one valid municipal polygon/
+);
+assert.equal(blockedOverpassCalls, 0);
+
+
+let addressQueryFields = '';
+await fetchLebanonCityLayer('addresses', {
+  fetchImpl: async (url) => {
+    addressQueryFields = new URL(url).searchParams.get('outFields');
+    return response({ type: 'FeatureCollection', features: [] });
+  },
+});
+assert.equal(addressQueryFields.includes('OWNADD'), false);
+await assert.rejects(
+  fetchLebanonCityLayer('addresses', { outFields: 'OBJECTID,OWNADD1', fetchImpl: async () => response({ type: 'FeatureCollection', features: [] }) }),
+  /Owner mailing-address fields are excluded/
+);
+await assert.rejects(
+  fetchLebanonCityLayer('addresses', { outFields: '*', fetchImpl: async () => response({ type: 'FeatureCollection', features: [] }) }),
+  /Owner mailing-address fields are excluded/
+);
+
+let pageCalls = 0;
+const pagedFetch = async (url) => {
+  const parsed = new URL(url);
+  assert.equal(parsed.pathname.endsWith('/FeatureServer/0/query'), true);
+  const offset = Number(parsed.searchParams.get('resultOffset'));
+  pageCalls += 1;
+  const features = offset === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }];
+  return response({ type: 'FeatureCollection', features, exceededTransferLimit: offset === 0 });
+};
+const roads = await fetchLebanonCityLayer('roads', { fetchImpl: pagedFetch, pageSize: 2 });
+assert.equal(pageCalls, 2);
+assert.equal(roads.features.length, 3);
+assert.equal(roads.metadata.rights_state, 'UNRESOLVED');
+
+
+
+const footprint = (x1, y1, x2, y2, objectId) => ({
+  type: 'Feature',
+  id: objectId,
+  properties: { OBJECTID: objectId, BlockgroupID: '290899999991', StateAbbrev: 'MO' },
+  geometry: { type: 'Polygon', coordinates: [[[x1,y1],[x2,y1],[x2,y2],[x1,y2],[x1,y1]]] },
+});
+let microsoftPages = 0;
+const microsoft = await fetchLebanonMicrosoftBuildingFootprints({
+  boundaryFeatureCollection: { type: 'FeatureCollection', features: [{ type: 'Feature', geometry: square, properties: {} }] },
+  batchSize: 2,
+  fetchImpl: async (url, options = {}) => {
+    if (options.method === 'POST') {
+      microsoftPages += 1;
+      const ids = new URLSearchParams(options.body).get('objectIds').split(',').map(Number);
+      return response({
+        type: 'FeatureCollection',
+        features: ids.map((id) => id === 102
+          ? footprint(-92.85,37.64,-92.84,37.65,id)
+          : footprint(-92.66,37.64,-92.65,37.65,id)),
+      });
+    }
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname.endsWith('/MSBFP2/FeatureServer/0/query'), true);
+    assert.equal(parsed.searchParams.get('returnIdsOnly'), 'true');
+    return response({ objectIds: [101, 102, 103] });
+  },
+});
+assert.equal(microsoftPages, 2);
+assert.equal(microsoft.metadata.selected_object_id_count, 3);
+assert.equal(microsoft.features.length, 2);
+assert.equal(microsoft.features[0].id, 'microsoft:USBuildingFootprints:101');
+assert.equal(microsoft.features[0].properties.license, 'ODbL-1.0');
+assert.equal(microsoft.features[0].properties.height, null);
+assert.equal(microsoft.metadata.rights_state, 'ODBL_REVIEW_REQUIRED');
+assert.equal(microsoft.metadata.persistence_allowed, false);
+
+const lidarIndex = await fetchLebanonUsgsLidarCoverage(square, {
+  fetchImpl: async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname.endsWith('/MapServer/8/query'), true);
+    assert.equal(parsed.searchParams.get('inSR'), '4326');
+    return response({
+      type: 'FeatureCollection',
+      features: [{
+        type: 'Feature',
+        geometry: square,
+        properties: { project: 'MO_FEMA_R7_North_2017_D18', workunit: 'MO_FEMAR7_North_A4_2017', ql: 'QL 2', dem_gsd_meters: 1 },
+      }],
+    });
+  },
+});
+assert.equal(lidarIndex.features[0].properties.ql, 'QL 2');
+assert.equal(lidarIndex.metadata.rights_state, 'PUBLIC_DOMAIN');
+
+const demIndex = await fetchLebanonUsgsOneMeterDemCoverage(square, {
+  fetchImpl: async (url) => {
+    assert.equal(new URL(url).pathname.endsWith('/MapServer/18/query'), true);
+    return response({ type: 'FeatureCollection', features: [{ type: 'Feature', geometry: square, properties: { project: 'MO_FEMA_R7_North_2017_D18' } }] });
+  },
+});
+assert.equal(demIndex.metadata.layer, '1 Meter DEM');
+await assert.rejects(fetchLebanonUsgsLidarCoverage({ type: 'Point', coordinates: [0, 0] }), /valid Lebanon municipal polygon/);
+
+console.log('Lebanon twin geospatial intake tests passed.');
