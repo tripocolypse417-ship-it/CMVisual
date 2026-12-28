@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, GeoJSON, CircleMarker, Popup, ZoomControl, use
 import { ArrowLeft, LocateFixed, Search, RefreshCw, Building2, MapPin, Layers3, AlertTriangle, Download } from 'lucide-react';
 import LebanonBuilding3D from '../components/LebanonBuilding3D';
 import { buildLebanonWorldModelSnapshot } from '../lib/lebanonTwinWorldModelAdapter';
+import { buildUniversalWorldMemoryIndex, searchUniversalWorldMemory, MEMORY_DOMAINS } from '../lib/universalWorldMemory';
 import {
   LEBANON_CENTER, CITY_GIS, OSM_ATTRIBUTION, TWIN_METHOD_VERSION,
   arcgisLayerMetadataUrl, arcgisFeatureQueryUrl, safeAddressFields, safeRoadFields, safeHydrantFields,
@@ -61,6 +62,8 @@ export default function LebanonDigitalTwin() {
   const [lastUpdated, setLastUpdated] = useState(null);
   const [locationMessage, setLocationMessage] = useState('');
   const [viewMode, setViewMode] = useState('map');
+  const [memoryQuery, setMemoryQuery] = useState('');
+  const [memoryDomain, setMemoryDomain] = useState('all');
   const [showRoads, setShowRoads] = useState(true);
   const [showAddresses, setShowAddresses] = useState(true);
   const [showBuildings, setShowBuildings] = useState(true);
@@ -248,6 +251,23 @@ export default function LebanonDigitalTwin() {
   const wardStyle = useMemo(() => ({ color: '#a78bfa', weight: 1.2, opacity: 0.75, fillColor: '#8b5cf6', fillOpacity: 0.035 }), []);
   const buildingStyle = useMemo(() => ({ color: '#34d399', weight: 1.2, opacity: 0.9, fillColor: '#10b981', fillOpacity: 0.16 }), []);
 
+  // Universal Memory is a rebuildable index over the current viewport snapshot.
+  // No canonical event feed is connected here yet; event memory remains empty.
+  const memorySnapshot = useMemo(() => buildLebanonWorldModelSnapshot({
+    layers: { roads, addresses, cityBoundary, wards, hydrants, buildings },
+    capturedAt: lastUpdated || '1970-01-01T00:00:00.000Z',
+  }), [roads, addresses, cityBoundary, wards, hydrants, buildings, lastUpdated]);
+  const memoryIndex = useMemo(() => buildUniversalWorldMemoryIndex({
+    worldSnapshot: memorySnapshot,
+    indexedAt: lastUpdated || '1970-01-01T00:00:00.000Z',
+  }), [memorySnapshot, lastUpdated]);
+  const memorySearch = useMemo(() => searchUniversalWorldMemory(memoryIndex, {
+    query: memoryQuery,
+    domains: memoryDomain === 'all' ? MEMORY_DOMAINS : [memoryDomain],
+    regionId: 'lebanon-mo-us',
+    limit: 8,
+  }), [memoryIndex, memoryQuery, memoryDomain]);
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
       <header className="border-b border-emerald-400/15 bg-slate-950/95 px-4 py-3">
@@ -348,6 +368,43 @@ export default function LebanonDigitalTwin() {
               <div><div className="text-[10px] text-slate-500">BUILDING GEOMETRY</div><div className="text-sm">{buildingFeatures.length} mapped footprints in view</div><StatusPill tone="warn">OSM COVERAGE INCOMPLETE</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">BUILDING HEIGHT / INTERIORS</div><div className="text-sm">Unknown unless explicitly mapped or supplied</div><StatusPill tone="warn">NOT ESTABLISHED</StatusPill></div>
               <div><div className="text-[10px] text-slate-500">SENSORS / LIVE INCIDENTS / PREDICTIONS</div><div className="text-sm">No authorized live feed connected</div><StatusPill>NOT CONNECTED</StatusPill></div>
+            </div>
+          </section>
+
+          <section className="rounded-xl border border-sky-400/20 bg-slate-900 p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold tracking-widest text-sky-300"><Layers3 size={15}/> UNIVERSAL MEMORY</div>
+            <div className="mb-2 text-[10px] text-slate-500">Local, rebuildable index · current viewport only · not the authoritative evidence ledger</div>
+            <div className="grid grid-cols-3 gap-2">
+              {['world', 'evidence', 'event'].map(domain => (
+                <div key={domain} className="rounded-lg border border-white/10 bg-slate-950/60 p-2">
+                  <div className="text-[9px] uppercase tracking-wide text-slate-500">{domain}</div>
+                  <div className="text-lg font-semibold text-slate-100">{memoryIndex.counts[domain] || 0}</div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <input value={memoryQuery} onChange={event => setMemoryQuery(event.target.value)} placeholder="Search indexed places and sources" aria-label="Search Universal Memory" className="min-w-0 flex-1 rounded-lg border border-white/10 bg-slate-950 px-2 py-2 text-[11px] text-white outline-none focus:border-sky-400/50"/>
+              <select value={memoryDomain} onChange={event => setMemoryDomain(event.target.value)} aria-label="Memory domain" className="max-w-[105px] rounded-lg border border-white/10 bg-slate-950 px-2 text-[10px] text-slate-300">
+                <option value="all">All domains</option>
+                {MEMORY_DOMAINS.map(domain => <option key={domain} value={domain}>{domain}</option>)}
+              </select>
+            </div>
+            <div className="mt-2 space-y-2">
+              {memorySearch.results.length ? memorySearch.results.map(({ record }) => (
+                <div key={record.memory_id} className="rounded-lg border border-white/10 bg-slate-950/50 p-2">
+                  <div className="text-[11px] font-medium text-slate-100">{record.title}</div>
+                  <div className="mt-1 flex flex-wrap gap-1">
+                    <StatusPill>{record.domain.toUpperCase()}</StatusPill>
+                    <StatusPill tone="warn">{record.evidence_class}</StatusPill>
+                    <StatusPill>{record.integrity_state}</StatusPill>
+                  </div>
+                  <div className="mt-1 text-[9px] text-slate-500">{record.source_refs.length} source reference(s) · {record.region_id || 'region unassigned'}</div>
+                </div>
+              )) : <div className="rounded-lg border border-dashed border-white/10 p-3 text-[10px] text-slate-500">{memoryQuery ? 'No matching indexed records.' : 'No geographic records loaded yet. Refresh the map to build the viewport index.'}</div>}
+            </div>
+            <div className="mt-2 text-[9px] leading-relaxed text-slate-500">
+              {memoryIndex.controls.source_records_mutated ? 'Source mutation detected.' : 'Source records unchanged.'}
+              {' '}Semantic retrieval, persistent encrypted storage and authenticated incident events are not connected in this version.
             </div>
           </section>
 
