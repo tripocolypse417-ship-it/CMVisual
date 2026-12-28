@@ -116,10 +116,14 @@ assert.equal(monotonicSearch.result_count, 1);
 assert.equal(monotonicSearch.results[0].record.event_time, null);
 assert.equal(monotonicSearch.results[0].record.attributes.observed_monotonic_ns, 1234);
 
+const unassigned = searchUniversalWorldMemory(index, { query: 'sensor-02', domains: ['event'] });
+assert.equal(unassigned.result_count, 1);
+assert.equal(unassigned.results[0].record.region_id, null, 'unassigned events must remain unassigned');
+
 const filtered = searchUniversalWorldMemory(index, {
   query: 'sensor', domains: ['event'], regionId: 'lebanon-mo-us',
 });
-assert.equal(filtered.result_count, 1, 'unassigned events must not be silently attached to Lebanon');
+assert.equal(filtered.result_count, 1, 'region filtering must exclude unassigned events');
 
 const empty = searchUniversalWorldMemory(index, { query: 'no-such-record' });
 assert.equal(empty.result_count, 0);
