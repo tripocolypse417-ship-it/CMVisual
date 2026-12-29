@@ -61,8 +61,8 @@ export function assessFusionEvidence(item, { now = Date.now(), maxAgeMs = 30000 
   const integrity = String(item.integrityState || '').toUpperCase();
   if (!['CHECKSUMMED', 'VERIFIED'].includes(integrity)) reasons.push('INTEGRITY_NOT_ESTABLISHED');
 
-  const quality = String(item.qualityStatus || 'ACCEPTED').toUpperCase();
-  if (!['ACCEPTED'].includes(quality)) reasons.push('QUALITY_NOT_ACCEPTED');
+  const quality = String(item.qualityStatus || '').toUpperCase();
+  if (quality !== 'ACCEPTED') reasons.push('QUALITY_NOT_ACCEPTED_OR_UNASSESSED');
 
   const direction = normalizeDirection(item.direction);
   if (!direction) reasons.push('INVALID_EVIDENCE_DIRECTION');
