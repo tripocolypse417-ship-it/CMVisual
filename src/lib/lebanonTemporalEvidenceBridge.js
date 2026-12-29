@@ -214,6 +214,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       && Number.isFinite(gnss.latitude) && gnss.latitude >= -90 && gnss.latitude <= 90
       && Number.isFinite(gnss.longitude) && gnss.longitude >= -180 && gnss.longitude <= 180
       && Number.isFinite(gnss.accuracy_m) && gnss.accuracy_m >= 0
+      && validDate(gnss.captured_at)
       && Number.isFinite(gnssTimestamp)
       ? {
           latitude: gnss.latitude,
