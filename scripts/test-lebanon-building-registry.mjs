@@ -43,6 +43,7 @@ assert.equal(registry.storage_policy, 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_
 assert.equal(registry.counts.geometry_validated, 0);
 assert.equal(registry.counts.independently_validated, 0);
 assert.ok(registry.records.every((record) => record.registry_id.includes(':')));
+assert.ok(registry.records.every((record) => /^geometry-v1:[a-f0-9]{16}$/.test(record.geometry_version)));
 
 const duplicate = buildBuildingRegistry([{
   metadata: { source: 'OpenStreetMap', rights_state: 'UNKNOWN' },
