@@ -27,7 +27,6 @@ export default function UniversalMind() {
   const [channel, setChannel] = useState('general');
   const [kind, setKind] = useState('discussion');
   const [draft, setDraft] = useState('');
-  const [storageAvailable, setStorageAvailable] = useState(true);
   const [memoryItems, setMemoryItems] = useState([]);
   const [memoryTitle, setMemoryTitle] = useState('');
   const [memoryContent, setMemoryContent] = useState('');
@@ -413,7 +412,7 @@ export default function UniversalMind() {
               <textarea id="um-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={20000} rows={3} placeholder="Add a project message, task, review request, or handoff…" className="min-h-[76px] flex-1 resize-y rounded-lg border border-white/10 bg-[#071119] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/40"/>
               <button type="submit" disabled={!draft.trim() || posting} className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"><Send size={14}/><span className="hidden sm:inline">{posting ? 'SAVING…' : 'POST'}</span></button>
             </div>
-            {!storageAvailable && <p className="mt-2 text-xs text-amber-300">Browser storage is unavailable or full. New entries may not persist after leaving this page.</p>}
+            {boardError && <p role="status" className="mt-2 text-xs text-amber-300">{boardError}</p>}
           </form>
         </section>
 
