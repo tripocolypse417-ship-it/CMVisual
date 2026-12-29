@@ -27,7 +27,7 @@ assert.equal(evaluateLayerUse({ ...approved, rights_state: 'RESTRICTED' }, 'tran
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'UNRESOLVED' }, 'persistence').allowed, false);
 assert.equal(evaluateLayerUse({ ...approved, persistence_allowed: 'true' }, 'persistence').allowed, false);
 assert.equal(evaluateLayerUse({ ...approved, terms_url: null }, 'persistence').reason, 'REVIEW_EVIDENCE_INCOMPLETE');
-assert.equal(evaluateLayerUse({ ...approved, rights_reviewed_at: null }, 'persistence').allowed, false);
+assert.equal(evaluateLayerUse({ ...approved, rights_reviewed_at: null }, 'persistence').allowed, false);\nassert.equal(evaluateLayerUse({ ...approved, rights_reviewed_at: 'not-a-date' }, 'persistence').reason, 'REVIEW_TIMESTAMP_INVALID');\nassert.equal(evaluateLayerUse({ ...approved, rights_reviewed_at: '2999-01-01T00:00:00.000Z' }, 'persistence').reason, 'REVIEW_TIMESTAMP_INVALID');\nassert.equal(evaluateLayerUse({ ...approved, rights_expiry: '2000-01-01T00:00:00.000Z' }, 'persistence').reason, 'RIGHTS_REVIEW_EXPIRED_OR_INVALID');
 assert.equal(evaluateLayerUse(approved, 'unknown-use').reason, 'UNSUPPORTED_USE');
 assert.throws(() => assertLayerUseAllowed({ ...approved, persistence_allowed: false }, 'persistence'), /EXPLICIT_PERMISSION_NOT_GRANTED/);
 assert.throws(() => createRightsBoundLayerPackage([{ id: 1 }], { rights_state: 'UNKNOWN' }), /RIGHTS_STATE_BLOCKS_USE/);
