@@ -25,7 +25,7 @@ function normalizeMessages(messages) {
   return messages.map(message => ({ role: message.role, content: message.content }));
 }
 
-async function invokeHosted(providerId, config, key, messages, maxTokens, signal) {
+async function invokeHosted(config, key, messages, maxTokens, signal) {
   const commonHeaders = { 'content-type': 'application/json', authorization: `Bearer ${key}` };
   let url = config.endpoint;
   let headers = commonHeaders;
@@ -117,7 +117,7 @@ export default async function(req) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
-      const result = await invokeHosted(providerId, config, key, body.messages, maxTokens, controller.signal);
+      const result = await invokeHosted(config, key, body.messages, maxTokens, controller.signal);
       if (!result.ok) return Response.json(safeError(providerId, result.status), { status: 502, headers: cors });
       return Response.json({
         protocol: 'waveradar-provider-gateway-v1',
