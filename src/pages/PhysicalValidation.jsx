@@ -606,29 +606,62 @@ export default function PhysicalValidation() {
             <b className="text-xs text-amber-200">KNOWN-POINT ACCURACY CHECK</b>
             <p className="text-[11px] text-slate-400 mt-1">Use a physical landmark with a known distance and bearing. Enter the reference and observed values; WaveRadar calculates the difference and saves the evidence. This does not pass calibration automatically.</p>
           </div>
+          <label className="flex items-center gap-2 text-[11px] text-slate-300">
+            <input type="checkbox" checked={useCoordinateControlPoint} onChange={event => setUseCoordinateControlPoint(event.target.checked)} />
+            Compare against an operator-supplied WGS84 control point
+          </label>
           <div className="grid sm:grid-cols-2 gap-2">
             <label className="text-[11px] text-slate-300">Reference / landmark name
-              <input value={knownPointName} onChange={e => setKnownPointName(e.target.value)} placeholder="e.g. marked doorway A" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              <input value={knownPointName} onChange={e => setKnownPointName(e.target.value)} placeholder="e.g. surveyed control point A" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
             </label>
-            <label className="text-[11px] text-slate-300">Known distance (meters)
-              <input type="number" min="0" step="0.01" value={referenceDistance} onChange={e => setReferenceDistance(e.target.value)} placeholder="Reference value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Observed distance (meters)
-              <input type="number" min="0" step="0.01" value={observedDistance} onChange={e => setObservedDistance(e.target.value)} placeholder="Measured / observed value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Known bearing (degrees)
-              <input type="number" min="0" max="360" step="0.1" value={referenceBearing} onChange={e => setReferenceBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Observed bearing (degrees)
-              <input type="number" min="0" max="360" step="0.1" value={observedBearing} onChange={e => setObservedBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
+            {useCoordinateControlPoint ? <>
+              <label className="text-[11px] text-slate-300">Reference latitude (WGS84)
+                <input type="number" min="-90" max="90" step="0.0000001" value={referenceLatitude} onChange={e => setReferenceLatitude(e.target.value)} placeholder="37.6800000" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference longitude (WGS84)
+                <input type="number" min="-180" max="180" step="0.0000001" value={referenceLongitude} onChange={e => setReferenceLongitude(e.target.value)} placeholder="-92.6600000" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference horizontal accuracy (m, optional)
+                <input type="number" min="0" step="0.01" value={referenceAccuracy} onChange={e => setReferenceAccuracy(e.target.value)} placeholder="Leave blank if unknown" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference source / survey ID
+                <input value={referenceSource} onChange={e => setReferenceSource(e.target.value)} placeholder="Survey record, control point ID, source" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+            </> : <>
+              <label className="text-[11px] text-slate-300">Known distance (meters)
+                <input type="number" min="0" step="0.01" value={referenceDistance} onChange={e => setReferenceDistance(e.target.value)} placeholder="Reference value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Observed distance (meters)
+                <input type="number" min="0" step="0.01" value={observedDistance} onChange={e => setObservedDistance(e.target.value)} placeholder="Measured / observed value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Known bearing (degrees)
+                <input type="number" min="0" max="360" step="0.1" value={referenceBearing} onChange={e => setReferenceBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Observed bearing (degrees)
+                <input type="number" min="0" max="360" step="0.1" value={observedBearing} onChange={e => setObservedBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+            </>}
           </div>
-          <button onClick={recordKnownPointCheck} disabled={!knownPointName.trim() || [referenceDistance, observedDistance, referenceBearing, observedBearing].some(value => value === '') || ![Number(referenceDistance), Number(observedDistance), Number(referenceBearing), Number(observedBearing)].every(Number.isFinite) || Number(referenceDistance) < 0 || Number(observedDistance) < 0} className="border border-amber-300/40 px-3 py-2 text-xs disabled:opacity-30">CALCULATE & RECORD CHECK</button>
+          {useCoordinateControlPoint && <p className="text-[10px] text-amber-200/70">Requires opt-in GNSS capture and a fresh fix. Reference coordinates/source are operator-supplied and remain unverified until independently authenticated. Coordinates are stored only in encrypted local SQLite; remote validation summaries exclude them.</p>}
+          <button onClick={recordKnownPointCheck} disabled={!knownPointName.trim() || (useCoordinateControlPoint
+            ? (!includeLocation || referenceLatitude === '' || referenceLongitude === '' || !referenceSource.trim()
+              || ![Number(referenceLatitude), Number(referenceLongitude)].every(Number.isFinite)
+              || Number(referenceLatitude) < -90 || Number(referenceLatitude) > 90
+              || Number(referenceLongitude) < -180 || Number(referenceLongitude) > 180
+              || (referenceAccuracy !== '' && (!Number.isFinite(Number(referenceAccuracy)) || Number(referenceAccuracy) < 0))
+              || !isFreshGnssFix(locationFixRef.current))
+            : ([referenceDistance, observedDistance, referenceBearing, observedBearing].some(value => value === '')
+              || ![Number(referenceDistance), Number(observedDistance), Number(referenceBearing), Number(observedBearing)].every(Number.isFinite)
+              || Number(referenceDistance) < 0 || Number(observedDistance) < 0))}
+            className="border border-amber-300/40 px-3 py-2 text-xs disabled:opacity-30">CALCULATE & RECORD CHECK</button>
           {knownPointChecks.length > 0 && <div className="space-y-2">
             <div className="text-xs text-emerald-200">{knownPointChecks.length} known-point comparison(s) recorded · calibration remains unverified</div>
             {knownPointChecks.slice(-3).reverse().map(check => <div key={check.checkId} className="rounded border border-white/10 p-2 text-xs" >
               <div className="font-semibold">{check.referenceName}</div>
-              <div className="font-mono text-slate-300 mt-1">Distance error: {check.absoluteDistanceErrorMeters.toFixed(2)} m · Bearing error: {check.absoluteBearingErrorDegrees.toFixed(1)}°</div>
+              {check.horizontalErrorMeters != null
+                ? <div className="font-mono text-slate-300 mt-1">Horizontal residual: {check.horizontalErrorMeters.toFixed(2)} m · GNSS uncertainty: ±{check.observedAccuracyMeters.toFixed(1)} m</div>
+                : <div className="font-mono text-slate-300 mt-1">Distance error: {check.absoluteDistanceErrorMeters.toFixed(2)} m · Bearing error: {check.absoluteBearingErrorDegrees.toFixed(1)}°</div>}
+              {check.referenceSource && <div className="text-[10px] text-slate-500 mt-1">REFERENCE: {check.referenceSource}</div>}
               <div className="text-[10px] text-amber-200 mt-1">RECORDED · REVIEW REQUIRED · NOT A PASS</div>
             </div>)}
           </div>}
