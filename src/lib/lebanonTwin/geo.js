@@ -210,73 +210,66 @@ async function readJson(response, sourceName) {
 export async function fetchLebanonCityLayer(layerKey, {
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
-  pageSize = 2000,
+  pageSize = 500,
   outFields = null,
   where = '1=1',
 } = {}) {
   if (typeof fetchImpl !== 'function') throw new TypeError('A fetch implementation is required.');
   const layer = LEBANON_CITY_LAYERS[layerKey];
-  if (!layer) throw new TypeError(`Unknown Lebanon city layer: ${layerKey}`);
+  if (!layer) throw new TypeError('Unknown Lebanon city layer: ' + layerKey);
   const requestedFields = outFields || layer.outFields;
-  if (layerKey === 'addresses' && (requestedFields.split(',').some((field) => /^\s*OWNADD/i.test(field)) || requestedFields.split(',').some((field) => field.trim() === '*'))) {
+  if (layerKey === 'addresses' && (requestedFields.split(',').some((field) => /^\\s*OWNADD/i.test(field)) || requestedFields.split(',').some((field) => field.trim() === '*'))) {
     throw new Error('Owner mailing-address fields are excluded from the WaveRadar city address adapter.');
   }
-  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) {
-    throw new TypeError('pageSize must be an integer from 1 to 2000.');
-  }
-
+  if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) throw new TypeError('pageSize must be an integer from 1 to 2000.');
+  // Freeze the service result set before geometry retrieval; offset paging can skip or repeat rows when ordering changes.
+  const idUrl = new URL(layer.url + '/query');
+  idUrl.search = new URLSearchParams({ where, returnIdsOnly: 'true', f: 'json' }).toString();
+  const idPayload = await readJson(await fetchImpl(idUrl.toString(), { headers: { Accept: 'application/json' } }), layer.title + ' object-ID query');
+  const objectIdField = idPayload && idPayload.objectIdFieldName;
+  if (typeof objectIdField !== 'string' || !objectIdField.trim() || !Array.isArray(idPayload.objectIds)) throw new Error(layer.title + ' did not return a valid objectIdFieldName and objectIds array.');
+  const ids = idPayload.objectIds;
+  const keys = ids.map(String);
+  if (keys.some((id) => !id || id === 'null' || id === 'undefined') || new Set(keys).size !== keys.length) throw new Error(layer.title + ' returned missing or duplicate object IDs; refusing an ambiguous import.');
+  const stableIds = ids.slice().sort((x, y) => { const nx = Number(x), ny = Number(y); return Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : String(x).localeCompare(String(y)); });
+  const fields = Array.from(new Set(requestedFields.split(',').map((x) => x.trim()).filter(Boolean).concat([objectIdField]))).join(',');
+  const expected = new Set(stableIds.map(String));
+  const received = new Set();
   const features = [];
-  let offset = 0;
   let pages = 0;
-  while (true) {
-    const url = new URL(`${layer.url}/query`);
-    url.search = new URLSearchParams({
-      where,
-      outFields: requestedFields,
-      returnGeometry: 'true',
-      outSR: '4326',
-      f: 'geojson',
-      resultOffset: String(offset),
-      resultRecordCount: String(pageSize),
-    }).toString();
-    const payload = await readJson(
-      await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }),
-      layer.title
-    );
-    if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) {
-      throw new Error(`${layer.title} did not return a GeoJSON FeatureCollection.`);
+  for (let offset = 0; offset < stableIds.length; offset += pageSize) {
+    const batch = stableIds.slice(offset, offset + pageSize);
+    const url = new URL(layer.url + '/query');
+    url.search = new URLSearchParams({ objectIds: batch.join(','), outFields: fields, returnGeometry: 'true', outSR: '4326', f: 'geojson' }).toString();
+    const payload = await readJson(await fetchImpl(url.toString(), { headers: { Accept: 'application/geo+json, application/json' } }), layer.title);
+    if (payload?.type !== 'FeatureCollection' || !Array.isArray(payload.features)) throw new Error(layer.title + ' did not return a GeoJSON FeatureCollection.');
+    for (const feature of payload.features) {
+      const properties = feature?.properties || {};
+      const rawId = feature?.id ?? properties[objectIdField];
+      if (rawId === null || rawId === undefined) throw new Error(layer.title + ' returned a feature without its ' + objectIdField + ' identity.');
+      const key = String(rawId);
+      if (!expected.has(key)) throw new Error(layer.title + ' returned unexpected object ID ' + key + '; refusing an inconsistent import.');
+      if (received.has(key)) throw new Error(layer.title + ' returned duplicate object ID ' + key + '; refusing an inconsistent import.');
+      received.add(key);
+      features.push(feature);
     }
-    features.push(...payload.features);
     pages += 1;
-    if (payload.exceededTransferLimit !== true && payload.features.length < pageSize) break;
-    if (payload.features.length === 0) break;
-    offset += payload.features.length;
-    if (offset > 100000) throw new Error(`${layer.title} exceeded the 100,000-feature safety limit.`);
   }
-
+  const missing = Array.from(expected).filter((id) => !received.has(id));
+  if (missing.length) throw new Error(layer.title + ' object-ID reconciliation failed: ' + missing.length + ' of ' + expected.size + ' requested features were not returned.');
   return {
-    type: 'FeatureCollection',
-    features,
+    type: 'FeatureCollection', features,
     metadata: {
-      region: 'Lebanon, Missouri, USA',
-      layer: layerKey,
-      title: layer.title,
-      source: 'City of Lebanon, Missouri',
-      source_id: layer.sourceId,
-      source_url: layer.url,
-      retrieved_at: now(),
-      feature_count: features.length,
-      page_count: pages,
-      coordinate_reference: 'EPSG:4326',
-      rights_state: 'UNRESOLVED',
-      validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED',
-      persistence_allowed: false,
+      region: 'Lebanon, Missouri, USA', layer: layerKey, title: layer.title, source: 'City of Lebanon, Missouri',
+      source_id: layer.sourceId, source_url: layer.url, retrieved_at: now(), feature_count: features.length,
+      page_count: pages, selected_object_id_count: stableIds.length, object_id_field: objectIdField,
+      retrieval_method: 'OBJECT_ID_MANIFEST_BATCHES', coordinate_reference: 'EPSG:4326', rights_state: 'UNRESOLVED',
+      validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED', persistence_allowed: false,
       privacy_state: layerKey === 'addresses' ? 'OWNER_MAILING_ADDRESS_FIELDS_EXCLUDED' : 'NO_PERSONAL_OWNER_MAILING_FIELDS_REQUESTED',
-      warning: 'Public query access was verified, but an explicit reuse license was not found. Do not persist, redistribute, or use offline until data terms are confirmed.',
-    },
+      warning: 'Public query access was verified, but an explicit reuse license was not found. Do not persist, redistribute, or use offline until data terms are confirmed.'
+    }
   };
 }
-
 export async function fetchLebanonOfficialBoundary(options = {}) {
   const result = await fetchLebanonCityLayer('boundary', options);
   if (result.features.length !== 1 || !isPolygonGeometry(result.features[0]?.geometry)) {
