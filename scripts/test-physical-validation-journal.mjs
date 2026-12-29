@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
+import { buildRemoteValidationMetrics, compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
 
 const gnssFix = normalizeGnssFix({
   timestamp: Date.parse('2026-12-29T12:00:00.000Z'),
@@ -83,6 +83,20 @@ const gnssSampleEvent = toPhysicalValidationEvidenceEvent({
 });
 assert.equal(gnssSampleEvent.coordinateFrame, 'WGS84');
 assert.equal(gnssSampleEvent.payload.location.accuracy_m, 8.5);
+
+const remoteMetrics = buildRemoteValidationMetrics({
+  durationMs: 60000,
+  qualityMeaning: 'CAPTURE_COMPLETENESS_ONLY_NOT_ACCURACY',
+  headingSamples: 12,
+  motionSamples: 20,
+  cameraState: 'AVAILABLE',
+  groundTruthMarkers: 2,
+  knownPointCheckCount: 1,
+});
+assert.equal(remoteMetrics.dataTransferPolicy, 'SUMMARY_ONLY; RAW_SENSOR_GNSS_AND_CONTROL_POINT_COORDINATES_EXCLUDED');
+assert.equal(JSON.stringify(remoteMetrics).includes('latitude'), false);
+assert.equal(JSON.stringify(remoteMetrics).includes('longitude'), false);
+assert.equal(JSON.stringify(remoteMetrics).includes('BROWSER_GEOLOCATION'), false);
 
 const knownPointCheck = {
   checkId: 'known-point-1',
