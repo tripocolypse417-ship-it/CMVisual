@@ -211,6 +211,7 @@ export async function fetchLebanonCityLayer(layerKey, {
   fetchImpl = globalThis.fetch,
   now = () => new Date().toISOString(),
   pageSize = 500,
+  maxFeatures = 100000,
   outFields = null,
   where = '1=1',
 } = {}) {
@@ -222,6 +223,7 @@ export async function fetchLebanonCityLayer(layerKey, {
     throw new Error('Owner mailing-address fields are excluded from the WaveRadar city address adapter.');
   }
   if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 2000) throw new TypeError('pageSize must be an integer from 1 to 2000.');
+  if (!Number.isInteger(maxFeatures) || maxFeatures < 1 || maxFeatures > 100000) throw new TypeError('maxFeatures must be an integer from 1 to 100000.');
   // Freeze the service result set before geometry retrieval; offset paging can skip or repeat rows when ordering changes.
   const idUrl = new URL(layer.url + '/query');
   idUrl.search = new URLSearchParams({ where, returnIdsOnly: 'true', f: 'json' }).toString();
@@ -229,6 +231,10 @@ export async function fetchLebanonCityLayer(layerKey, {
   const objectIdField = idPayload && idPayload.objectIdFieldName;
   if (typeof objectIdField !== 'string' || !objectIdField.trim() || !Array.isArray(idPayload.objectIds)) throw new Error(layer.title + ' did not return a valid objectIdFieldName and objectIds array.');
   const ids = idPayload.objectIds;
+  // Reject oversized manifests before any geometry batch is requested or accumulated.
+  if (ids.length > maxFeatures) {
+    throw new Error(layer.title + ' object-ID manifest exceeds maxFeatures (' + ids.length + ' > ' + maxFeatures + '); refusing an unbounded import.');
+  }
   const keys = ids.map(String);
   if (keys.some((id) => !id || id === 'null' || id === 'undefined') || new Set(keys).size !== keys.length) throw new Error(layer.title + ' returned missing or duplicate object IDs; refusing an ambiguous import.');
   const stableIds = ids.slice().sort((x, y) => { const nx = Number(x), ny = Number(y); return Number.isFinite(nx) && Number.isFinite(ny) ? nx - ny : String(x).localeCompare(String(y)); });
@@ -262,7 +268,7 @@ export async function fetchLebanonCityLayer(layerKey, {
     metadata: {
       region: 'Lebanon, Missouri, USA', layer: layerKey, title: layer.title, source: 'City of Lebanon, Missouri',
       source_id: layer.sourceId, source_url: layer.url, retrieved_at: now(), feature_count: features.length,
-      page_count: pages, selected_object_id_count: stableIds.length, object_id_field: objectIdField,
+      page_count: pages, selected_object_id_count: stableIds.length, max_feature_limit: maxFeatures, object_id_field: objectIdField,
       retrieval_method: 'OBJECT_ID_MANIFEST_BATCHES', coordinate_reference: 'EPSG:4326', rights_state: 'UNRESOLVED',
       validation_state: 'SOURCE_ACCESSED_NOT_INDEPENDENTLY_VALIDATED', persistence_allowed: false,
       privacy_state: layerKey === 'addresses' ? 'OWNER_MAILING_ADDRESS_FIELDS_EXCLUDED' : 'NO_PERSONAL_OWNER_MAILING_FIELDS_REQUESTED',
