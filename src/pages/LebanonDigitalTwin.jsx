@@ -17,7 +17,7 @@ import {
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
 import { isPointWithinGeoJson } from '../lib/lebanonTwin/spatialEvidence.js';
-import { buildPersistableLebanonSnapshot } from '../lib/lebanonTwin/snapshotPersistence.js';
+import { buildPersistableLebanonSnapshot, canExportLebanonSnapshot } from '../lib/lebanonTwin/snapshotPersistence.js';
 import { nativeEvidenceStore } from '../lib/nativeEvidenceStore.js';
 import { createEvidenceJournalRepository } from '../lib/evidenceJournalRepository.js';
 
@@ -223,6 +223,11 @@ export default function LebanonDigitalTwin() {
       const result = await nativeEvidenceStore.readSnapshot(snapshotId);
       if (!result.available || !result.found || !result.snapshot) {
         setSnapshotStatus('SNAPSHOT EXPORT READ UNAVAILABLE');
+        return;
+      }
+      const exportRights = canExportLebanonSnapshot(result.snapshot);
+      if (!exportRights.allowed) {
+        setSnapshotStatus(`SNAPSHOT EXPORT BLOCKED · ${exportRights.reason}`);
         return;
       }
       const payload = {
