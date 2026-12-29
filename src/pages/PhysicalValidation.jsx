@@ -4,7 +4,7 @@ import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
 import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
-import { compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
+import { buildRemoteValidationMetrics, compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -403,7 +403,7 @@ export default function PhysicalValidation() {
           repeatability_score: 0,
           calibration_status: 'UNVERIFIED',
           sample_count: data.current.length,
-          metrics_json: JSON.stringify({
+          metrics_json: JSON.stringify(buildRemoteValidationMetrics({
             durationMs: elapsed,
             qualityMeaning: 'CAPTURE_COMPLETENESS_ONLY_NOT_ACCURACY',
             headingSamples,
@@ -411,8 +411,7 @@ export default function PhysicalValidation() {
             cameraState,
             groundTruthMarkers: marks.length,
             knownPointCheckCount: knownPointChecks.length,
-            evidencePolicy: 'Per-field evidenceByField classifications are authoritative; mixed sample envelope is UNKNOWN.',
-          }),
+          })),
           limitations_json: JSON.stringify([
             'Phone/browser sensors are device-dependent.',
             'No through-wall measurement is claimed by this validation run.',
