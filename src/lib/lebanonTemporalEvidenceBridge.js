@@ -2,8 +2,8 @@
  * Read-only projection of canonical WaveRadar event envelopes into the
  * Lebanon digital-twin temporal workspace.
  *
- * This adapter validates the v1 envelope's required structure but does not
- * replace the authoritative JSON Schema validator or verify payload hashes.
+ * This adapter enforces v1 field constraints but does not replace an independent
+ * JSON Schema validator or verify payload hashes.
  */
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 
@@ -224,7 +224,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
   });
   const lebanonEvents = events.filter(event => event.region_scope === 'LEBANON_DECLARED');
   const unassignedEvents = events.filter(event => event.region_scope === 'UNASSIGNED');
-  return Object.freeze({
+  return deepFreeze({
     status: 'READ_ONLY_LEDGER_PROJECTION',
     region_id: LEBANON_TWIN_REGION_ID,
     projection_type: 'READ_ONLY_TEMPORAL_EVIDENCE',
