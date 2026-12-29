@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { buildPersistableLebanonSnapshot } from '../src/lib/lebanonTwin/snapshotPersistence.js';
+import { buildPersistableLebanonSnapshot, canExportLebanonSnapshot } from '../src/lib/lebanonTwin/snapshotPersistence.js';
 import { fetchLebanonUsgsLidarCoverage } from '../src/lib/lebanonTwin/geo.js';
 
 const capturedAt = '2026-12-29T12:00:00.000Z';
@@ -36,6 +36,19 @@ assert.equal(approved.authorized_layers[0].metadata.offline_cache_authorized, tr
 assert.equal(approved.blocked_layers.length, 1);
 assert.equal(JSON.stringify(approved).includes('road-1'), false);
 assert.equal(approved.operational_eligibility, false);
+assert.equal(canExportLebanonSnapshot(approved, Date.parse('2026-12-29T12:00:00.000Z')).allowed, true);
+const nonRedistributable = buildPersistableLebanonSnapshot({
+  layers: {
+    licensed: {
+      metadata: { ...approvedMetadata, redistribution_allowed: false },
+      features: [{ id: 'licensed-1' }],
+    },
+  },
+  capturedAt,
+  now: Date.parse('2026-12-29T12:00:00.000Z'),
+});
+assert.equal(nonRedistributable.persistence_allowed, true);
+assert.equal(canExportLebanonSnapshot(nonRedistributable, Date.parse('2026-12-29T12:00:00.000Z')).allowed, false);
 assert.equal(Object.isFrozen(approved), true);
 
 const boundaryGeometry = {
