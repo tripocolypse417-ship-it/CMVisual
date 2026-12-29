@@ -65,9 +65,12 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           invalid.put(i);
           continue;
         }
-        String eventId = event.optString("eventId", "").trim();
-        String incidentId = event.optString("incidentId", "").trim();
-        if (eventId.isEmpty() || incidentId.isEmpty()) {
+        String rawEventId = event.optString("eventId", "");
+        String rawIncidentId = event.optString("incidentId", "");
+        String eventId = rawEventId.trim();
+        String incidentId = rawIncidentId.trim();
+        if (eventId.isEmpty() || incidentId.isEmpty()
+          || !eventId.equals(rawEventId) || !incidentId.equals(rawIncidentId)) {
           invalid.put(i);
           continue;
         }
