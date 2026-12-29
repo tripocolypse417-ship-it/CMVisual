@@ -236,7 +236,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     if (!(value instanceof Number)) return false;
     double number = ((Number) value).doubleValue();
     return Double.isFinite(number) && Math.rint(number) == number
-      && number >= Long.MIN_VALUE && number <= Long.MAX_VALUE;
+      && Math.abs(number) <= 9007199254740991d;
   }
 
   private static boolean validOptionalString(JSONObject event, String key) {
