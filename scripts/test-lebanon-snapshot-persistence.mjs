@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict';
+import { buildPersistableLebanonSnapshot } from '../src/lib/lebanonTwin/snapshotPersistence.js';
+
+const capturedAt = '2026-12-29T12:00:00.000Z';
+const approvedMetadata = {
+  source: 'USGS 3DEP coverage index',
+  source_id: 'usgs-3dep-index',
+  source_url: 'https://www.usgs.gov/3d-elevation-program',
+  license: 'Public domain',
+  rights_state: 'APPROVED',
+  persistence_allowed: true,
+  offline_cache_allowed: true,
+  derivatives_allowed: true,
+  redistribution_allowed: true,
+  commercial_use_allowed: true,
+  terms_url: 'https://www.usgs.gov/3d-elevation-program/about-3dep-products-services',
+  rights_reviewed_at: '2026-12-29T00:00:00.000Z',
+  rights_expiry: null,
+};
+const approved = buildPersistableLebanonSnapshot({
+  layers: {
+    usgsDem: { metadata: approvedMetadata, features: [{ id: 'tile-1', type: 'Feature', properties: {}, geometry: null }] },
+    cityRoads: { metadata: { source: 'City roads', rights_state: 'UNRESOLVED' }, features: [{ id: 'road-1' }] },
+  },
+  capturedAt,
+  now: Date.parse('2026-12-29T12:00:00.000Z'),
+});
+assert.equal(approved.persistence_allowed, true);
+assert.equal(approved.offline_cache_allowed, true);
+assert.equal(approved.feature_count, 1);
+assert.equal(approved.authorized_layers.length, 1);
+assert.equal(approved.authorized_layers[0].layer_key, 'usgsDem');
+assert.equal(approved.authorized_layers[0].metadata.authorized_use, 'persistence');
+assert.equal(approved.authorized_layers[0].metadata.offline_cache_authorized, true);
+assert.equal(approved.blocked_layers.length, 1);
+assert.equal(JSON.stringify(approved).includes('road-1'), false);
+assert.equal(approved.operational_eligibility, false);
+assert.equal(Object.isFrozen(approved), true);
+
+const conditional = buildPersistableLebanonSnapshot({
+  layers: {
+    conditional: {
+      metadata: {
+        ...approvedMetadata,
+        rights_state: 'APPROVED_WITH_CONDITIONS',
+        conditions_satisfied: true,
+        conditions_reviewed_at: '2026-12-29T11:00:00.000Z',
+      },
+      features: [{ id: 'conditional-1' }],
+    },
+  },
+  capturedAt,
+  now: Date.parse('2026-12-29T12:00:00.000Z'),
+});
+assert.equal(conditional.persistence_allowed, true);
+
+const conditionalBlocked = buildPersistableLebanonSnapshot({
+  layers: {
+    conditional: {
+      metadata: {
+        ...approvedMetadata,
+        rights_state: 'APPROVED_WITH_CONDITIONS',
+        conditions_satisfied: false,
+      },
+      features: [{ id: 'must-not-persist' }],
+    },
+  },
+  capturedAt,
+  now: Date.parse('2026-12-29T12:00:00.000Z'),
+});
+assert.equal(conditionalBlocked.persistence_allowed, false);
+assert.equal(JSON.stringify(conditionalBlocked).includes('must-not-persist'), false);
+
+const noneAuthorized = buildPersistableLebanonSnapshot({
+  layers: { unknown: { metadata: { rights_state: 'UNKNOWN' }, features: [{ id: 'private-1' }] } },
+  capturedAt,
+  now: Date.parse('2026-12-29T12:00:00.000Z'),
+});
+assert.equal(noneAuthorized.persistence_allowed, false);
+assert.equal(noneAuthorized.authorized_layers.length, 0);
+assert.equal(JSON.stringify(noneAuthorized).includes('private-1'), false);
+
+assert.throws(() => buildPersistableLebanonSnapshot({ layers: [], capturedAt }), /LAYERS_MUST_BE_OBJECT/);
+assert.throws(() => buildPersistableLebanonSnapshot({ layers: {}, capturedAt: '2026-12-29' }), /CANONICAL_UTC/);
+console.log('Lebanon rights-gated snapshot persistence tests: PASS');
