@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, Circle, ClipboardList, Database, MessageSquare, Plus, Send, ShieldCheck, WifiOff } from 'lucide-react';
+import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, ClipboardList, Database, MessageSquare, Send, ShieldCheck, WifiOff } from 'lucide-react';
 import { createMessageEnvelope, CHANNELS, MESSAGE_KINDS } from '@/lib/universalMindProtocol';
 import { PROVIDER_PROFILES } from '@/lib/universalMindProviderRegistry';
 
