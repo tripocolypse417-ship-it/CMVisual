@@ -14,6 +14,8 @@ assert.equal(assessFusionEvidence(base, { now }).accepted, true);
 assert.equal(assessFusionEvidence({ ...base, observedAt: now - 60000 }, { now }).reasons.includes('STALE_EVIDENCE'), true);
 assert.equal(assessFusionEvidence({ ...base, likelihoodRatio: null }, { now }).accepted, false);
 assert.equal(assessFusionEvidence({ ...base, integrityState: 'UNASSESSED' }, { now }).accepted, false);
+const { qualityStatus, ...withoutQuality } = base;
+assert.equal(assessFusionEvidence(withoutQuality, { now }).accepted, false);
 assert.equal(assessFusionEvidence({ ...base, direction: 'REFUTE', likelihoodRatio: 4 }, { now }).reasons.includes('DIRECTION_LIKELIHOOD_RATIO_MISMATCH'), true);
 assert.equal(assessFusionEvidence({ ...base, evidenceClass: 'SIMULATED' }, { now }).accepted, false);
 
