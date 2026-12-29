@@ -12,7 +12,7 @@ const text = value => typeof value === 'string' && value.trim().length > 0;
 // timestamps and date-only strings, which can silently shift event chronology.
 const validDate = value => {
   if (!text(value)) return false;
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.\\d{1,9})?(Z|[+-]\\d{2}:\\d{2})$/i.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/i.exec(value);
   if (!match) return false;
   const [, yearText, monthText, dayText, hourText, minuteText, secondText, zone] = match;
   const year = Number(yearText), month = Number(monthText), day = Number(dayText);
@@ -21,7 +21,7 @@ const validDate = value => {
   if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1
     || calendar.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return false;
   if (zone.toUpperCase() !== 'Z') {
-    const [, offsetHour, offsetMinute] = /[+-](\\d{2}):(\\d{2})/.exec(zone);
+    const [, offsetHour, offsetMinute] = /[+-](\d{2}):(\d{2})/.exec(zone);
     if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) return false;
   }
   return Number.isFinite(Date.parse(value));
