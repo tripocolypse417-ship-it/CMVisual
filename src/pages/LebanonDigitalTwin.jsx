@@ -88,6 +88,10 @@ export default function LebanonDigitalTwin() {
     if (query.length < 2 || !layers.addresses?.features) return [];
     return layers.addresses.features.filter((feature) => formatAddress(feature.properties).toLowerCase().includes(query)).slice(0, 8);
   }, [addressSearch, layers.addresses]);
+  const buildingRegistry = useMemo(
+    () => buildBuildingRegistry([layers.microsoftBuildings, layers.osmBuildings]),
+    [layers.microsoftBuildings, layers.osmBuildings]
+  );
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
   const loadCityBase = async () => {
@@ -304,6 +308,21 @@ export default function LebanonDigitalTwin() {
               <Mountain className="mr-1 inline h-3.5 w-3.5" /> {loading === 'elevation' ? 'CHECKING 3DEP…' : 'CHECK USGS 3DEP'}
               <span className="mt-1 block pl-5 text-[9px] text-yellow-100/55">Project index only · no raster/point-cloud download</span>
             </button>
+          </section>
+
+          <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
+            <h2 className="mb-2 text-[10px] font-mono tracking-widest text-slate-300">CANONICAL BUILDING REGISTRY · SESSION ONLY</h2>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-white">{buildingRegistry.counts.accepted_records.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">SOURCE RECORDS</div>
+              </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-amber-300">{buildingRegistry.counts.quarantined_records.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">QUARANTINED</div>
+              </div>
+            </div>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Source identities remain separate; no cross-provider building merges. Height, floors, occupancy, entrances and interiors remain unknown. No database writes or offline cache.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
