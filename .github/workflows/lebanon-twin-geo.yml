@@ -9,8 +9,10 @@ on:
       - "scripts/test-lebanon-building-registry.mjs"
       - "src/lib/lebanonTwinWorkspace.js"
       - "src/lib/lebanonTemporalEvidenceBridge.js"
+      - "schemas/waveradar-event-envelope-v1.schema.json"
       - "src/pages/LebanonDigitalTwin.jsx"
       - "scripts/test-lebanon-twin-workspace.mjs"
+      - "scripts/test-lebanon-temporal-bridge.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
