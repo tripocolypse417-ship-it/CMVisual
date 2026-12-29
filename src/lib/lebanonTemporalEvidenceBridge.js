@@ -184,6 +184,69 @@ function validateEnvelopeShape(event) {
 }
 
 /**
+ * Read-only projection from the encrypted SQLite evidence-ledger model.
+ * Only an explicit twin_region_id declaration assigns an event to Lebanon.
+ * UTC timeline positions are emitted only for declared UTC clock domains;
+ * device/remote/unknown clocks remain unaligned.
+ */
+export function buildLebanonEvidenceLedgerProjection(ledger) {
+  if (!ledger || !Array.isArray(ledger.events) || !Array.isArray(ledger.rejected)) {
+    throw new TypeError('VALID_EVIDENCE_LEDGER_REQUIRED');
+  }
+  const utcDomains = new Set(['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS']);
+  const events = ledger.events.map((event) => {
+    const declaredRegion = event.payload?.twin_region_id ?? event.payload?.data?.twin_region_id;
+    const regionScope = declaredRegion === LEBANON_TWIN_REGION_ID
+      ? 'LEBANON_DECLARED'
+      : typeof declaredRegion === 'string' && declaredRegion.trim()
+        ? 'OTHER_REGION' : 'UNASSIGNED';
+    const hasUtcCapture = event.capturedAt != null && utcDomains.has(event.clockDomain);
+    const observedAt = hasUtcCapture && Number.isFinite(new Date(event.capturedAt).getTime())
+      ? new Date(event.capturedAt).toISOString() : null;
+    const receivedAt = event.receivedAt != null && Number.isFinite(new Date(event.receivedAt).getTime())
+      ? new Date(event.receivedAt).toISOString() : null;
+    return {
+      event_id: event.eventId,
+      event_type: event.eventType,
+      incident_id: event.incidentId,
+      source_id: event.sourceId ?? null,
+      sequence: event.sequence ?? null,
+      region_scope: regionScope,
+      observed_at: observedAt,
+      received_at: receivedAt,
+      clock_domain: event.clockDomain || 'UNKNOWN',
+      timeline_at: observedAt,
+      evidence_class: event.evidenceClass || 'UNKNOWN',
+      integrity_state: event.integrityState || 'UNASSESSED',
+      source_event_ids: Array.isArray(event.sourceEventIds) ? [...event.sourceEventIds] : [],
+      payload: event.payload,
+    };
+  });
+  const lebanonEvents = events.filter(event => event.region_scope === 'LEBANON_DECLARED');
+  const unassignedEvents = events.filter(event => event.region_scope === 'UNASSIGNED');
+  return Object.freeze({
+    status: 'READ_ONLY_LEDGER_PROJECTION',
+    region_id: LEBANON_TWIN_REGION_ID,
+    projection_type: 'READ_ONLY_TEMPORAL_EVIDENCE',
+    quality_status: 'NOT_ASSESSED',
+    operational_eligibility: false,
+    event_count: events.length,
+    lebanon_declared_event_count: lebanonEvents.length,
+    unassigned_event_count: unassignedEvents.length,
+    rejected_count: ledger.rejected.length,
+    events,
+    rejected: ledger.rejected,
+    limitations: [
+      'Only an explicit twin_region_id declaration assigns an event to Lebanon.',
+      'Only declared UTC clock domains receive timeline positions; other clocks remain unaligned.',
+      'The SQLite ledger preserves source evidence but this projection does not independently verify physical accuracy or source truth.',
+      'No spatial position, building identity, occupancy, hazard, or prediction is inferred from a sensor event.',
+      'Operational eligibility remains false.',
+    ],
+  });
+}
+
+/**
  * @param {Array<object>} envelopes Canonical v1 envelopes, unmodified.
  * @returns {object} Deterministic, read-only temporal projection.
  */
