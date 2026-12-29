@@ -170,7 +170,7 @@ export function buildEvidenceFusedPrediction({
   return {
     ...fusion,
     kind: 'EVIDENCE_FUSED_PREDICTION',
-    generatedAt: new Date(Number(now)).toISOString(),
+    generatedAt: new Date(now).toISOString(),
     modelVersion,
     evidenceClass: EVIDENCE_CLASS.PREDICTED,
     operationalAuthorization: 'NONE',
