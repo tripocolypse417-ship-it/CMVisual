@@ -9,7 +9,19 @@ export default async function(req) {
     ));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.text();
+    if (rawBody.length > 20000) {
+      return Response.json({ error: 'Request body too large' }, { status: 413 });
+    }
+    let body;
+    try {
+      body = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return Response.json({ error: 'Request body must be an object' }, { status: 400 });
+    }
     const action = typeof body.action === 'string' ? body.action : 'list';
 
     if (action === 'list') {
