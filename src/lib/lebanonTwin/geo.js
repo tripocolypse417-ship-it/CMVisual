@@ -95,6 +95,70 @@ export function pointInPolygonGeometry(point, geometry) {
   });
 }
 
+function pointOnSegment(point, start, end) {
+  const cross = (point[1] - start[1]) * (end[0] - start[0])
+    - (point[0] - start[0]) * (end[1] - start[1]);
+  const scale = Math.max(1, Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1]));
+  if (Math.abs(cross) > 1e-12 * scale) return false;
+  return point[0] >= Math.min(start[0], end[0]) - 1e-12
+    && point[0] <= Math.max(start[0], end[0]) + 1e-12
+    && point[1] >= Math.min(start[1], end[1]) - 1e-12
+    && point[1] <= Math.max(start[1], end[1]) + 1e-12;
+}
+
+function segmentsIntersect(a, b, c, d) {
+  const orientation = (p, q, r) =>
+    (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const o1 = orientation(a, b, c);
+  const o2 = orientation(a, b, d);
+  const o3 = orientation(c, d, a);
+  const o4 = orientation(c, d, b);
+  const epsilon = 1e-12;
+  if (((o1 > epsilon && o2 < -epsilon) || (o1 < -epsilon && o2 > epsilon))
+    && ((o3 > epsilon && o4 < -epsilon) || (o3 < -epsilon && o4 > epsilon))) return true;
+  return (Math.abs(o1) <= epsilon && pointOnSegment(c, a, b))
+    || (Math.abs(o2) <= epsilon && pointOnSegment(d, a, b))
+    || (Math.abs(o3) <= epsilon && pointOnSegment(a, c, d))
+    || (Math.abs(o4) <= epsilon && pointOnSegment(b, c, d));
+}
+
+function pointInPolygonOrBoundary(point, geometry) {
+  if (pointInPolygonGeometry(point, geometry)) return true;
+  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
+  return polygons.some((rings) => rings.some((ring) =>
+    ring.slice(0, -1).some((vertex, index) =>
+      pointOnSegment(point, vertex, ring[index + 1])
+    )
+  ));
+}
+
+/**
+ * True when two valid GeoJSON polygonal areas share any point of area or
+ * boundary. This avoids centroid-only clipping, which drops concave or
+ * partially intersecting building footprints whose centroid lies outside
+ * the municipal boundary.
+ */
+export function polygonIntersectsPolygonGeometry(first, second) {
+  if (!isPolygonGeometry(first) || !isPolygonGeometry(second)) return false;
+  const firstPolygons = first.type === 'Polygon' ? [first.coordinates] : first.coordinates;
+  const secondPolygons = second.type === 'Polygon' ? [second.coordinates] : second.coordinates;
+
+  for (const firstRings of firstPolygons) {
+    const firstOuter = firstRings[0];
+    for (const secondRings of secondPolygons) {
+      const secondOuter = secondRings[0];
+      if (firstOuter.some((point) => pointInPolygonOrBoundary(point, second))
+        || secondOuter.some((point) => pointInPolygonOrBoundary(point, first))) return true;
+      for (let i = 0; i < firstOuter.length - 1; i += 1) {
+        for (let j = 0; j < secondOuter.length - 1; j += 1) {
+          if (segmentsIntersect(firstOuter[i], firstOuter[i + 1], secondOuter[j], secondOuter[j + 1])) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
 export function centroidOfRing(ring) {
   if (!Array.isArray(ring) || ring.length < 4) throw new TypeError('A closed polygon ring is required.');
   let twiceArea = 0;
@@ -250,7 +314,7 @@ function outerRingForGeometry(geometry) {
 /**
  * Query Microsoft's ODbL US building-footprint layer through Esri for the
  * Lebanon AOI. The service is spatially queried by city bounds, then filtered
- * by footprint centroid against the official City polygon. The source service
+ * by polygon intersection against the official City boundary. The source service
  * exposes no per-feature capture date or building-height fields.
  */
 export async function fetchLebanonMicrosoftBuildingFootprints({
@@ -315,10 +379,8 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
       throw new Error('Microsoft building service did not return a GeoJSON FeatureCollection.');
     }
     for (const feature of payload.features) {
-      const outerRing = outerRingForGeometry(feature.geometry);
-      if (!outerRing) continue;
-      const centroid = centroidOfRing(outerRing);
-      if (!pointInPolygonGeometry(centroid, boundaryGeometry)) continue;
+      if (!isPolygonGeometry(feature.geometry)
+        || !polygonIntersectsPolygonGeometry(feature.geometry, boundaryGeometry)) continue;
       const attributes = feature.properties || feature.attributes || {};
       const sourceId = attributes.OBJECTID ?? feature.id;
       features.push({
@@ -339,7 +401,7 @@ export async function fetchLebanonMicrosoftBuildingFootprints({
           height: null,
           floor_count: null,
           occupancy: null,
-          spatial_filter: 'CENTROID_WITHIN_OFFICIAL_CITY_BOUNDARY',
+          spatial_filter: 'POLYGON_INTERSECTION_WITH_OFFICIAL_CITY_BOUNDARY',
         },
       });
     }
@@ -451,8 +513,8 @@ function normalizeBuildingWay(element, boundaryGeometry, retrievedAt) {
   const ring = element.geometry.map((point) => [Number(point.lon), Number(point.lat)]);
   if (ring.length < 4 || ring.some((position) => !validPosition(position))) return null;
   if (ring[0][0] !== ring[ring.length - 1][0] || ring[0][1] !== ring[ring.length - 1][1]) return null;
-  const centroid = centroidOfRing(ring);
-  if (!pointInPolygonGeometry(centroid, boundaryGeometry)) return null;
+  const buildingGeometry = { type: 'Polygon', coordinates: [ring] };
+  if (!polygonIntersectsPolygonGeometry(buildingGeometry, boundaryGeometry)) return null;
   return {
     type: 'Feature',
     id: `osm:way/${element.id}`,
