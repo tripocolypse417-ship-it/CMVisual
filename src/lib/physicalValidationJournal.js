@@ -1,5 +1,13 @@
 import { parseTimestamp } from './dataContract.js';
 
+/** Reject stale GNSS fixes rather than reusing old coordinates in new samples. */
+export function isFreshGnssFix(fix, now = Date.now(), maxAgeMs = 15000) {
+  const timestamp = parseTimestamp(fix?.captured_at);
+  return Number.isFinite(timestamp) && Number.isFinite(now)
+    && Number.isSafeInteger(maxAgeMs) && maxAgeMs >= 0
+    && now >= timestamp && now - timestamp <= maxAgeMs;
+}
+
 /** Normalize an opt-in browser GNSS fix without treating it as ground truth. */
 export function normalizeGnssFix(position) {
   const coords = position?.coords;
