@@ -44,6 +44,7 @@ export default function UniversalMind() {
   const [invokeOutput, setInvokeOutput] = useState('');
   const [invokeError, setInvokeError] = useState('');
   const [invokeBusy, setInvokeBusy] = useState(false);
+  const [attestPublicOnly, setAttestPublicOnly] = useState(false);
 
   const loadProviderStatuses = useCallback(async () => {
     setProviderStatusLoading(true);
@@ -73,6 +74,7 @@ export default function UniversalMind() {
         providerId: invokeProviderId,
         dataClass: 'public',
         egressApproval: 'PUBLIC_DATA_ONLY',
+        ownerAttestsPublicOnly: attestPublicOnly,
         messages: [{ role: 'user', content: invokePrompt.trim() }],
         maxOutputTokens: 768,
       });
@@ -220,7 +222,11 @@ export default function UniversalMind() {
               </select>
               <label htmlFor="um-provider-prompt" className="sr-only">Public test prompt</label>
               <textarea id="um-provider-prompt" rows={3} maxLength={8000} value={invokePrompt} onChange={event => setInvokePrompt(event.target.value)} placeholder="Enter a non-sensitive public test prompt…" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
-              <button type="submit" disabled={invokeBusy || !invokePrompt.trim()} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{invokeBusy ? 'CONTACTING PROVIDER…' : 'SEND PUBLIC TEST REQUEST'}</button>
+              <label className="flex items-start gap-2 rounded-md border border-amber-300/20 bg-amber-300/5 p-2 text-[10px] leading-4 text-amber-100">
+                <input type="checkbox" checked={attestPublicOnly} onChange={event => setAttestPublicOnly(event.target.checked)} className="mt-0.5"/>
+                I confirm this prompt contains only public information and no WaveRadar project data, personal data, location, biometric, incident, or emergency-response information.
+              </label>
+              <button type="submit" disabled={invokeBusy || !invokePrompt.trim() || !attestPublicOnly} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{invokeBusy ? 'CONTACTING PROVIDER…' : 'SEND PUBLIC TEST REQUEST'}</button>
             </form>
             {invokeError && <p role="status" className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/5 p-2 text-[10px] text-amber-200">{invokeError}</p>}
             {invokeOutput && <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-cyan-300/15 bg-[#071119] p-2 text-[11px] leading-5 text-slate-200">{invokeOutput}</div>}
