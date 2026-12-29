@@ -207,7 +207,8 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       ? new Date(event.receivedAt).toISOString() : null;
     const gnss = event.payload?.location;
     const gnssTimestamp = typeof gnss?.captured_at === 'string' ? Date.parse(gnss.captured_at) : NaN;
-    const spatial = gnss?.source === 'BROWSER_GEOLOCATION'
+    const spatial = event.coordinateFrame === 'WGS84'
+      && gnss?.source === 'BROWSER_GEOLOCATION'
       && gnss?.clock_domain === 'UTC_UNIX'
       && gnss?.evidence_class === 'MEASURED'
       && gnss?.calibration_status === 'UNVERIFIED'
