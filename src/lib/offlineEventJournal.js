@@ -1,12 +1,25 @@
 /**
- * WaveRadar offline event journal (browser/Capacitor IndexedDB).
- * Event payloads must contain only authorized, minimized observations.
- * Persistence is local; transport, encryption-at-rest and retention policies
- * must be provided by the deployment before sensitive production use.
+ * @deprecated Browser IndexedDB journal for non-sensitive observations only.
+ * Android evidence capture must use nativeEvidenceStore (encrypted SQLite).
+ * Never place precise location, GNSS, or spatial coordinates in this store.
  */
 const DB_NAME = 'waveradar-offline-events';
 const STORE = 'events';
 const DB_VERSION = 1;
+const LOCATION_KEYS = new Set([
+  'location', 'latitude', 'longitude', 'lat', 'lon', 'lng',
+  'coordinates', 'coordinate', 'gps', 'gnss', 'position',
+]);
+
+function containsLocationData(value, depth = 0) {
+  if (depth > 16) return true;
+  if (!value || typeof value !== 'object') return false;
+  if (Array.isArray(value)) return value.some(item => containsLocationData(item, depth + 1));
+  return Object.entries(value).some(([key, child]) =>
+    LOCATION_KEYS.has(key.toLowerCase()) || containsLocationData(child, depth + 1)
+  );
+}
+
 function database() {
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
   return new Promise((resolve, reject) => {
@@ -38,6 +51,7 @@ async function transaction(mode, operation) {
 }
 export function validateObservation(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new TypeError('Observation must be an object');
+  if (containsLocationData(input)) throw new TypeError('Precise or spatial location data requires encrypted nativeEvidenceStore; IndexedDB journal is non-sensitive only');
   if (!['measured', 'derived', 'inferred', 'simulated'].includes(input.evidenceClass)) throw new TypeError('Invalid evidence class');
   if (typeof input.source !== 'string' || !input.source.trim()) throw new TypeError('Missing source');
   if (typeof input.incidentId !== 'string' || !input.incidentId.trim()) throw new TypeError('Missing incident ID');
