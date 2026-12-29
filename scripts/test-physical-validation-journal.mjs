@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
+import { toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
 
 const sample = {
   capturedAt: '2026-11-17T12:00:00.250Z',
@@ -42,4 +42,38 @@ assert.equal(unknownTime.capturedAt, null);
 assert.equal(unknownTime.receivedAt, null);
 assert.throws(() => toPhysicalValidationEvidenceEvent({ sample, deviceId: '', sessionId: 's', sequence: 1 }), /deviceId/);
 assert.throws(() => toPhysicalValidationEvidenceEvent({ sample, deviceId: 'd', sessionId: 's', sequence: 0 }), /positive integer/);
+const knownPointCheck = {
+  checkId: 'known-point-1',
+  referenceName: 'Survey mark A',
+  referenceDistanceMeters: 10,
+  observedDistanceMeters: 10.4,
+  absoluteDistanceErrorMeters: 0.4,
+  referenceBearingDegrees: 90,
+  observedBearingDegrees: 92,
+  absoluteBearingErrorDegrees: 2,
+  deviceId: 'device-local-1',
+  recordedAt: '2026-11-17T12:05:00.000Z',
+  evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+  calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+};
+const knownPointEvent = toKnownPointEvidenceEvent({
+  check: knownPointCheck, deviceId: 'device-local-1', sessionId: 'session-4',
+  sequence: 3, receivedAt: '2026-11-17T12:05:00.100Z', regionId: 'lebanon-mo-us',
+});
+assert.equal(knownPointEvent.eventType, 'OBSERVATION');
+assert.equal(knownPointEvent.evidenceClass, 'UNKNOWN');
+assert.equal(knownPointEvent.capturedAt, Date.parse(knownPointCheck.recordedAt));
+assert.equal(knownPointEvent.receivedAt, Date.parse('2026-11-17T12:05:00.100Z'));
+assert.equal(knownPointEvent.payload.event_kind, 'KNOWN_POINT_COMPARISON');
+assert.equal(knownPointEvent.payload.calibrationStatus, 'UNVERIFIED_REVIEW_REQUIRED');
+assert.equal(knownPointEvent.payload.twin_region_id, 'lebanon-mo-us');
+assert.equal(knownPointEvent.payload.region_assignment_method, 'OPERATOR_DECLARED');
+const unassignedKnownPoint = toKnownPointEvidenceEvent({
+  check: knownPointCheck, deviceId: 'device-local-1', sessionId: 'session-5', sequence: 1,
+});
+assert.equal(unassignedKnownPoint.payload.twin_region_id, undefined);
+assert.throws(() => toKnownPointEvidenceEvent({
+  check: knownPointCheck, deviceId: 'device-local-1', sessionId: 'session-6', sequence: 1, regionId: 'elsewhere',
+}), /unsupported regionId/);
+
 console.log('WaveRadar physical-validation evidence journal mapping: PASS');
