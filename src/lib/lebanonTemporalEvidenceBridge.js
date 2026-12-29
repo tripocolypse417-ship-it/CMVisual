@@ -264,6 +264,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       'Only an explicit twin_region_id declaration assigns an event to Lebanon.',
       'Only declared UTC clock domains receive timeline positions; other clocks remain unaligned.',
       'The SQLite ledger preserves source evidence but this projection does not independently verify physical accuracy or source truth.',
+      'Opt-in GNSS fixes are device-reported with uncertainty and unverified calibration; mapping requires explicit Lebanon declaration and a point inside the loaded city boundary.',
       'No spatial position, building identity, occupancy, hazard, or prediction is inferred from a sensor event.',
       'Operational eligibility remains false.',
     ],
