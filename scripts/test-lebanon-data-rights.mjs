@@ -26,6 +26,9 @@ assert.equal(evaluateLayerUse(null, 'persistence', NOW).reason, 'MISSING_RIGHTS_
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'UNKNOWN' }, 'persistence', NOW).allowed, false);
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'RESTRICTED' }, 'transient', NOW).allowed, false);
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'UNRESOLVED' }, 'persistence', NOW).allowed, false);
+assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true }, 'persistence', NOW).reason, 'CONDITIONAL_RIGHTS_REVIEW_REQUIRED');
+assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true, conditions_reviewed_at: '2999-01-01T00:00:00.000Z' }, 'persistence', NOW).reason, 'CONDITIONS_REVIEW_TIMESTAMP_INVALID');
+assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true, conditions_reviewed_at: '2026-12-28T00:00:00.000Z' }, 'persistence', NOW).allowed, true);
 assert.equal(evaluateLayerUse({ ...approved, persistence_allowed: 'true' }, 'persistence', NOW).allowed, false);
 assert.equal(evaluateLayerUse({ ...approved, terms_url: null }, 'persistence', NOW).reason, 'REVIEW_EVIDENCE_INCOMPLETE');
 assert.equal(evaluateLayerUse({ ...approved, terms_url: 'http://example.invalid/terms' }, 'persistence', NOW).reason, 'REVIEW_EVIDENCE_INCOMPLETE');
