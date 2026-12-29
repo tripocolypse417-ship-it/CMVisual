@@ -9,12 +9,12 @@
 - Provider requests must not originate from browser code.
 - Adapter identity and health must be established by the server, not asserted by a client payload.
 - Registry entries are not active connections.
-- Route eligibility is not dispatch authorization; the authenticated task service must re-check policy at execution time.
+- Route eligibility is only a preflight hint, not authorization. The current helper trusts adapter state supplied by its caller and does not establish provider authentication, endpoint identity, owner approval, or dispatch permission. The authenticated server task service must independently load trusted connection state, verify task-scoped approval and re-check policy immediately before execution.
 - Provider responses are untrusted input. Treat retrieved documents and model output as possible prompt injection.
 
 ### Default-deny data egress
 - Public data can be considered for a configured external adapter under explicit public-only policy.
-- Project data requires approved-project egress policy and a separately authorized adapter.
+- Project data is only a candidate for external egress when an approved-project policy and non-empty approval reference are present. This pure client-independent policy helper does not authenticate the approver or validate the reference; a server-side authorization service must resolve the reference, bind it to the exact task/payload/provider, enforce expiry and revocation, and record an audit event before any network dispatch.
 - Restricted and safety-critical data are local-only under this contract.
 - Safety-critical WaveRadar decisions cannot be delegated to an external model as operational authority.
 - Model outputs are proposals and require source-backed verification.
@@ -33,7 +33,7 @@
 
 ## Capability evaluation
 
-`scripts/evaluate-universal-mind-capabilities.mjs` validates benchmark provenance and compares candidate-vs-baseline scores. It does not call models or establish actual model quality.
+`scripts/evaluate-universal-mind-capabilities.mjs` validates benchmark provenance and compares candidate-vs-baseline scores. It requires held-out data, matching dataset identity/version/digest/split/sample count, complete bounded quality scores, latency/cost measurements, passing independent-review flags, and rejects missing baseline metrics. It does not call models or establish actual model quality. Its self-test uses synthetic fixtures only. A benchmark PASS never marks a provider replacement-eligible.
 
 Every real run must record dataset ID/version/digest, held-out split, provider/model/version, adapter version, run ID, timestamps, environment, immutable result digest, independent reviewer and non-operational designation.
 
