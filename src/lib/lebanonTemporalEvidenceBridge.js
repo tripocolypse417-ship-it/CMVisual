@@ -238,7 +238,8 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       : null;
     const reference = event.payload?.referenceCoordinates;
     const referenceAccuracy = reference?.accuracyMeters;
-    const controlPoint = event.coordinateFrame === 'WGS84'
+    const controlPoint = Boolean(spatial)
+      && event.coordinateFrame === 'WGS84'
       && event.payload?.comparisonMethod === 'HAVERSINE_WGS84_HORIZONTAL_RESIDUAL'
       && text(event.payload?.referenceSource)
       && Number.isFinite(reference?.latitude) && reference.latitude >= -90 && reference.latitude <= 90
