@@ -234,7 +234,13 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           call.reject("SNAPSHOT_DECRYPTION_FAILED", error);
           return;
         }
-        boolean metadataValid = metadataMatchesSnapshot(snapshot, prior, existing, 0, 1, 2, 3, 4, 5);
+        boolean metadataValid;
+        try {
+          metadataValid = metadataMatchesSnapshot(snapshot, prior, existing, 0, 1, 2, 3, 4, 5);
+        } catch (Exception error) {
+          call.reject("SNAPSHOT_METADATA_CHECK_FAILED", error);
+          return;
+        }
         if (snapshotJson.equals(prior) && metadataValid) {
           JSObject result = new JSObject();
           result.put("available", true);
