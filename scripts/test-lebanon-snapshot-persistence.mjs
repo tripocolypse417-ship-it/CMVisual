@@ -17,6 +17,7 @@ const approvedMetadata = {
   terms_url: 'https://www.usgs.gov/3d-elevation-program/about-3dep-products-services',
   rights_reviewed_at: '2026-12-29T00:00:00.000Z',
   rights_expiry: null,
+  rights_review_reference: 'USGS 3DEP terms review',
 };
 const approved = buildPersistableLebanonSnapshot({
   layers: {
