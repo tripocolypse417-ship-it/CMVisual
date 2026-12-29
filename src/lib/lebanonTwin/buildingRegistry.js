@@ -31,8 +31,16 @@ function deepFreeze(value, seen = new WeakSet()) {
 }
 
 function geometryFingerprint(geometry) {
-  // Deterministic comparison token, not a cryptographic integrity digest.
-  return stableGeometryText(geometry);
+  // Compact deterministic comparison token, not a cryptographic integrity digest.
+  const text = stableGeometryText(geometry);
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < text.length; index += 1) {
+    const code = text.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193) >>> 0;
+    second = (Math.imul(second ^ code, 0x85ebca6b) + index) >>> 0;
+  }
+  return 'geometry-v1:' + first.toString(16).padStart(8, '0') + second.toString(16).padStart(8, '0');
 }
 
 function normalizeSourceName(value) {
