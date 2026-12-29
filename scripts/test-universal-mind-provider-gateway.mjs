@@ -10,6 +10,7 @@ assert.deepEqual(gatewayIds, ['openai','anthropic','google','perplexity','deepse
 assert.ok(gateway.includes('base44.auth.me()'));
 assert.ok(gateway.includes("body.dataClass !== 'public'"));
 assert.ok(gateway.includes("body.egressApproval !== 'PUBLIC_DATA_ONLY'"));
+assert.ok(gateway.includes('body.ownerAttestsPublicOnly !== true'));
 assert.ok(gateway.includes('raw.length > 24000'));
 assert.ok(gateway.includes('AbortController'));
 assert.ok(gateway.includes('setTimeout(() => controller.abort(), 30000)'));
