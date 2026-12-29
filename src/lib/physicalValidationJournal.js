@@ -1,5 +1,55 @@
 import { parseTimestamp } from './dataContract.js';
 
+/** Compare an opt-in GNSS fix with an operator-supplied WGS84 control point. */
+export function compareWgs84ControlPoint({
+  referenceLatitude,
+  referenceLongitude,
+  referenceAccuracyMeters = null,
+  referenceSource,
+  observedFix,
+  now = Date.now(),
+}) {
+  if (!Number.isFinite(referenceLatitude) || referenceLatitude < -90 || referenceLatitude > 90
+    || !Number.isFinite(referenceLongitude) || referenceLongitude < -180 || referenceLongitude > 180
+    || typeof referenceSource !== 'string' || !referenceSource.trim()
+    || !isFreshGnssFix(observedFix, now)) return null;
+  if (referenceAccuracyMeters !== null
+    && (!Number.isFinite(referenceAccuracyMeters) || referenceAccuracyMeters < 0)) return null;
+
+  const radians = degrees => degrees * Math.PI / 180;
+  const earthRadiusMeters = 6371008.8;
+  const lat1 = radians(referenceLatitude);
+  const lat2 = radians(observedFix.latitude);
+  const deltaLat = lat2 - lat1;
+  const deltaLon = radians(observedFix.longitude - referenceLongitude);
+  const haversine = Math.sin(deltaLat / 2) ** 2
+    + Math.cos(lat1) * Math.cos(lat2) * Math.sin(deltaLon / 2) ** 2;
+  const horizontalErrorMeters = 2 * earthRadiusMeters
+    * Math.atan2(Math.sqrt(haversine), Math.sqrt(Math.max(0, 1 - haversine)));
+  const combinedUncertaintyMeters = referenceAccuracyMeters === null
+    ? null : Math.hypot(referenceAccuracyMeters, observedFix.accuracy_m);
+
+  return {
+    referenceCoordinates: {
+      latitude: referenceLatitude,
+      longitude: referenceLongitude,
+      accuracyMeters: referenceAccuracyMeters,
+    },
+    observedCoordinates: {
+      latitude: observedFix.latitude,
+      longitude: observedFix.longitude,
+    },
+    horizontalErrorMeters,
+    observedAccuracyMeters: observedFix.accuracy_m,
+    combinedUncertaintyMeters,
+    referenceSource: referenceSource.trim(),
+    comparisonMethod: 'HAVERSINE_WGS84_HORIZONTAL_RESIDUAL',
+    evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+    calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+    note: 'Reference coordinates and source are operator-supplied; independently verify the survey record before treating this as ground truth.',
+  };
+}
+
 /** Reject stale GNSS fixes rather than reusing old coordinates in new samples. */
 export function isFreshGnssFix(fix, now = Date.now(), maxAgeMs = 15000) {
   const timestamp = parseTimestamp(fix?.captured_at);
