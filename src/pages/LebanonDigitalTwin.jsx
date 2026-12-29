@@ -20,8 +20,8 @@ import { nativeEvidenceStore } from '../lib/nativeEvidenceStore.js';
 import { createEvidenceJournalRepository } from '../lib/evidenceJournalRepository.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
-const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
-const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://www.openstreetmap.org/fixthemap">Report a map issue</a>';
 const evidenceRepository = createEvidenceJournalRepository(nativeEvidenceStore);
 
 function FitToBoundary({ data }) {
