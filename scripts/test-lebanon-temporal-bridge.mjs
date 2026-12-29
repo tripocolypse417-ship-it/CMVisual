@@ -13,6 +13,7 @@ const evidenceLedger = {
       payload: {
         twin_region_id: 'lebanon-mo-us',
         region_assignment_method: 'OPERATOR_DECLARED',
+        event_kind: 'KNOWN_POINT_COMPARISON',
         location: {
           latitude: 37.68, longitude: -92.66, accuracy_m: 8.5,
           captured_at: '2026-12-29T11:59:00.000Z',
@@ -38,6 +39,7 @@ assert.equal(ledgerProjection.lebanon_declared_event_count, 1);
 assert.equal(ledgerProjection.unassigned_event_count, 1);
 assert.equal(ledgerProjection.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
 assert.equal(ledgerProjection.events[0].region_assignment_method, 'OPERATOR_DECLARED');
+assert.equal(ledgerProjection.events[0].event_kind, 'KNOWN_POINT_COMPARISON');
 assert.equal(ledgerProjection.events[0].spatial.coordinate_reference_system, 'EPSG:4326');
 assert.equal(ledgerProjection.events[0].spatial.latitude, 37.68);
 assert.equal(ledgerProjection.events[0].spatial.uncertainty_m, 8.5);
