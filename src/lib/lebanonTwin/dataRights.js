@@ -23,15 +23,52 @@ const USE_PERMISSION = Object.freeze({
   commercial: 'commercial_use_allowed',
 });
 
-const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+const ISO_UTC_TIMESTAMP = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/;
 
-function isValidPastTimestamp(value, now = Date.now()) {
-  if (typeof value !== 'string' || !ISO_UTC_TIMESTAMP.test(value)) return false;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) && parsed <= now;
+function parseStrictUtcTimestamp(value) {
+  if (typeof value !== 'string') return null;
+  const match = ISO_UTC_TIMESTAMP.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second, fraction = ''] = match;
+  const parts = [year, month, day, hour, minute, second].map(Number);
+  const [y, mo, d, h, mi, s] = parts;
+  const milliseconds = Number(fraction.padEnd(3, '0') || 0);
+  const parsed = Date.UTC(y, mo - 1, d, h, mi, s, milliseconds);
+  const date = new Date(parsed);
+  if (date.getUTCFullYear() !== y || date.getUTCMonth() !== mo - 1
+    || date.getUTCDate() !== d || date.getUTCHours() !== h
+    || date.getUTCMinutes() !== mi || date.getUTCSeconds() !== s
+    || date.getUTCMilliseconds() !== milliseconds) return null;
+  return parsed;
 }
 
-export function evaluateLayerUse(metadata, use) {
+function validTermsUrl(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && Boolean(url.hostname)
+      && !url.username && !url.password;
+  } catch {
+    return false;
+  }
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Reflect.ownKeys(value)) deepFreeze(value[key], seen);
+  return Object.freeze(value);
+}
+
+function cloneJsonValue(value, label) {
+  try {
+    return structuredClone(value);
+  } catch {
+    throw new TypeError(label + ' must contain structured-cloneable data.');
+  }
+}
+
+export function evaluateLayerUse(metadata, use, now = Date.now()) {
   const permissionField = USE_PERMISSION[use];
   if (!permissionField) {
     return { allowed: false, reason: 'UNSUPPORTED_USE', permission_field: null };
@@ -48,23 +85,24 @@ export function evaluateLayerUse(metadata, use) {
   if (metadata[permissionField] !== true) {
     return { allowed: false, reason: 'EXPLICIT_PERMISSION_NOT_GRANTED', permission_field: permissionField };
   }
-  if (metadata.rights_reviewed_at == null || metadata.terms_url == null || metadata.terms_url === '') {
+  if (!validTermsUrl(metadata.terms_url) || metadata.rights_reviewed_at == null) {
     return { allowed: false, reason: 'REVIEW_EVIDENCE_INCOMPLETE', permission_field: permissionField };
   }
-  if (!isValidPastTimestamp(metadata.rights_reviewed_at)) {
+  const reviewedAt = parseStrictUtcTimestamp(metadata.rights_reviewed_at);
+  if (reviewedAt === null || reviewedAt > now) {
     return { allowed: false, reason: 'REVIEW_TIMESTAMP_INVALID', permission_field: permissionField };
   }
   if (metadata.rights_expiry != null) {
-    const expiry = Date.parse(metadata.rights_expiry);
-    if (!Number.isFinite(expiry) || expiry <= Date.now()) {
+    const expiresAt = parseStrictUtcTimestamp(metadata.rights_expiry);
+    if (expiresAt === null || expiresAt <= now) {
       return { allowed: false, reason: 'RIGHTS_REVIEW_EXPIRED_OR_INVALID', permission_field: permissionField };
     }
   }
   return { allowed: true, reason: 'EXPLICIT_PERMISSION_AND_REVIEW_PRESENT', permission_field: permissionField };
 }
 
-export function assertLayerUseAllowed(metadata, use) {
-  const decision = evaluateLayerUse(metadata, use);
+export function assertLayerUseAllowed(metadata, use, now = Date.now()) {
+  const decision = evaluateLayerUse(metadata, use, now);
   if (!decision.allowed) {
     const error = new Error(`Layer use "${use}" denied: ${decision.reason}.`);
     error.code = decision.reason;
@@ -74,11 +112,15 @@ export function assertLayerUseAllowed(metadata, use) {
   return decision;
 }
 
-export function createRightsBoundLayerPackage(features, metadata, use = 'persistence') {
-  assertLayerUseAllowed(metadata, use);
+/**
+ * Return an isolated immutable package. Authorization is checked before
+ * cloning, and neither the caller's objects nor nested package records can
+ * be mutated after the decision is made.
+ */
+export function createRightsBoundLayerPackage(features, metadata, use = 'persistence', now = Date.now()) {
+  assertLayerUseAllowed(metadata, use, now);
   if (!Array.isArray(features)) throw new TypeError('Layer features must be an array.');
-  return Object.freeze({
-    features: features.slice(),
-    metadata: Object.freeze({ ...metadata, authorized_use: use }),
-  });
+  const featureCopy = cloneJsonValue(features, 'Layer features');
+  const metadataCopy = cloneJsonValue({ ...metadata, authorized_use: use }, 'Layer metadata');
+  return deepFreeze({ features: featureCopy, metadata: metadataCopy });
 }
