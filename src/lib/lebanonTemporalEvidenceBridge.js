@@ -82,9 +82,10 @@ function classifyScope(envelope) {
 function validateEnvelopeShape(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) return 'EVENT_NOT_OBJECT';
   if (!isJsonSafe(event)) return 'EVENT_NOT_JSON_SAFE';
-  if (!onlyKeys(event, ['event_id', 'schema_version', 'event_type', 'incident_id', 'source', 'timing', 'provenance', 'spatial', 'payload', 'evidence', 'quality'])) return 'EVENT_PROPERTIES_INVALID';
+  if (!onlyKeys(event, ['event_id', 'schema_version', 'event_type', 'incident_id', 'session_id', 'source', 'timing', 'provenance', 'spatial', 'payload', 'evidence', 'quality'])) return 'EVENT_PROPERTIES_INVALID';
   if (event.schema_version !== '1.0.0') return 'UNSUPPORTED_SCHEMA_VERSION';
   if (event.incident_id !== undefined && event.incident_id !== null && typeof event.incident_id !== 'string') return 'INCIDENT_ID_INVALID';
+  if (event.session_id !== undefined && event.session_id !== null && typeof event.session_id !== 'string') return 'SESSION_ID_INVALID';
   if (!uuid(event.event_id)) return 'EVENT_ID_INVALID';
   if (!EVENT_TYPES.has(event.event_type)) return 'EVENT_TYPE_INVALID';
 
@@ -180,86 +181,6 @@ function validateEnvelopeShape(event) {
       && (!numberOrNull(quality.sampling_interval_ms) || (quality.sampling_interval_ms !== null && quality.sampling_interval_ms < 0))) return 'QUALITY_SAMPLING_INTERVAL_INVALID';
   }
   return null;
-}
-
-/**
- * Convert existing offline-journal observations into canonical v1 envelopes.
- * Journal timestamps are receipt/append timestamps, not sensor observation
- * times. The adapter therefore leaves observed_at null and never assigns a
- * geographic region; events remain unassigned until a source explicitly
- * supplies a trusted twin_region_id in a separately governed producer.
- */
-export function adaptOfflineJournalObservations(records = []) {
-  if (!Array.isArray(records)) throw new TypeError('OFFLINE_JOURNAL_RECORDS_MUST_BE_ARRAY');
-  const envelopes = [];
-  const rejected = [];
-  const evidenceClasses = {
-    measured: 'MEASURED',
-    derived: 'DERIVED',
-    inferred: 'INFERRED',
-    simulated: 'SIMULATED',
-  };
-
-  for (const record of records) {
-    if (!record || typeof record !== 'object' || Array.isArray(record)) {
-      rejected.push({ record_id: null, reason: 'JOURNAL_RECORD_NOT_OBJECT' });
-      continue;
-    }
-    if (!uuid(record.id)) {
-      rejected.push({ record_id: record.id ?? null, reason: 'JOURNAL_RECORD_ID_INVALID' });
-      continue;
-    }
-    if (!text(record.source) || !text(record.incidentId) || !validDate(record.timestamp)) {
-      rejected.push({ record_id: record.id, reason: 'JOURNAL_RECORD_PROVENANCE_INVALID' });
-      continue;
-    }
-    const evidenceClass = evidenceClasses[record.evidenceClass];
-    if (!evidenceClass) {
-      rejected.push({ record_id: record.id, reason: 'JOURNAL_EVIDENCE_CLASS_INVALID' });
-      continue;
-    }
-
-    envelopes.push({
-      event_id: record.id,
-      schema_version: '1.0.0',
-      event_type: 'OBSERVATION',
-      incident_id: record.incidentId,
-      source: {
-        source_id: record.source,
-        source_type: 'OFFLINE_JOURNAL',
-        adapter_id: 'waveradar.offline-event-journal',
-        adapter_version: '1.0.0',
-      },
-      timing: {
-        observed_at: null,
-        observed_clock_domain: 'UNKNOWN',
-        received_at: record.timestamp,
-      },
-      provenance: {
-        evidence_class: evidenceClass,
-        integrity_state: 'UNASSESSED',
-        collection_method: 'OFFLINE_EVENT_JOURNAL_ADAPTER',
-      },
-      payload: {
-        payload_schema: 'waveradar.offline-observation.v1',
-        data: {
-          journal_record_id: record.id,
-          incident_id: record.incidentId,
-          calibration_version: record.calibrationVersion ?? null,
-          uncertainty: record.uncertainty ?? null,
-          coordinate_frame: record.coordinateFrame ?? 'device',
-          observation_payload: record.payload ?? null,
-        },
-      },
-      evidence: {
-        raw_payload_ref: null,
-        raw_payload_sha256: null,
-        retention_class: 'UNKNOWN',
-        redaction_applied: false,
-      },
-    });
-  }
-  return { envelopes, rejected };
 }
 
 /**
