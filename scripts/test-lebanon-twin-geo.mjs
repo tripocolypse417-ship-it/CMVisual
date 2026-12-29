@@ -37,6 +37,35 @@ assert.equal(polygonIntersectsPolygonGeometry(
   square
 ), false, 'disjoint footprints must remain excluded');
 
+const cityWithHole = {
+  type: 'Polygon',
+  coordinates: [
+    square.coordinates[0],
+    [[-92.68,37.62],[-92.62,37.62],[-92.62,37.68],[-92.68,37.68],[-92.68,37.62]],
+  ],
+};
+const footprintInsideHole = {
+  type: 'Polygon',
+  coordinates: [[[-92.67,37.63],[-92.63,37.63],[-92.63,37.67],[-92.67,37.67],[-92.67,37.63]]],
+};
+assert.equal(polygonIntersectsPolygonGeometry(footprintInsideHole, cityWithHole), false,
+  'a footprint entirely inside a municipal polygon hole must not be included');
+
+const cityMultiPolygon = {
+  type: 'MultiPolygon',
+  coordinates: [
+    [[[-92.7,37.6],[-92.68,37.6],[-92.68,37.62],[-92.7,37.62],[-92.7,37.6]]],
+    [[[-92.6,37.6],[-92.58,37.6],[-92.58,37.62],[-92.6,37.62],[-92.6,37.6]]],
+  ],
+};
+const footprintAtSecondPart = {
+  type: 'Polygon',
+  coordinates: [[[-92.595,37.605],[-92.585,37.605],[-92.585,37.615],[-92.595,37.615],[-92.595,37.605]]],
+};
+assert.equal(polygonIntersectsPolygonGeometry(footprintAtSecondPart, cityMultiPolygon), true,
+  'MultiPolygon components must all participate in intersection checks');
+
+
 assert.deepEqual(centroidOfRing(square.coordinates[0]).map((v) => Number(v.toFixed(4))), [-92.65, 37.65]);
 assert.match(buildOverpassBuildingQuery(boundsOfGeometry(square)), /way\["building"\]/);
 assert.throws(() => buildOverpassBuildingQuery({ south: 1, west: 2, north: 0, east: 3 }), /Valid south/);
