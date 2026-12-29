@@ -21,6 +21,12 @@ assert.equal(accepted.lebanon_declared_event_count, 1);
 assert.equal(accepted.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
 assert.equal(accepted.quality_status, 'NOT_ASSESSED');
 assert.equal(accepted.operational_eligibility, false);
+assert.ok(Object.isFrozen(accepted));
+assert.ok(Object.isFrozen(accepted.events));
+assert.ok(Object.isFrozen(accepted.events[0]));
+assert.ok(Object.isFrozen(accepted.events[0].envelope));
+assert.ok(Object.isFrozen(accepted.events[0].envelope.payload.data));
+assert.throws(() => { accepted.events[0].envelope.payload.data.twin_region_id = 'other-region'; }, TypeError);
 
 const badRetention = structuredClone(base);
 badRetention.evidence.retention_class = 'TEST';
