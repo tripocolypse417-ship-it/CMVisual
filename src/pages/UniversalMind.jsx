@@ -321,7 +321,7 @@ export default function UniversalMind() {
         <section className="min-w-0 overflow-hidden rounded-xl border border-cyan-300/15 bg-[#09151e]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div>
-              <div className="text-[10px] font-mono tracking-[0.18em] text-slate-500">SHARED PROJECT JOURNAL</div>
+              <div className="text-[10px] font-mono tracking-[0.18em] text-slate-500">DEVICE-LOCAL PROJECT JOURNAL</div>
               <h2 className="mt-1 text-sm font-semibold capitalize text-cyan-100"># {channel.replaceAll('-', ' ')}</h2>
             </div>
             <div className="text-[10px] font-mono text-slate-500">{visibleMessages.length} LOCAL ENTRIES</div>
