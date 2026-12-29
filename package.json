@@ -18,7 +18,8 @@
     "test:capability-intelligence": "node scripts/test-capability-intelligence.mjs",
     "test:capability-knowledge-graph": "node scripts/test-capability-knowledge-graph.mjs",
     "test:lebanon-twin-geo": "node scripts/test-lebanon-twin-geo.mjs",
-    "test:lebanon-data-rights": "node scripts/test-lebanon-data-rights.mjs"
+    "test:lebanon-data-rights": "node scripts/test-lebanon-data-rights.mjs",
+    "test:lebanon-building-registry": "node scripts/test-lebanon-building-registry.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
@@ -110,4 +111,4 @@
     "typescript": "^5.8.2",
     "vite": "^6.1.0"
   }
-}
+}\n
