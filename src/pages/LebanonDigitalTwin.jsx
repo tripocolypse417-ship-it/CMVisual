@@ -17,6 +17,7 @@ import {
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
 import { isPointWithinGeoJson } from '../lib/lebanonTwin/spatialEvidence.js';
+import { buildPersistableLebanonSnapshot } from '../lib/lebanonTwin/snapshotPersistence.js';
 import { nativeEvidenceStore } from '../lib/nativeEvidenceStore.js';
 import { createEvidenceJournalRepository } from '../lib/evidenceJournalRepository.js';
 
@@ -92,6 +93,9 @@ export default function LebanonDigitalTwin() {
   const [selectedEvidenceIncident, setSelectedEvidenceIncident] = useState('');
   const [evidenceLedger, setEvidenceLedger] = useState(null);
   const [evidenceStatus, setEvidenceStatus] = useState('CHECKING_NATIVE_SQLITE');
+  const [savedSnapshots, setSavedSnapshots] = useState([]);
+  const [snapshotStatus, setSnapshotStatus] = useState('CHECKING_SNAPSHOT_STORE');
+  const [snapshotSaving, setSnapshotSaving] = useState(false);
   const addressMatches = useMemo(() => {
     const query = addressSearch.trim().toLowerCase();
     if (query.length < 2 || !layers.addresses?.features) return [];
@@ -111,6 +115,23 @@ export default function LebanonDigitalTwin() {
       if (incidents[0]?.incidentId) setSelectedEvidenceIncident(incidents[0].incidentId);
     }).catch(() => {
       if (active) setEvidenceStatus('NATIVE_SQLITE_READ_FAILED');
+    });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    nativeEvidenceStore.listSnapshots({ regionId: 'lebanon-mo-us', limit: 20 }).then(result => {
+      if (!active) return;
+      if (!result.available) {
+        setSnapshotStatus('NATIVE_SNAPSHOT_STORE_UNAVAILABLE');
+        return;
+      }
+      const snapshots = Array.isArray(result.snapshots) ? result.snapshots : [];
+      setSavedSnapshots(snapshots);
+      setSnapshotStatus(`SAVED SNAPSHOTS: ${snapshots.length} · INDEX METADATA UNVERIFIED UNTIL READ`);
+    }).catch(() => {
+      if (active) setSnapshotStatus('SNAPSHOT_LIST_FAILED');
     });
     return () => { active = false; };
   }, []);
@@ -144,6 +165,49 @@ export default function LebanonDigitalTwin() {
     () => buildLebanonTwinWorkspace({ layers, evidenceLedger }),
     [layers, evidenceLedger]
   );
+  const persistableSnapshot = useMemo(
+    () => buildPersistableLebanonSnapshot({ layers, capturedAt: twinWorkspace.captured_at }),
+    [layers, twinWorkspace.captured_at]
+  );
+
+  const saveAuthorizedSnapshot = async () => {
+    if (!persistableSnapshot.persistence_allowed || snapshotSaving) return;
+    setSnapshotSaving(true);
+    setSnapshotStatus('SAVING ENCRYPTED RIGHTS-AUTHORIZED SNAPSHOT');
+    try {
+      const result = await nativeEvidenceStore.storeSnapshot(persistableSnapshot);
+      if (!result.available) setSnapshotStatus('NATIVE SNAPSHOT STORE UNAVAILABLE');
+      else if (result.duplicate) setSnapshotStatus('SNAPSHOT ALREADY SAVED');
+      else if (result.inserted === 1) setSnapshotStatus('ENCRYPTED SNAPSHOT SAVED');
+      else setSnapshotStatus('SNAPSHOT WRITE UNCONFIRMED');
+      const listed = await nativeEvidenceStore.listSnapshots({ regionId: 'lebanon-mo-us', limit: 20 });
+      if (listed.available) setSavedSnapshots(Array.isArray(listed.snapshots) ? listed.snapshots : []);
+    } catch (error) {
+      setSnapshotStatus(`SNAPSHOT SAVE BLOCKED: ${String(error?.message || error).slice(0, 140)}`);
+    } finally {
+      setSnapshotSaving(false);
+    }
+  };
+
+  const restoreAuthorizedSnapshot = async (snapshotId) => {
+    setSnapshotStatus('READING ENCRYPTED SNAPSHOT');
+    try {
+      const result = await nativeEvidenceStore.readSnapshot(snapshotId);
+      if (!result.available || !result.found || !result.snapshot) {
+        setSnapshotStatus('SNAPSHOT READ UNAVAILABLE');
+        return;
+      }
+      const restoredLayers = Object.fromEntries(result.snapshot.authorized_layers.map(layer => [
+        layer.layer_key,
+        { type: 'FeatureCollection', features: layer.features, metadata: layer.metadata },
+      ]));
+      setLayers(previous => ({ ...previous, ...restoredLayers }));
+      setSnapshotStatus(`RESTORED ${result.snapshot.authorized_layers.length} RIGHTS-AUTHORIZED LAYERS · BASEMAP / BLOCKED LAYERS NOT INCLUDED`);
+    } catch (error) {
+      setSnapshotStatus(`SNAPSHOT READ BLOCKED: ${String(error?.message || error).slice(0, 140)}`);
+    }
+  };
+
   const ledgerEvents = evidenceLedger?.events ?? [];
   const unknownClockEvents = ledgerEvents.filter(event =>
     event.capturedAt == null || !['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
@@ -410,6 +474,37 @@ export default function LebanonDigitalTwin() {
         </section>
 
         <aside className="space-y-3">
+          <section className="rounded-xl border border-emerald-300/20 bg-slate-900 p-3 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-mono tracking-widest text-emerald-300">PERMANENT SNAPSHOT · RIGHTS GATE</div>
+                <div className="text-[10px] text-slate-400">Encrypted app-private SQLite. Only layers explicitly approved for persistence AND offline caching are eligible.</div>
+              </div>
+              <Database className="h-5 w-5 text-emerald-300" />
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-[10px] font-mono">
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-emerald-300">{persistableSnapshot.authorized_layers.length}</div><div className="text-slate-500">AUTHORIZED LAYERS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{persistableSnapshot.feature_count.toLocaleString()}</div><div className="text-slate-500">AUTHORIZED FEATURES</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{persistableSnapshot.blocked_layers.length}</div><div className="text-slate-500">BLOCKED LAYERS</div></div>
+            </div>
+            <div className="space-y-1">
+              {persistableSnapshot.authorized_layers.map(layer => <div key={layer.layer_key} className="text-[10px] text-emerald-200">{layer.layer_key} · {layer.features.length.toLocaleString()} features · {layer.metadata.license}</div>)}
+              {persistableSnapshot.blocked_layers.map(layer => <div key={layer.layer_key} className="text-[10px] text-amber-200/80">{layer.layer_key} · BLOCKED · {layer.persistence_reason} / {layer.offline_reason}</div>)}
+              {!persistableSnapshot.authorized_layers.length && <div className="text-[10px] text-slate-500">No currently loaded source has explicit, reviewed permission for both persistence and offline caching.</div>}
+            </div>
+            <button type="button" onClick={saveAuthorizedSnapshot} disabled={!persistableSnapshot.persistence_allowed || snapshotSaving} className="w-full rounded border border-emerald-300/30 px-3 py-2 text-[10px] font-mono text-emerald-200 disabled:opacity-30">
+              {snapshotSaving ? 'SAVING…' : 'SAVE AUTHORIZED SNAPSHOT TO ENCRYPTED SQLITE'}
+            </button>
+            <div className="text-[9px] text-slate-500">{snapshotStatus}. Saved snapshot data is not a full offline map: current USGS layers are coverage-index footprints, not DEM rasters or LiDAR point clouds; the basemap and rights-blocked layers are not stored.</div>
+            {savedSnapshots.length > 0 && <div className="space-y-1 border-t border-white/10 pt-2">
+              <div className="text-[10px] font-mono text-slate-400">SAVED SNAPSHOTS · {savedSnapshots.length}</div>
+              {savedSnapshots.map(snapshot => <div key={snapshot.snapshotId} className="flex items-center justify-between gap-2 rounded bg-black/20 px-2 py-1.5">
+                <div className="min-w-0 text-[9px] text-slate-400">{snapshot.snapshotId} · {snapshot.featureCount.toLocaleString()} features · {snapshot.capturedAt}</div>
+                <button type="button" onClick={() => restoreAuthorizedSnapshot(snapshot.snapshotId)} className="shrink-0 border border-white/15 px-2 py-1 text-[9px] font-mono text-slate-200">RESTORE</button>
+              </div>)}
+            </div>}
+          </section>
+
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
             <h2 className="mb-2 flex items-center gap-2 text-[10px] font-mono tracking-widest text-slate-300">
               <MapPinned className="h-3.5 w-3.5 text-yellow-300" /> ADDRESS LOOKUP
