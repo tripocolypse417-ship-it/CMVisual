@@ -30,6 +30,14 @@ jobs:
 
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
+      - name: Test native encrypted evidence store client
+        run: npm run test:native-evidence-store
+      - name: Test append-only evidence ledger
+        run: npm run test:evidence-ledger
+      - name: Test evidence journal pagination
+        run: npm run test:evidence-journal-repository
+      - name: Test physical-validation evidence mapping
+        run: npm run test:physical-validation-journal
 
       - name: Check JavaScript and JSX lint
         run: npm run lint
