@@ -8,6 +8,8 @@ import {
 const NOW = Date.parse('2026-12-29T12:00:00.000Z');
 const approved = {
   rights_state: 'APPROVED_WITH_CONDITIONS',
+  conditions_satisfied: true,
+  conditions_reviewed_at: '2026-12-29T00:00:00.000Z',
   rights_reviewed_at: '2026-12-29T00:00:00.000Z',
   terms_url: 'https://example.invalid/terms',
   transient_query_allowed: true,
