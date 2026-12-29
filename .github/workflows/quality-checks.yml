@@ -42,6 +42,8 @@ jobs:
         run: npm run test:physical-validation-journal
       - name: Test non-sensitive IndexedDB journal guard
         run: npm run test:offline-event-journal
+      - name: Test Lebanon rights-gated snapshot persistence
+        run: npm run test:lebanon-snapshot-persistence
 
       - name: Check JavaScript and JSX lint
         run: npm run lint
