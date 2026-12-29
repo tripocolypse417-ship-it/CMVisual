@@ -10,7 +10,16 @@ const evidenceLedger = {
       receivedAt: Date.parse('2026-12-29T12:00:00.000Z'),
       clockDomain: 'UNIX_EPOCH_MILLISECONDS', evidenceClass: 'MEASURED',
       integrityState: 'UNASSESSED', sourceEventIds: [],
-      payload: { twin_region_id: 'lebanon-mo-us', region_assignment_method: 'OPERATOR_DECLARED' },
+      payload: {
+        twin_region_id: 'lebanon-mo-us',
+        region_assignment_method: 'OPERATOR_DECLARED',
+        location: {
+          latitude: 37.68, longitude: -92.66, accuracy_m: 8.5,
+          captured_at: '2026-12-29T11:59:00.000Z',
+          clock_domain: 'UTC_UNIX', source: 'BROWSER_GEOLOCATION',
+          evidence_class: 'MEASURED', calibration_status: 'UNVERIFIED',
+        },
+      },
     },
     {
       eventId: 'sqlite-event-2', eventType: 'OBSERVATION', incidentId: 'incident-1',
@@ -29,6 +38,18 @@ assert.equal(ledgerProjection.lebanon_declared_event_count, 1);
 assert.equal(ledgerProjection.unassigned_event_count, 1);
 assert.equal(ledgerProjection.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
 assert.equal(ledgerProjection.events[0].region_assignment_method, 'OPERATOR_DECLARED');
+assert.equal(ledgerProjection.events[0].spatial.coordinate_reference_system, 'EPSG:4326');
+assert.equal(ledgerProjection.events[0].spatial.latitude, 37.68);
+assert.equal(ledgerProjection.events[0].spatial.uncertainty_m, 8.5);
+assert.equal(ledgerProjection.events[0].spatial.calibration_status, 'UNVERIFIED');
+const badGnssLedger = {
+  events: [{
+    ...evidenceLedger.events[0],
+    payload: { ...evidenceLedger.events[0].payload, location: { ...evidenceLedger.events[0].payload.location, accuracy_m: -1 } },
+  }],
+  rejected: [],
+};
+assert.equal(buildLebanonEvidenceLedgerProjection(badGnssLedger).events[0].spatial, null);
 assert.equal(ledgerProjection.events[1].timeline_at, null);
 assert.equal(ledgerProjection.events[1].received_at, null);
 assert.equal(ledgerProjection.operational_eligibility, false);
