@@ -208,6 +208,32 @@ export default function LebanonDigitalTwin() {
     }
   };
 
+  const exportAuthorizedSnapshot = async (snapshotId) => {
+    try {
+      const result = await nativeEvidenceStore.readSnapshot(snapshotId);
+      if (!result.available || !result.found || !result.snapshot) {
+        setSnapshotStatus('SNAPSHOT EXPORT READ UNAVAILABLE');
+        return;
+      }
+      const payload = {
+        schema: 'waveradar-lebanon-snapshot-export-v1',
+        exported_at: new Date().toISOString(),
+        snapshot: result.snapshot,
+        export_security: 'PLAINTEXT_JSON_EXPORT; this downloaded file is not encrypted.',
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `waveradar-lebanon-snapshot-${snapshotId.replace(/[^a-z0-9._-]/gi, '_')}.json`;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setSnapshotStatus('PLAINTEXT SNAPSHOT EXPORT CREATED · STORE SECURELY');
+    } catch (error) {
+      setSnapshotStatus(`SNAPSHOT EXPORT BLOCKED: ${String(error?.message || error).slice(0, 140)}`);
+    }
+  };
+
   const ledgerEvents = evidenceLedger?.events ?? [];
   const unknownClockEvents = ledgerEvents.filter(event =>
     event.capturedAt == null || !['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
@@ -496,11 +522,13 @@ export default function LebanonDigitalTwin() {
               {snapshotSaving ? 'SAVING…' : 'SAVE AUTHORIZED SNAPSHOT TO ENCRYPTED SQLITE'}
             </button>
             <div className="text-[9px] text-slate-500">{snapshotStatus}. Saved snapshot data is not a full offline map: current USGS layers are coverage-index footprints, not DEM rasters or LiDAR point clouds; the basemap and rights-blocked layers are not stored.</div>
+            <div className="text-[9px] text-amber-200/70">Snapshot exports are plaintext JSON; export only when needed and store securely. No upload occurs.</div>
             {savedSnapshots.length > 0 && <div className="space-y-1 border-t border-white/10 pt-2">
               <div className="text-[10px] font-mono text-slate-400">SAVED SNAPSHOTS · {savedSnapshots.length}</div>
               {savedSnapshots.map(snapshot => <div key={snapshot.snapshotId} className="flex items-center justify-between gap-2 rounded bg-black/20 px-2 py-1.5">
                 <div className="min-w-0 text-[9px] text-slate-400">{snapshot.snapshotId} · {snapshot.featureCount.toLocaleString()} features · {snapshot.capturedAt}</div>
                 <button type="button" onClick={() => restoreAuthorizedSnapshot(snapshot.snapshotId)} className="shrink-0 border border-white/15 px-2 py-1 text-[9px] font-mono text-slate-200">RESTORE</button>
+                <button type="button" onClick={() => exportAuthorizedSnapshot(snapshot.snapshotId)} className="shrink-0 border border-white/15 px-2 py-1 text-[9px] font-mono text-slate-200">EXPORT</button>
               </div>)}
             </div>}
           </section>
