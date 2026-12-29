@@ -31,7 +31,7 @@ export function toPhysicalValidationEvidenceEvent({
     sequence,
     evidenceClass: 'UNKNOWN',
     integrityState: 'UNASSESSED',
-    coordinateFrame: null,
+    coordinateFrame: sample.location ? 'WGS84' : null,
     calibrationRef: null,
     rawEvidenceRef: null,
     rawEvidenceHash: null,
