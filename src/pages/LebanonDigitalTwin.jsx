@@ -15,6 +15,7 @@ import {
   fetchLebanonUsgsLidarCoverage,
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
+import { buildBuildingRegistry } from '../lib/lebanonTwin/buildingRegistry.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
