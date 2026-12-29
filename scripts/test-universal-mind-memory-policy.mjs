@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { validateMemoryInput, normalizeMemoryStatus } from '../base44/shared/universalMindMemoryPolicy.js';
 
 const valid = {
@@ -21,4 +22,14 @@ assert.equal(validateMemoryInput({ content: 'replacement text' }, { partial: tru
 assert.equal(validateMemoryInput({}, { partial: true }).ok, true);
 assert.equal(normalizeMemoryStatus('ARCHIVED'), 'ARCHIVED');
 assert.equal(normalizeMemoryStatus('unexpected'), 'ACTIVE');
-console.log('Universal Mind persistent-memory policy tests: PASS');
+const schema = await readFile(new URL('../base44/entities/UniversalMindMemory.jsonc', import.meta.url), 'utf8');
+const handler = await readFile(new URL('../base44/functions/universalMindMemory/entry.ts', import.meta.url), 'utf8');
+assert.match(schema, /"read": \\{ "created_by_id": "\\{\\{user\\.id\\}\\}" \\}/);
+assert.match(schema, /"create": \\{ "created_by_id": "\\{\\{user\\.id\\}\\}" \\}/);
+assert.match(schema, /"update": \\{ "created_by_id": "\\{\\{user\\.id\\}\\}" \\}/);
+assert.match(schema, /"delete": \\{ "created_by_id": "\\{\\{user\\.id\\}\\}" \\}/);
+assert.match(handler, /base44\\.auth\\.me\\(\\)/);
+assert.match(handler, /base44\\.entities\\.UniversalMindMemory\\.filter/);
+assert.doesNotMatch(handler, /asServiceRole/);
+assert.doesNotMatch(handler, /fetch\\s*\\(/);
+console.log('Universal Mind persistent-memory policy and source security tests: PASS');
