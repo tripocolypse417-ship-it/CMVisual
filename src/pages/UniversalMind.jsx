@@ -2,13 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, Circle, ClipboardList, Database, MessageSquare, Plus, Send, ShieldCheck, WifiOff } from 'lucide-react';
 import { createMessageEnvelope, CHANNELS, MESSAGE_KINDS } from '@/lib/universalMindProtocol';
+import { PROVIDER_PROFILES } from '@/lib/universalMindProviderRegistry';
 
 const STORAGE_KEY = 'waveradar-universal-mind-journal-v1';
-const AGENTS = [
-  { id: 'chatgpt-system-a', name: 'ChatGPT', provider: 'OpenAI', role: 'Architecture · coordination', state: 'current-session' },
-  { id: 'claude-system-b', name: 'Claude', provider: 'Anthropic', role: 'Engineering · independent review', state: 'not-connected' },
-  { id: 'gemini-system-c', name: 'Gemini', provider: 'Google', role: 'Research · independent analysis', state: 'not-connected' },
-];
+const AGENTS = PROVIDER_PROFILES.map(profile => ({
+  id: profile.id,
+  name: profile.name,
+  provider: profile.products.join(', '),
+  role: profile.roles.slice(0, 2).join(' · '),
+  state: profile.id === 'openai' ? 'current-session' : profile.status,
+}));
 
 function readJournal() {
   try {
@@ -148,13 +151,13 @@ export default function UniversalMind() {
                 <div key={agent.id} className="flex items-start gap-2">
                   <div className="mt-0.5 text-slate-500">{agent.state === 'current-session' ? <CheckCircle2 size={15} className="text-cyan-300"/> : <WifiOff size={15}/>}</div>
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-sm font-medium text-slate-200">{agent.name}</span><span className="text-[9px] font-mono uppercase text-slate-500">{agent.state === 'current-session' ? 'Current session' : 'Not connected'}</span></div>
+                    <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-sm font-medium text-slate-200">{agent.name}</span><span className="text-[9px] font-mono uppercase text-slate-500">{agent.state === 'current-session' ? 'Current session' : agent.state === 'candidate_local' ? 'Local candidate' : agent.state === 'candidate_infrastructure' ? 'Infrastructure candidate' : 'Not connected'}</span></div>
                     <p className="text-[11px] text-slate-500">{agent.provider} · {agent.role}</p>
                   </div>
                 </div>
               ))}
             </div>
-            <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">Provider adapters require authenticated, user-authorized connections. No agent-to-agent messages are simulated here.</p>
+            <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">Registry entries are candidates, not connections. Provider adapters require authenticated, owner-authorized server-side connections. No agent-to-agent messages are simulated here.</p>
           </section>
           <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
             <div className="mb-2 flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><ShieldCheck size={15}/> GOVERNANCE</div>
@@ -172,7 +175,7 @@ export default function UniversalMind() {
           </section>
         </aside>
       </div>
-      <footer className="mx-auto max-w-7xl px-4 pb-6 text-[10px] font-mono tracking-wider text-slate-600">WIS / UNIVERSAL MIND · V1 INTERFACE FOUNDATION · NO EXTERNAL PROVIDERS CONNECTED</footer>
+      <footer className="mx-auto max-w-7xl px-4 pb-6 text-[10px] font-mono tracking-wider text-slate-600">WIS / UNIVERSAL MIND · PROVIDER REGISTRY · NO EXTERNAL PROVIDERS CONNECTED</footer>
     </main>
   );
 }
