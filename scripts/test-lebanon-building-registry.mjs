@@ -34,6 +34,9 @@ const osm = {
 const registry = buildBuildingRegistry([microsoft, osm]);
 assert.equal(registry.counts.accepted_records, 2, 'different source identities are not merged');
 assert.equal(registry.counts.duplicate_identities, 0);
+assert.equal(registry.counts.transient_authorized_records, 0);
+assert.equal(registry.counts.persistence_authorized_records, 0);
+assert.equal(registry.counts.rights_blocked_records, 2);
 assert.equal(registry.records[0].evidence_class, 'REFERENCE_DATA');
 assert.equal(registry.records[0].validation_state, 'UNVERIFIED');
 assert.equal(registry.records[0].attributes.height_m, null);
@@ -62,6 +65,9 @@ const explicitlyApproved = buildBuildingRegistry([{
 assert.equal(explicitlyApproved.records[0].rights_decisions.persistence.allowed, true);
 assert.equal(explicitlyApproved.records[0].persistence_allowed, true);
 assert.equal(explicitlyApproved.records[0].rights_decisions.commercial.allowed, true);
+assert.equal(explicitlyApproved.counts.transient_authorized_records, 1);
+assert.equal(explicitlyApproved.counts.persistence_authorized_records, 1);
+assert.equal(explicitlyApproved.counts.rights_blocked_records, 0);
 assert.equal(registry.storage_policy, 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE');
 assert.equal(registry.counts.geometry_validated, 0);
 assert.equal(registry.counts.independently_validated, 0);
