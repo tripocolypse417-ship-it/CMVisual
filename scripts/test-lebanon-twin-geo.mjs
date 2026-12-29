@@ -269,7 +269,12 @@ const lidarIndex = await fetchLebanonUsgsLidarCoverage(square, {
   },
 });
 assert.equal(lidarIndex.features[0].properties.ql, 'QL 2');
-assert.equal(lidarIndex.metadata.rights_state, 'PUBLIC_DOMAIN');
+assert.equal(lidarIndex.metadata.rights_state, 'APPROVED');
+assert.equal(lidarIndex.metadata.persistence_allowed, true);
+assert.equal(lidarIndex.metadata.offline_cache_allowed, true);
+assert.equal(lidarIndex.metadata.license, 'Public domain (USGS 3DEP)');
+assert.equal(lidarIndex.metadata.source_id, 'usgs:3dep:8');
+assert.match(lidarIndex.metadata.terms_url, /^https:\/\//);
 
 const demIndex = await fetchLebanonUsgsOneMeterDemCoverage(square, {
   fetchImpl: async (url) => {
@@ -278,6 +283,8 @@ const demIndex = await fetchLebanonUsgsOneMeterDemCoverage(square, {
   },
 });
 assert.equal(demIndex.metadata.layer, '1 Meter DEM');
+assert.equal(demIndex.metadata.rights_state, 'APPROVED');
+assert.equal(demIndex.metadata.persistence_allowed, true);
 await assert.rejects(fetchLebanonUsgsLidarCoverage({ type: 'Point', coordinates: [0, 0] }), /valid Lebanon municipal polygon/);
 
 console.log('Lebanon twin geospatial intake tests passed.');
