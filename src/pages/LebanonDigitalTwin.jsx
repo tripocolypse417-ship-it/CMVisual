@@ -381,7 +381,7 @@ export default function LebanonDigitalTwin() {
             </div>
             <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Incident events are read through bounded, cursor-checked pages. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
             <div className="mt-2 max-h-28 space-y-1 overflow-auto">
-              {ledgerEvents.slice(-5).reverse().map(event => <div key={event.eventId} className="rounded bg-black/20 px-2 py-1 text-[9px] font-mono text-slate-400">{event.eventType} · {event.sourceId || 'SOURCE UNKNOWN'} · {event.evidenceClass} · {event.clockDomain || 'CLOCK UNKNOWN'}</div>)}
+              {(twinWorkspace.temporal_evidence.events ?? []).slice(-5).reverse().map(event => <div key={event.event_id} className="rounded bg-black/20 px-2 py-1 text-[9px] font-mono text-slate-400">{event.event_type} · {event.source_id || 'SOURCE UNKNOWN'} · {event.evidence_class} · {event.region_scope} / {event.region_assignment_method || 'UNDECLARED'} · {event.clock_domain}</div>)}
             </div>
           </section>
 
