@@ -212,6 +212,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       source_id: event.sourceId ?? null,
       sequence: event.sequence ?? null,
       region_scope: regionScope,
+      region_assignment_method: event.payload?.region_assignment_method ?? null,
       observed_at: observedAt,
       received_at: receivedAt,
       clock_domain: event.clockDomain || 'UNKNOWN',
