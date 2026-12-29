@@ -40,6 +40,12 @@
         "null"
       ]
     },
+    "session_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
@@ -345,7 +351,8 @@
             "OPERATIONAL_TELEMETRY",
             "DIAGNOSTIC",
             "RESEARCH",
-            "EPHEMERAL"
+            "EPHEMERAL",
+            "UNKNOWN"
           ]
         },
         "redaction_applied": {

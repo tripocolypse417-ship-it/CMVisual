@@ -3,6 +3,8 @@ import useDeviceSensors from '@/hooks/useDeviceSensors';
 import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity';
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
+import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
+import { buildRemoteValidationMetrics, compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -27,10 +29,18 @@ export default function PhysicalValidation() {
   const [samples, setSamples] = useState([]);
   const [marks, setMarks] = useState([]);
   const [knownPointName, setKnownPointName] = useState('');
+  const [useCoordinateControlPoint, setUseCoordinateControlPoint] = useState(false);
+  const [referenceLatitude, setReferenceLatitude] = useState('');
+  const [referenceLongitude, setReferenceLongitude] = useState('');
+  const [referenceAccuracy, setReferenceAccuracy] = useState('');
+  const [referenceSource, setReferenceSource] = useState('');
   const [referenceDistance, setReferenceDistance] = useState('');
   const [observedDistance, setObservedDistance] = useState('');
   const [referenceBearing, setReferenceBearing] = useState('');
   const [observedBearing, setObservedBearing] = useState('');
+  const [regionAssignment, setRegionAssignment] = useState('UNASSIGNED');
+  const [includeLocation, setIncludeLocation] = useState(false);
+  const [locationStatus, setLocationStatus] = useState('DISABLED');
   const [knownPointChecks, setKnownPointChecks] = useState(() => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('waveradar:known-point-checks:v1') || '[]');
@@ -45,12 +55,57 @@ export default function PhysicalValidation() {
   const [queueStatus, setQueueStatus] = useState(() => getPhysicalValidationQueueStatus());
   const [nativeSnapshot, setNativeSnapshot] = useState(null);
   const [nativeCapabilities, setNativeCapabilities] = useState(null);
+  const [nativeJournalStatus, setNativeJournalStatus] = useState('CHECKING');
+  const sessionIdRef = useRef(null);
+  const sessionRegionIdRef = useRef(null);
+  const locationFixRef = useRef(null);
+  const locationWatchRef = useRef(null);
+  const sampleSequenceRef = useRef(0);
   const start = useRef(0);
   const timer = useRef(null);
   const sampler = useRef(null);
   const data = useRef([]);
   const pendingValidationRecord = useRef(null);
   const savedCapture = useRef(false);
+
+  const stopLocationWatch = () => {
+    if (locationWatchRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchRef.current);
+    }
+    locationWatchRef.current = null;
+  };
+
+  const startLocationWatch = () => {
+    locationFixRef.current = null;
+    if (!includeLocation) {
+      setLocationStatus('DISABLED');
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('GEOLOCATION_UNAVAILABLE');
+      return;
+    }
+    setLocationStatus('REQUESTING_PERMISSION');
+    locationWatchRef.current = navigator.geolocation.watchPosition(
+      position => {
+        const fix = normalizeGnssFix(position);
+        if (!fix) {
+          setLocationStatus('INVALID_GNSS_FIX');
+          return;
+        }
+        locationFixRef.current = fix;
+        setLocationStatus(`GNSS FIX · ±${fix.accuracy_m.toFixed(1)} m`);
+      },
+      error => {
+        const status = error?.code === 1 ? 'PERMISSION_DENIED'
+          : error?.code === 2 ? 'POSITION_UNAVAILABLE'
+            : error?.code === 3 ? 'LOCATION_TIMEOUT' : 'LOCATION_ERROR';
+        setLocationStatus(status);
+        stopLocationWatch();
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    );
+  };
 
   const cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
@@ -82,6 +137,27 @@ export default function PhysicalValidation() {
   };
 
   const sampleInFlight = useRef(false);
+  const evidenceWriteQueue = useRef(Promise.resolve());
+  const appendEvidenceEvent = (event) => {
+    const next = evidenceWriteQueue.current.catch(() => undefined)
+      .then(() => nativeEvidenceStore.append([event]));
+    evidenceWriteQueue.current = next.catch(() => undefined);
+    return next;
+  };
+
+  const updateKnownPointLocalStorageStatus = (checkId, status) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('waveradar:known-point-checks:v1') || '[]');
+      const next = Array.isArray(stored)
+        ? stored.map(item => item?.checkId === checkId
+          ? { ...item, spatialPayloadStoredInEncryptedJournal: status }
+          : item)
+        : [];
+      localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(next));
+    } catch (error) {
+      console.warn('[WaveRadar] known-point local status update failed', error);
+    }
+  };
 
   const takeSample = async () => {
     // Native bridge calls can take longer than the 250 ms sample interval.
@@ -92,17 +168,47 @@ export default function PhysicalValidation() {
       const native = await getNativeSensorSnapshot();
       const now = Date.now();
       if (native) setNativeSnapshot(native);
-      const sample = buildPhysicalValidationSample({
-        elapsedMs: now - start.current,
-        capturedAt: new Date(now).toISOString(),
-        deviceId,
-        heading: latestSensors.current.heading,
-        moving: latestSensors.current.isMoving,
-        motion: latestSensors.current.motion,
-        nativeSnapshot: native,
-      });
+      if (includeLocation && locationFixRef.current && !isFreshGnssFix(locationFixRef.current, now)) {
+        setLocationStatus('GNSS FIX STALE · WAITING FOR FRESH POSITION');
+      }
+      const sample = {
+        ...buildPhysicalValidationSample({
+          elapsedMs: now - start.current,
+          capturedAt: new Date(now).toISOString(),
+          deviceId,
+          heading: latestSensors.current.heading,
+          moving: latestSensors.current.isMoving,
+          motion: latestSensors.current.motion,
+          nativeSnapshot: native,
+        }),
+        ...(includeLocation && isFreshGnssFix(locationFixRef.current, now)
+          ? { location: { ...locationFixRef.current } } : {}),
+      };
       data.current = [...data.current, sample];
       setSamples([...data.current]);
+      sampleSequenceRef.current += 1;
+      const journalEvent = toPhysicalValidationEvidenceEvent({
+        sample,
+        deviceId,
+        sessionId: sessionIdRef.current,
+        sequence: sampleSequenceRef.current,
+        receivedAt: Date.now(),
+        regionId: sessionRegionIdRef.current,
+      });
+      try {
+        const persisted = await appendEvidenceEvent(journalEvent);
+        if (!persisted.available) setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · BROWSER ONLY');
+        else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
+          setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
+        } else if ((persisted.inserted ?? 0) === 0 && (persisted.duplicates ?? 0) === 0) {
+          setNativeJournalStatus('LOCAL JOURNAL WRITE UNCONFIRMED');
+        } else {
+          setNativeJournalStatus('LOCAL SQLITE · ' + sampleSequenceRef.current + ' SAMPLE(S) COMMITTED');
+        }
+      } catch (journalError) {
+        console.warn('[WaveRadar] native evidence journal write failed', journalError);
+        setNativeJournalStatus('LOCAL JOURNAL WRITE FAILED · EXPORT REQUIRED');
+      }
     } catch (error) {
       console.warn('[WaveRadar] sensor sample skipped', error);
     } finally {
@@ -111,6 +217,7 @@ export default function PhysicalValidation() {
   };
 
   const stop = (completed = false) => {
+    stopLocationWatch();
     clearInterval(timer.current);
     clearInterval(sampler.current);
     timer.current = null;
@@ -120,6 +227,10 @@ export default function PhysicalValidation() {
   };
 
   const begin = () => {
+    sessionIdRef.current = makeId('validation');
+    sessionRegionIdRef.current = regionAssignment === 'LEBANON_OPERATOR_DECLARED' ? 'lebanon-mo-us' : null;
+    sampleSequenceRef.current = 0;
+    startLocationWatch();
     data.current = [];
     pendingValidationRecord.current = null;
     savedCapture.current = false;
@@ -154,32 +265,102 @@ export default function PhysicalValidation() {
   };
 
   const recordKnownPointCheck = () => {
-    const refDistance = Number(referenceDistance);
-    const obsDistance = Number(observedDistance);
-    const refBearing = Number(referenceBearing);
-    const obsBearing = Number(observedBearing);
-    if (!knownPointName.trim() || referenceDistance === '' || observedDistance === '' || referenceBearing === '' || observedBearing === '') return;
-    if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0) return;
-    const rawBearingError = Math.abs(((obsBearing - refBearing + 540) % 360) - 180);
-    const check = {
-      checkId: makeId('known-point'),
-      referenceName: knownPointName.trim(),
-      referenceDistanceMeters: refDistance,
-      observedDistanceMeters: obsDistance,
-      absoluteDistanceErrorMeters: Math.abs(obsDistance - refDistance),
-      referenceBearingDegrees: ((refBearing % 360) + 360) % 360,
-      observedBearingDegrees: ((obsBearing % 360) + 360) % 360,
-      absoluteBearingErrorDegrees: rawBearingError,
-      deviceId,
-      recordedAt: new Date().toISOString(),
-      evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
-      calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
-      note: 'Errors compare operator-entered reference and observed values; they do not independently prove sensor accuracy.',
-    };
+    const recordedAt = new Date().toISOString();
+    let check;
+    if (useCoordinateControlPoint) {
+      if (!includeLocation || referenceLatitude === '' || referenceLongitude === '' || !referenceSource.trim()) {
+        setLocationStatus('CONTROL POINT CHECK BLOCKED · GNSS + REFERENCE SOURCE REQUIRED');
+        return;
+      }
+      const comparison = compareWgs84ControlPoint({
+        referenceLatitude: Number(referenceLatitude),
+        referenceLongitude: Number(referenceLongitude),
+        referenceAccuracyMeters: referenceAccuracy === '' ? null : Number(referenceAccuracy),
+        referenceSource,
+        observedFix: locationFixRef.current,
+        now: Date.now(),
+      });
+      if (!comparison) {
+        setLocationStatus('CONTROL POINT CHECK BLOCKED · INVALID REFERENCE OR STALE GNSS FIX');
+        return;
+      }
+      check = {
+        checkId: makeId('known-point'),
+        referenceName: knownPointName.trim(),
+        ...comparison,
+        location: { ...locationFixRef.current },
+        deviceId,
+        recordedAt,
+        evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+        calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+      };
+    } else {
+      const refDistance = Number(referenceDistance);
+      const obsDistance = Number(observedDistance);
+      const refBearing = Number(referenceBearing);
+      const obsBearing = Number(observedBearing);
+      if (!knownPointName.trim() || referenceDistance === '' || observedDistance === '' || referenceBearing === '' || observedBearing === '') return;
+      if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0 || refBearing < 0 || refBearing > 360 || obsBearing < 0 || obsBearing > 360) return;
+      const rawBearingError = Math.abs(((obsBearing - refBearing + 540) % 360) - 180);
+      check = {
+        checkId: makeId('known-point'),
+        referenceName: knownPointName.trim(),
+        referenceDistanceMeters: refDistance,
+        observedDistanceMeters: obsDistance,
+        absoluteDistanceErrorMeters: Math.abs(obsDistance - refDistance),
+        referenceBearingDegrees: ((refBearing % 360) + 360) % 360,
+        observedBearingDegrees: ((obsBearing % 360) + 360) % 360,
+        absoluteBearingErrorDegrees: rawBearingError,
+        deviceId,
+        recordedAt,
+        evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+        calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+        note: 'Errors compare operator-entered reference and observed values; they do not independently prove sensor accuracy.',
+      };
+    }
     setKnownPointChecks(previous => {
       const next = [...previous, check].slice(-100);
-      try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(next)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
+      const localSafeChecks = next.map(item => {
+        const { location, referenceCoordinates, observedCoordinates, ...summary } = item;
+        return location || referenceCoordinates || observedCoordinates
+          ? { ...summary, spatialPayloadStoredInEncryptedJournal: 'WRITE_PENDING' }
+          : summary;
+      });
+      try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(localSafeChecks)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
       return next;
+    });
+    if (!run) {
+      sessionIdRef.current = makeId('validation');
+      sessionRegionIdRef.current = regionAssignment === 'LEBANON_OPERATOR_DECLARED' ? 'lebanon-mo-us' : null;
+      sampleSequenceRef.current = 0;
+    }
+    sampleSequenceRef.current += 1;
+    const journalEvent = toKnownPointEvidenceEvent({
+      check,
+      deviceId,
+      sessionId: sessionIdRef.current,
+      sequence: sampleSequenceRef.current,
+      receivedAt: Date.now(),
+      regionId: sessionRegionIdRef.current,
+    });
+    void appendEvidenceEvent(journalEvent).then((persisted) => {
+      if (!persisted.available) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'NOT_COMMITTED');
+        setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · EXPORT REQUIRED');
+      }
+      else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'CONFLICT');
+        setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
+      } else if ((persisted.inserted ?? 0) === 0 && (persisted.duplicates ?? 0) === 0) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'WRITE_UNCONFIRMED');
+        setNativeJournalStatus('LOCAL JOURNAL WRITE UNCONFIRMED');
+      } else {
+        updateKnownPointLocalStorageStatus(check.checkId, 'COMMITTED');
+        setNativeJournalStatus('KNOWN-POINT COMPARISON COMMITTED TO LOCAL SQLITE');
+      }
+    }).catch(() => {
+      updateKnownPointLocalStorageStatus(check.checkId, 'WRITE_FAILED');
+      setNativeJournalStatus('KNOWN-POINT JOURNAL WRITE FAILED · EXPORT REQUIRED');
     });
   };
 
@@ -202,7 +383,7 @@ export default function PhysicalValidation() {
         );
 
         const sessionPayload = {
-          session_id: makeId('validation'),
+          session_id: sessionIdRef.current || makeId('validation'),
           started_at: new Date(start.current).toISOString(),
           ended_at: new Date(start.current + elapsed).toISOString(),
           status: elapsed >= DURATION_MS ? 'COMPLETE' : 'STOPPED',
@@ -222,23 +403,22 @@ export default function PhysicalValidation() {
           repeatability_score: 0,
           calibration_status: 'UNVERIFIED',
           sample_count: data.current.length,
-          metrics_json: JSON.stringify({
+          metrics_json: JSON.stringify(buildRemoteValidationMetrics({
             durationMs: elapsed,
             qualityMeaning: 'CAPTURE_COMPLETENESS_ONLY_NOT_ACCURACY',
             headingSamples,
             motionSamples,
             cameraState,
-            groundTruthMarkers: marks.length,
-            knownPointChecks,
-            evidencePolicy: 'Per-field evidenceByField classifications are authoritative; mixed sample envelope is UNKNOWN.',
-          }),
+            operatorMarkers: marks.length,
+            knownPointCheckCount: knownPointChecks.length,
+          })),
           limitations_json: JSON.stringify([
             'Phone/browser sensors are device-dependent.',
             'No through-wall measurement is claimed by this validation run.',
-            'Calibration and physical accuracy remain unverified until ground-truth comparison is performed.',
+            'Calibration and physical accuracy remain unverified until an independent surveyed reference is authenticated and reviewed.',
             'Computed motion magnitude and jerk are DERIVED; moving/still is INFERRED.',
           ]),
-          method_version: 'waveradar-physical-validation-v3',
+          method_version: 'waveradar-physical-validation-v4',
         };
 
         pendingValidationRecord.current = {
@@ -376,7 +556,10 @@ export default function PhysicalValidation() {
       },
       samples: data.current,
       groundTruthMarkers: marks,
+      groundTruthMarkerStatus: 'OPERATOR_DECLARED_NOT_INDEPENDENTLY_VERIFIED',
       knownPointChecks,
+      locationCaptureIncluded: includeLocation,
+      exportSecurity: 'PLAINTEXT_JSON_EXPORT; precise GNSS coordinates are included only if opt-in location capture was enabled. Store securely.',
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -389,8 +572,17 @@ export default function PhysicalValidation() {
   useEffect(() => {
     void checkCamera();
     void getNativeSensorCapabilities().then(setNativeCapabilities);
+    void nativeEvidenceStore.status().then(status => {
+      setNativeJournalStatus(status.available
+        ? `LOCAL SQLITE READY · ${status.eventCount ?? 0} STORED EVENT(S)`
+        : 'NATIVE SQLITE UNAVAILABLE · BROWSER ONLY');
+    }).catch(() => setNativeJournalStatus('NATIVE JOURNAL STATUS UNKNOWN'));
 
   return () => {
+      if (locationWatchRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(locationWatchRef.current);
+      }
+      locationWatchRef.current = null;
       clearInterval(timer.current);
       clearInterval(sampler.current);
     };
@@ -441,32 +633,81 @@ export default function PhysicalValidation() {
             <b className="text-xs text-amber-200">KNOWN-POINT ACCURACY CHECK</b>
             <p className="text-[11px] text-slate-400 mt-1">Use a physical landmark with a known distance and bearing. Enter the reference and observed values; WaveRadar calculates the difference and saves the evidence. This does not pass calibration automatically.</p>
           </div>
+          <label className="flex items-center gap-2 text-[11px] text-slate-300">
+            <input type="checkbox" checked={useCoordinateControlPoint} onChange={event => setUseCoordinateControlPoint(event.target.checked)} />
+            Compare against an operator-supplied WGS84 control point
+          </label>
           <div className="grid sm:grid-cols-2 gap-2">
             <label className="text-[11px] text-slate-300">Reference / landmark name
-              <input value={knownPointName} onChange={e => setKnownPointName(e.target.value)} placeholder="e.g. marked doorway A" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              <input value={knownPointName} onChange={e => setKnownPointName(e.target.value)} placeholder="e.g. surveyed control point A" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
             </label>
-            <label className="text-[11px] text-slate-300">Known distance (meters)
-              <input type="number" min="0" step="0.01" value={referenceDistance} onChange={e => setReferenceDistance(e.target.value)} placeholder="Reference value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Observed distance (meters)
-              <input type="number" min="0" step="0.01" value={observedDistance} onChange={e => setObservedDistance(e.target.value)} placeholder="Measured / observed value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Known bearing (degrees)
-              <input type="number" min="0" max="360" step="0.1" value={referenceBearing} onChange={e => setReferenceBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
-            <label className="text-[11px] text-slate-300">Observed bearing (degrees)
-              <input type="number" min="0" max="360" step="0.1" value={observedBearing} onChange={e => setObservedBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
-            </label>
+            {useCoordinateControlPoint ? <>
+              <label className="text-[11px] text-slate-300">Reference latitude (WGS84)
+                <input type="number" min="-90" max="90" step="0.0000001" value={referenceLatitude} onChange={e => setReferenceLatitude(e.target.value)} placeholder="37.6800000" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference longitude (WGS84)
+                <input type="number" min="-180" max="180" step="0.0000001" value={referenceLongitude} onChange={e => setReferenceLongitude(e.target.value)} placeholder="-92.6600000" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference horizontal accuracy (m, optional)
+                <input type="number" min="0" step="0.01" value={referenceAccuracy} onChange={e => setReferenceAccuracy(e.target.value)} placeholder="Leave blank if unknown" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Reference source / survey ID
+                <input value={referenceSource} onChange={e => setReferenceSource(e.target.value)} placeholder="Survey record, control point ID, source" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+            </> : <>
+              <label className="text-[11px] text-slate-300">Known distance (meters)
+                <input type="number" min="0" step="0.01" value={referenceDistance} onChange={e => setReferenceDistance(e.target.value)} placeholder="Reference value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Observed distance (meters)
+                <input type="number" min="0" step="0.01" value={observedDistance} onChange={e => setObservedDistance(e.target.value)} placeholder="Measured / observed value" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Known bearing (degrees)
+                <input type="number" min="0" max="360" step="0.1" value={referenceBearing} onChange={e => setReferenceBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+              <label className="text-[11px] text-slate-300">Observed bearing (degrees)
+                <input type="number" min="0" max="360" step="0.1" value={observedBearing} onChange={e => setObservedBearing(e.target.value)} placeholder="0–360" className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white" />
+              </label>
+            </>}
           </div>
-          <button onClick={recordKnownPointCheck} disabled={!knownPointName.trim() || [referenceDistance, observedDistance, referenceBearing, observedBearing].some(value => value === '') || ![Number(referenceDistance), Number(observedDistance), Number(referenceBearing), Number(observedBearing)].every(Number.isFinite) || Number(referenceDistance) < 0 || Number(observedDistance) < 0} className="border border-amber-300/40 px-3 py-2 text-xs disabled:opacity-30">CALCULATE & RECORD CHECK</button>
+          {useCoordinateControlPoint && <p className="text-[10px] text-amber-200/70">Requires opt-in GNSS capture and a fresh fix. Reference coordinates/source are operator-supplied and remain unverified until independently authenticated. Coordinates are stored only in encrypted local SQLite; remote validation summaries exclude them.</p>}
+          <button onClick={recordKnownPointCheck} disabled={!knownPointName.trim() || (useCoordinateControlPoint
+            ? (!includeLocation || referenceLatitude === '' || referenceLongitude === '' || !referenceSource.trim()
+              || ![Number(referenceLatitude), Number(referenceLongitude)].every(Number.isFinite)
+              || Number(referenceLatitude) < -90 || Number(referenceLatitude) > 90
+              || Number(referenceLongitude) < -180 || Number(referenceLongitude) > 180
+              || (referenceAccuracy !== '' && (!Number.isFinite(Number(referenceAccuracy)) || Number(referenceAccuracy) < 0))
+              || !isFreshGnssFix(locationFixRef.current))
+            : ([referenceDistance, observedDistance, referenceBearing, observedBearing].some(value => value === '')
+              || ![Number(referenceDistance), Number(observedDistance), Number(referenceBearing), Number(observedBearing)].every(Number.isFinite)
+              || Number(referenceDistance) < 0 || Number(observedDistance) < 0))}
+            className="border border-amber-300/40 px-3 py-2 text-xs disabled:opacity-30">CALCULATE & RECORD CHECK</button>
           {knownPointChecks.length > 0 && <div className="space-y-2">
             <div className="text-xs text-emerald-200">{knownPointChecks.length} known-point comparison(s) recorded · calibration remains unverified</div>
             {knownPointChecks.slice(-3).reverse().map(check => <div key={check.checkId} className="rounded border border-white/10 p-2 text-xs" >
               <div className="font-semibold">{check.referenceName}</div>
-              <div className="font-mono text-slate-300 mt-1">Distance error: {check.absoluteDistanceErrorMeters.toFixed(2)} m · Bearing error: {check.absoluteBearingErrorDegrees.toFixed(1)}°</div>
+              {check.horizontalErrorMeters != null
+                ? <div className="font-mono text-slate-300 mt-1">Horizontal residual: {check.horizontalErrorMeters.toFixed(2)} m · GNSS uncertainty: ±{check.observedAccuracyMeters.toFixed(1)} m</div>
+                : <div className="font-mono text-slate-300 mt-1">Distance error: {check.absoluteDistanceErrorMeters.toFixed(2)} m · Bearing error: {check.absoluteBearingErrorDegrees.toFixed(1)}°</div>}
+              {check.referenceSource && <div className="text-[10px] text-slate-500 mt-1">REFERENCE: {check.referenceSource}</div>}
               <div className="text-[10px] text-amber-200 mt-1">RECORDED · REVIEW REQUIRED · NOT A PASS</div>
             </div>)}
           </div>}
+        </section>
+
+        <section className="rounded-xl border border-white/10 bg-slate-900 p-4 space-y-2">
+          <label className="flex items-center gap-2 text-[11px] text-slate-300">
+            <input type="checkbox" checked={includeLocation} disabled={run} onChange={event => setIncludeLocation(event.target.checked)} />
+            Include device GNSS location in this capture (opt-in)
+          </label>
+          <p className="text-[10px] text-slate-500">Off by default. When enabled, the app requests location permission and stores coordinates, accuracy, and timestamp in the encrypted local SQLite journal. GNSS is not indoor or room-scale ground truth.</p>
+          <div className="font-mono text-[10px] text-slate-400">LOCATION: {locationStatus}</div>
+          <label className="block text-[11px] text-slate-300">Capture region context
+            <select value={regionAssignment} disabled={run} onChange={event => setRegionAssignment(event.target.value)} className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50">
+              <option value="UNASSIGNED">Unassigned — no region assertion</option>
+              <option value="LEBANON_OPERATOR_DECLARED">Lebanon, Missouri — operator-declared</option>
+            </select>
+          </label>
+          <p className="text-[10px] text-slate-500">This is an operator context declaration, not GPS verification or proof of device location. The choice is fixed for each capture session; it defaults to unassigned.</p>
         </section>
 
         <section className="rounded-xl border border-white/10 bg-slate-900 p-4">
@@ -486,6 +727,7 @@ export default function PhysicalValidation() {
             <button disabled={!run} onClick={() => mark('OBSTACLE REFERENCE')} className="border border-amber-400/40 px-3 py-2 text-xs disabled:opacity-30">MARK OBSTACLE EVENT</button>
             <button disabled={!elapsed || saveState === 'SAVING'} onClick={saveValidation} className="border border-emerald-400/40 px-3 py-2 text-xs disabled:opacity-30">SAVE VALIDATION</button>
             <button disabled={!elapsed && !knownPointChecks.length} onClick={exportData} className="border border-white/15 px-3 py-2 text-xs disabled:opacity-30">EXPORT JSON</button>
+            <p className="text-[10px] text-amber-200/70">Export is plaintext and may contain precise GNSS coordinates if location capture was enabled. No export occurs automatically.</p>
           </div>
 
           <div className="font-mono text-xs mt-3">
@@ -497,6 +739,9 @@ export default function PhysicalValidation() {
           </div>
           <div className="font-mono text-[10px] text-slate-500 mt-2">
             CAPTURE: {captureState} · STORAGE: {saveState}
+          </div>
+          <div className="font-mono text-[10px] text-slate-300 mt-2">
+            NATIVE EVIDENCE JOURNAL: {nativeJournalStatus}
           </div>
           <div className="font-mono text-[10px] text-slate-400 mt-2">
             OFFLINE QUEUE: {queueStatus.ok ? `${queueStatus.pendingCount} pending · ${queueStatus.ambiguousCount} require review` : `UNAVAILABLE · ${queueStatus.error}`}

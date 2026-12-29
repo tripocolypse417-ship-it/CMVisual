@@ -30,6 +30,20 @@ jobs:
 
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
+      - name: Test Lebanon GNSS spatial evidence boundaries
+        run: npm run test:lebanon-spatial-evidence
+      - name: Test native encrypted evidence store client
+        run: npm run test:native-evidence-store
+      - name: Test append-only evidence ledger
+        run: npm run test:evidence-ledger
+      - name: Test evidence journal pagination
+        run: npm run test:evidence-journal-repository
+      - name: Test physical-validation evidence mapping
+        run: npm run test:physical-validation-journal
+      - name: Test non-sensitive IndexedDB journal guard
+        run: npm run test:offline-event-journal
+      - name: Test Lebanon rights-gated snapshot persistence
+        run: npm run test:lebanon-snapshot-persistence
 
       - name: Check JavaScript and JSX lint
         run: npm run lint

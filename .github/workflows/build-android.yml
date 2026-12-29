@@ -54,6 +54,20 @@ jobs:
 
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
+      - name: Test Lebanon GNSS spatial evidence boundaries
+        run: npm run test:lebanon-spatial-evidence
+      - name: Test native encrypted evidence store client
+        run: npm run test:native-evidence-store
+      - name: Test append-only evidence ledger
+        run: npm run test:evidence-ledger
+      - name: Test evidence journal pagination
+        run: npm run test:evidence-journal-repository
+      - name: Test physical-validation evidence mapping
+        run: npm run test:physical-validation-journal
+      - name: Test non-sensitive IndexedDB journal guard
+        run: npm run test:offline-event-journal
+      - name: Test Lebanon rights-gated snapshot persistence
+        run: npm run test:lebanon-snapshot-persistence
 
       - name: Build web application
         run: npm run build
@@ -68,10 +82,27 @@ jobs:
           cp native/android/WaveRadarSensorsPlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarSensorsPlugin.java
           cp native/android/WaveRadarRangingPlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarRangingPlugin.java
           cp native/android/WaveRadarNetworkPlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarNetworkPlugin.java
+          cp native/android/WaveRadarEvidenceStorePlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarEvidenceStorePlugin.java
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
+          import re
+          for name, value in [
+              ("allowBackup", "false"),
+              ("fullBackupContent", "false"),
+              ("dataExtractionRules", "@xml/waveradar_backup_rules"),
+          ]:
+              pattern = rf'android:{name}="[^"]*"'
+              if re.search(pattern, s):
+                  s = re.sub(pattern, f'android:{name}="{value}"', s, count=1)
+              else:
+                  s = re.sub(
+                      r'<application\b',
+                      lambda match: match.group(0) + f' android:{name}="{value}"',
+                      s,
+                      count=1,
+                  )
           perms = [
               '    <uses-permission android:name="android.permission.CAMERA" />',
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
@@ -86,8 +117,16 @@ jobs:
           marker = '</manifest>'
           for perm in perms:
               if perm not in s:
-                  s = s.replace(marker, perm + '\\n' + marker)
+                  s = s.replace(marker, perm + '\n' + marker)
           p.write_text(s)
+          backup = Path("android/app/src/main/res/xml")
+          backup.mkdir(parents=True, exist_ok=True)
+          (backup / "waveradar_backup_rules.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+          <data-extraction-rules xmlns:android="http://schemas.android.com/apk/res/android">
+              <cloud-backup><exclude domain="root" path="." /></cloud-backup>
+              <device-transfer><exclude domain="root" path="." /></device-transfer>
+          </data-extraction-rules>
+          """)
           PY
 
       - name: Sync web assets and Capacitor plugins
