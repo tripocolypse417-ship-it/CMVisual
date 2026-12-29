@@ -34,6 +34,8 @@ export default function PhysicalValidation() {
   const [referenceBearing, setReferenceBearing] = useState('');
   const [observedBearing, setObservedBearing] = useState('');
   const [regionAssignment, setRegionAssignment] = useState('UNASSIGNED');
+  const [includeLocation, setIncludeLocation] = useState(false);
+  const [locationStatus, setLocationStatus] = useState('DISABLED');
   const [knownPointChecks, setKnownPointChecks] = useState(() => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('waveradar:known-point-checks:v1') || '[]');
@@ -51,6 +53,8 @@ export default function PhysicalValidation() {
   const [nativeJournalStatus, setNativeJournalStatus] = useState('CHECKING');
   const sessionIdRef = useRef(null);
   const sessionRegionIdRef = useRef(null);
+  const locationFixRef = useRef(null);
+  const locationWatchRef = useRef(null);
   const sampleSequenceRef = useRef(0);
   const start = useRef(0);
   const timer = useRef(null);
@@ -58,6 +62,59 @@ export default function PhysicalValidation() {
   const data = useRef([]);
   const pendingValidationRecord = useRef(null);
   const savedCapture = useRef(false);
+
+  const stopLocationWatch = () => {
+    if (locationWatchRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(locationWatchRef.current);
+    }
+    locationWatchRef.current = null;
+  };
+
+  const startLocationWatch = () => {
+    locationFixRef.current = null;
+    if (!includeLocation) {
+      setLocationStatus('DISABLED');
+      return;
+    }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationStatus('GEOLOCATION_UNAVAILABLE');
+      return;
+    }
+    setLocationStatus('REQUESTING_PERMISSION');
+    locationWatchRef.current = navigator.geolocation.watchPosition(
+      position => {
+        const coords = position.coords;
+        if (!Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)
+          || !Number.isFinite(coords.accuracy) || coords.accuracy < 0) {
+          setLocationStatus('INVALID_GNSS_FIX');
+          return;
+        }
+        locationFixRef.current = {
+          latitude: coords.latitude,
+          longitude: coords.longitude,
+          accuracy_m: coords.accuracy,
+          altitude_m: Number.isFinite(coords.altitude) ? coords.altitude : null,
+          altitude_accuracy_m: Number.isFinite(coords.altitudeAccuracy) ? coords.altitudeAccuracy : null,
+          heading_deg: Number.isFinite(coords.heading) ? coords.heading : null,
+          speed_mps: Number.isFinite(coords.speed) ? coords.speed : null,
+          captured_at: new Date(position.timestamp).toISOString(),
+          clock_domain: 'UTC_UNIX',
+          source: 'BROWSER_GEOLOCATION',
+          evidence_class: 'MEASURED',
+          calibration_status: 'UNVERIFIED',
+        };
+        setLocationStatus(`GNSS FIX · ±${coords.accuracy.toFixed(1)} m`);
+      },
+      error => {
+        const status = error?.code === 1 ? 'PERMISSION_DENIED'
+          : error?.code === 2 ? 'POSITION_UNAVAILABLE'
+            : error?.code === 3 ? 'LOCATION_TIMEOUT' : 'LOCATION_ERROR';
+        setLocationStatus(status);
+        stopLocationWatch();
+      },
+      { enableHighAccuracy: true, maximumAge: 1000, timeout: 15000 }
+    );
+  };
 
   const cameraSupported = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
 
@@ -106,15 +163,18 @@ export default function PhysicalValidation() {
       const native = await getNativeSensorSnapshot();
       const now = Date.now();
       if (native) setNativeSnapshot(native);
-      const sample = buildPhysicalValidationSample({
-        elapsedMs: now - start.current,
-        capturedAt: new Date(now).toISOString(),
-        deviceId,
-        heading: latestSensors.current.heading,
-        moving: latestSensors.current.isMoving,
-        motion: latestSensors.current.motion,
-        nativeSnapshot: native,
-      });
+      const sample = {
+        ...buildPhysicalValidationSample({
+          elapsedMs: now - start.current,
+          capturedAt: new Date(now).toISOString(),
+          deviceId,
+          heading: latestSensors.current.heading,
+          moving: latestSensors.current.isMoving,
+          motion: latestSensors.current.motion,
+          nativeSnapshot: native,
+        }),
+        ...(includeLocation && locationFixRef.current ? { location: { ...locationFixRef.current } } : {}),
+      };
       data.current = [...data.current, sample];
       setSamples([...data.current]);
       sampleSequenceRef.current += 1;
@@ -146,6 +206,7 @@ export default function PhysicalValidation() {
   };
 
   const stop = (completed = false) => {
+    stopLocationWatch();
     clearInterval(timer.current);
     clearInterval(sampler.current);
     timer.current = null;
@@ -158,6 +219,7 @@ export default function PhysicalValidation() {
     sessionIdRef.current = makeId('validation');
     sessionRegionIdRef.current = regionAssignment === 'LEBANON_OPERATOR_DECLARED' ? 'lebanon-mo-us' : null;
     sampleSequenceRef.current = 0;
+    startLocationWatch();
     data.current = [];
     pendingValidationRecord.current = null;
     savedCapture.current = false;
@@ -456,6 +518,7 @@ export default function PhysicalValidation() {
     }).catch(() => setNativeJournalStatus('NATIVE JOURNAL STATUS UNKNOWN'));
 
   return () => {
+      stopLocationWatch();
       clearInterval(timer.current);
       clearInterval(sampler.current);
     };
@@ -535,6 +598,12 @@ export default function PhysicalValidation() {
         </section>
 
         <section className="rounded-xl border border-white/10 bg-slate-900 p-4 space-y-2">
+          <label className="flex items-center gap-2 text-[11px] text-slate-300">
+            <input type="checkbox" checked={includeLocation} disabled={run} onChange={event => setIncludeLocation(event.target.checked)} />
+            Include device GNSS location in this capture (opt-in)
+          </label>
+          <p className="text-[10px] text-slate-500">Off by default. When enabled, the app requests location permission and stores coordinates, accuracy, and timestamp in the encrypted local SQLite journal. GNSS is not indoor or room-scale ground truth.</p>
+          <div className="font-mono text-[10px] text-slate-400">LOCATION: {locationStatus}</div>
           <label className="block text-[11px] text-slate-300">Capture region context
             <select value={regionAssignment} disabled={run} onChange={event => setRegionAssignment(event.target.value)} className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50">
               <option value="UNASSIGNED">Unassigned — no region assertion</option>
