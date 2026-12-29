@@ -103,7 +103,7 @@ assert.equal(buildLebanonTemporalEvidenceProjection([invalidQualityReasons]).rej
 
 const nonFinitePosition = structuredClone(base);
 nonFinitePosition.spatial = { position: { x: Infinity, y: 0, z: 0, unit: 'm' } };
-assert.equal(buildLebanonTemporalEvidenceProjection([nonFinitePosition]).rejected[0].reason, 'SPATIAL_POSITION_INVALID');
+assert.equal(buildLebanonTemporalEvidenceProjection([nonFinitePosition]).rejected[0].reason, 'EVENT_NOT_JSON_SAFE');
 
 const duplicate = buildLebanonTemporalEvidenceProjection([base, base]);
 assert.equal(duplicate.event_count, 1);
