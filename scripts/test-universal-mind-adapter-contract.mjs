@@ -47,12 +47,6 @@ await assert.rejects(
   () => invokeProviderAdapter(adapter, request),
   /OWNER_POLICY_GATE_REQUIRED/,
 );
-await assert.rejects(
-  () => invokeProviderAdapter(adapter, request, { authorized: true }),
-  /ADAPTER_UNHEALTHY/,
-  // health response below is healthy; this assertion is replaced by the successful round-trip.
-).catch(() => {});
-
 const result = await invokeProviderAdapter(adapter, request, { authorized: true });
 assert.equal(result.output, 'Review result.');
 assert.equal(result.taskId, 'task-1');
