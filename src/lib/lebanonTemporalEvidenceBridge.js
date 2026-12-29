@@ -26,7 +26,7 @@ function isJsonSafe(value, seen = new Set()) {
 const onlyKeys = (value, allowed) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).every(key => allowed.includes(key));
 const RETENTION_CLASSES = new Set([
-  'INCIDENT_EVIDENCE', 'OPERATIONAL_TELEMETRY', 'DIAGNOSTIC', 'RESEARCH', 'EPHEMERAL',
+  'INCIDENT_EVIDENCE', 'OPERATIONAL_TELEMETRY', 'DIAGNOSTIC', 'RESEARCH', 'EPHEMERAL', 'UNKNOWN',
 ]);
 // Require an explicit RFC 3339 offset. Date.parse alone accepts ambiguous local
 // timestamps and date-only strings, which can silently shift event chronology.
@@ -254,7 +254,7 @@ export function adaptOfflineJournalObservations(records = []) {
       evidence: {
         raw_payload_ref: null,
         raw_payload_sha256: null,
-        retention_class: 'DIAGNOSTIC',
+        retention_class: 'UNKNOWN',
         redaction_applied: false,
       },
     });
