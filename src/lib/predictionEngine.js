@@ -7,6 +7,7 @@
  */
 
 import { EVIDENCE_CLASS, normalizePrediction } from './dataContract';
+import { fuseHypothesisEvidence } from './lifegridFusion';
 
 export const EVIDENCE = EVIDENCE_CLASS;
 
@@ -144,4 +145,35 @@ export function buildTargetPrediction(target = {}) {
     modelVersion: 'waveradar-prediction-v1',
     evidenceClass: EVIDENCE_CLASS.PREDICTED,
   });
+}
+
+
+/**
+ * Calibrated, provenance-gated evidence fusion entry point for LIFEGRID.
+ * Unlike heuristic model confidence, this function emits a posterior only
+ * when a valid prior and eligible calibrated evidence are supplied.
+ */
+export function buildEvidenceFusedPrediction({
+  hypothesisId,
+  evidence = [],
+  priorProbability,
+  now = Date.now(),
+  maxAgeMs = 30000,
+  modelVersion = 'waveradar-lifegrid-fusion-v1',
+} = {}) {
+  const fusion = fuseHypothesisEvidence(evidence, {
+    hypothesisId,
+    priorProbability,
+    now,
+    maxAgeMs,
+  });
+  return {
+    ...fusion,
+    kind: 'EVIDENCE_FUSED_PREDICTION',
+    generatedAt: new Date(Number(now)).toISOString(),
+    modelVersion,
+    evidenceClass: EVIDENCE_CLASS.PREDICTED,
+    operationalAuthorization: 'NONE',
+    intent: 'UNKNOWN',
+  };
 }
