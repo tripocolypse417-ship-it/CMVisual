@@ -24,6 +24,16 @@ assert.equal(event.payload.evidenceByField.motionAxes.evidenceClass, 'MEASURED')
 assert.equal(event.payload.evidenceByField.motionMagnitude.evidenceClass, 'DERIVED');
 assert.equal(event.payload.evidenceByField.moving.evidenceClass, 'INFERRED');
 assert.equal(event.provenance.localSequence, 1);
+assert.equal(event.payload.twin_region_id, undefined);
+const lebanonDeclared = toPhysicalValidationEvidenceEvent({
+  sample, deviceId: 'device-local-1', sessionId: 'session-2', sequence: 1,
+  receivedAt: '2026-11-17T12:00:00.300Z', regionId: 'lebanon-mo-us',
+});
+assert.equal(lebanonDeclared.payload.twin_region_id, 'lebanon-mo-us');
+assert.equal(lebanonDeclared.payload.region_assignment_method, 'OPERATOR_DECLARED');
+assert.throws(() => toPhysicalValidationEvidenceEvent({
+  sample, deviceId: 'device-local-1', sessionId: 'session-3', sequence: 1, regionId: 'unknown-region',
+}), /unsupported regionId/);
 const unknownTime = toPhysicalValidationEvidenceEvent({
   sample: { capturedAt: null }, deviceId: 'd', sessionId: 's', sequence: 2,
   receivedAt: null,
