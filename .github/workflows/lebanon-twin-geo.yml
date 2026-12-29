@@ -5,7 +5,8 @@ on:
       - "src/lib/lebanonTwin/**"
       - "scripts/test-lebanon-twin-geo.mjs"
       - "src/lib/lebanonTwin/dataRights.js"
-      - "scripts/test-lebanon-data-rights.mjs"\n      - "scripts/test-lebanon-building-registry.mjs"
+      - "scripts/test-lebanon-data-rights.mjs"
+      - "scripts/test-lebanon-building-registry.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
@@ -24,3 +25,5 @@ jobs:
         run: node scripts/test-lebanon-twin-geo.mjs
       - name: Run fail-closed data-rights gates
         run: node scripts/test-lebanon-data-rights.mjs
+      - name: Run source-scoped building registry tests
+        run: node scripts/test-lebanon-building-registry.mjs
