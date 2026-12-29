@@ -20,7 +20,8 @@
     "test:lebanon-twin-geo": "node scripts/test-lebanon-twin-geo.mjs",
     "test:lebanon-data-rights": "node scripts/test-lebanon-data-rights.mjs",
     "test:lebanon-building-registry": "node scripts/test-lebanon-building-registry.mjs",
-    "test:lebanon-twin-workspace": "node scripts/test-lebanon-twin-workspace.mjs"
+    "test:lebanon-twin-workspace": "node scripts/test-lebanon-twin-workspace.mjs",
+    "test:lebanon-temporal-bridge": "node scripts/test-lebanon-temporal-bridge.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
