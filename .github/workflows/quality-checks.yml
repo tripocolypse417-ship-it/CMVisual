@@ -31,6 +31,9 @@ jobs:
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
 
+      - name: Test Universal Mind contracts and safety gates
+        run: npm run test:universal-mind-all
+
       - name: Check JavaScript and JSX lint
         run: npm run lint
 
