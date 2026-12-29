@@ -19,6 +19,17 @@ function stableGeometryText(value) {
   return JSON.stringify(value);
 }
 
+function cloneValue(value) {
+  return structuredClone(value);
+}
+
+function deepFreeze(value, seen = new WeakSet()) {
+  if (!value || typeof value !== 'object' || seen.has(value)) return value;
+  seen.add(value);
+  for (const key of Reflect.ownKeys(value)) deepFreeze(value[key], seen);
+  return Object.freeze(value);
+}
+
 function geometryFingerprint(geometry) {
   // Deterministic comparison token, not a cryptographic integrity digest.
   return stableGeometryText(geometry);
@@ -64,7 +75,7 @@ export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri
         continue;
       }
       const properties = feature.properties || {};
-      const fingerprint = geometryFingerprint(geometry);
+      const isolatedGeometry = cloneValue(geometry);\n      const fingerprint = geometryFingerprint(isolatedGeometry);
       candidates.push({
         registry_id: sourceName + ':' + sourceId,
         source_id: sourceId,
