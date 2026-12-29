@@ -51,6 +51,24 @@ const footprintInsideHole = {
 assert.equal(polygonIntersectsPolygonGeometry(footprintInsideHole, cityWithHole), false,
   'a footprint entirely inside a municipal polygon hole must not be included');
 
+const cityWithConcaveHole = {
+  type: 'Polygon',
+  coordinates: [
+    [[0,0],[10,0],[10,10],[0,10],[0,0]],
+    [[2,2],[8,2],[8,8],[6,8],[6,4],[4,4],[4,8],[2,8],[2,2]],
+  ],
+};
+const footprintCrossingConcaveHole = {
+  type: 'Polygon',
+  coordinates: [[[3,6],[7,6],[5,3],[3,6]]],
+};
+assert.equal(pointInPolygonGeometry([3,6], cityWithConcaveHole), false);
+assert.equal(pointInPolygonGeometry([7,6], cityWithConcaveHole), false);
+assert.equal(pointInPolygonGeometry([5,3], cityWithConcaveHole), false);
+assert.equal(polygonIntersectsPolygonGeometry(footprintCrossingConcaveHole, cityWithConcaveHole), true,
+  'a footprint whose edges cross a concave hole boundary must be retained');
+
+
 const cityMultiPolygon = {
   type: 'MultiPolygon',
   coordinates: [
