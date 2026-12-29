@@ -68,7 +68,7 @@ export function evaluateRoutingPolicy(task, adapters = []) {
   }
 
   return Object.freeze({
-    status: candidates.length ? 'ELIGIBLE_FOR_DISPATCH' : 'BLOCKED',
+    status: candidates.length ? 'ELIGIBLE_FOR_OWNER_DISPATCH_REVIEW' : 'BLOCKED',
     allowed: candidates.length > 0,
     dispatchAuthorized: false,
     reason: candidates.length ? 'POLICY_CHECKS_PASSED' : 'NO_ELIGIBLE_ADAPTER',
