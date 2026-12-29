@@ -131,3 +131,28 @@ const explicitOffset = makeEvent({
   timing: { observed_at: '2026-12-27T12:00:00+02:00', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-27T10:00:01Z' },
 });
 assert.equal(buildLebanonTemporalEvidenceProjection([explicitOffset]).events[0].timeline_at, '2026-12-27T10:00:00.000Z');
+
+
+const fractionalUtc = makeEvent({
+  event_id: '99999999-9999-4999-8999-999999999999',
+  timing: { observed_at: '2026-12-27T10:00:00.123456789Z', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-27T10:00:01Z' },
+});
+assert.equal(buildLebanonTemporalEvidenceProjection([fractionalUtc]).events[0].timeline_at, '2026-12-27T10:00:00.123Z');
+
+const negativeOffset = makeEvent({
+  event_id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  timing: { observed_at: '2026-12-27T05:00:00-05:00', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-27T10:00:01Z' },
+});
+assert.equal(buildLebanonTemporalEvidenceProjection([negativeOffset]).events[0].timeline_at, '2026-12-27T10:00:00.000Z');
+
+const invalidOffset = makeEvent({
+  event_id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  timing: { observed_at: '2026-12-27T10:00:00+25:00', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-27T10:00:01Z' },
+});
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidOffset]).rejected[0].reason, 'OBSERVED_AT_INVALID');
+
+const invalidMinuteOffset = makeEvent({
+  event_id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  timing: { observed_at: '2026-12-27T10:00:00+02:60', observed_clock_domain: 'UTC_UNIX', received_at: '2026-12-27T10:00:01Z' },
+});
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidMinuteOffset]).rejected[0].reason, 'OBSERVED_AT_INVALID');
