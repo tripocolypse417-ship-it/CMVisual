@@ -70,20 +70,21 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           invalid.put(i);
           continue;
         }
-        Cursor existing = db.query("evidence_events", new String[]{"event_json"}, "event_id = ?", new String[]{eventId}, null, null, null, "1");
+        Cursor existing = db.query("evidence_events", new String[]{"event_id", "incident_id", "captured_at", "received_at", "clock_domain", "event_json"}, "event_id = ?", new String[]{eventId}, null, null, null, "1");
         boolean exists = false;
         String prior = null;
         try {
           if (existing.moveToFirst()) {
             exists = true;
-            prior = decryptPayload(getContext(), existing.getString(0));
+            prior = decryptPayload(getContext(), existing.getString(5));
+            if (!metadataMatches(event, existing, 0, 1, 2, 3, 4)) collisions.put(eventId);
           }
         } finally {
           existing.close();
         }
         if (exists) {
-          if (encoded.equals(prior)) duplicates++;
-          else collisions.put(eventId);
+          if (encoded.equals(prior) && !collisions.toString().contains(eventId)) duplicates++;
+          else if (!collisions.toString().contains(eventId)) collisions.put(eventId);
           continue;
         }
         android.content.ContentValues values = new android.content.ContentValues();
@@ -125,14 +126,19 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     int limit = Math.max(1, Math.min(MAX_PAGE, call.getData().optInt("limit", 100)));
     JSArray output = new JSArray();
     SQLiteDatabase db = database.getReadableDatabase();
-    Cursor cursor = db.query("evidence_events", new String[]{"row_id", "event_json"},
+    Cursor cursor = db.query("evidence_events", new String[]{"row_id", "event_id", "incident_id", "captured_at", "received_at", "clock_domain", "event_json"},
       "incident_id = ? AND row_id > ?", new String[]{incidentId, String.valueOf(afterSequence)},
       null, null, "row_id ASC", String.valueOf(limit));
     long nextSequence = afterSequence;
     try {
       while (cursor.moveToNext()) {
         nextSequence = cursor.getLong(0);
-        output.put(new JSObject(decryptPayload(getContext(), cursor.getString(1))));
+        JSONObject event = new JSONObject(decryptPayload(getContext(), cursor.getString(6)));
+        if (!metadataMatches(event, cursor, 1, 2, 3, 4, 5)) {
+          call.reject("EVIDENCE_METADATA_MISMATCH: plaintext index metadata does not match authenticated event payload");
+          return;
+        }
+        output.put(new JSObject(event));
       }
     } catch (Exception error) {
       call.reject("Could not read evidence journal: " + error.getMessage());
@@ -214,6 +220,29 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       .build();
     generator.init(spec);
     return generator.generateKey();
+  }
+
+  private static boolean metadataMatches(
+    JSONObject event,
+    Cursor cursor,
+    int eventIdColumn,
+    int incidentIdColumn,
+    int capturedAtColumn,
+    int receivedAtColumn,
+    int clockDomainColumn
+  ) {
+    if (event == null) return false;
+    if (!event.optString("eventId", "").equals(cursor.getString(eventIdColumn))) return false;
+    if (!event.optString("incidentId", "").equals(cursor.getString(incidentIdColumn))) return false;
+    boolean hasCapturedAt = event.has("capturedAt") && !event.isNull("capturedAt");
+    if (hasCapturedAt != !cursor.isNull(capturedAtColumn)) return false;
+    if (hasCapturedAt && event.optLong("capturedAt", Long.MIN_VALUE) != cursor.getLong(capturedAtColumn)) return false;
+    boolean hasReceivedAt = event.has("receivedAt") && !event.isNull("receivedAt");
+    if (hasReceivedAt != !cursor.isNull(receivedAtColumn)) return false;
+    if (hasReceivedAt && event.optLong("receivedAt", Long.MIN_VALUE) != cursor.getLong(receivedAtColumn)) return false;
+    String eventClock = event.isNull("clockDomain") ? null : event.optString("clockDomain", null);
+    String storedClock = cursor.isNull(clockDomainColumn) ? null : cursor.getString(clockDomainColumn);
+    return eventClock == null ? storedClock == null : eventClock.equals(storedClock);
   }
 
   private static String encryptPayload(Context context, String plaintext) throws Exception {
