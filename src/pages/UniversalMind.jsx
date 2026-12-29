@@ -159,6 +159,38 @@ export default function UniversalMind() {
             <div className="mb-2 flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><ClipboardList size={15}/> WORK QUEUE</div>
             <p className="text-xs leading-5 text-slate-400">Task assignment and agent dispatch are not connected yet. This panel will populate from the shared task service after its authenticated API is implemented.</p>
             <div className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-center text-[11px] text-slate-500">No live tasks loaded</div>
+
+          <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><Database size={15}/> PERSISTENT MEMORY</div>
+              <button type="button" onClick={loadPersistentMemory} className="text-[10px] text-cyan-200 hover:text-white">REFRESH</button>
+            </div>
+            <p className="mb-3 text-[10px] leading-4 text-slate-500">Owner-private server memory. Provider agents can use it after authenticated adapters are connected. Local-only; no external model receives this data.</p>
+            <form onSubmit={savePersistentMemory} className="space-y-2">
+              <label className="sr-only" htmlFor="um-memory-title">Memory title</label>
+              <input id="um-memory-title" value={memoryTitle} onChange={event => setMemoryTitle(event.target.value)} maxLength={160} placeholder="Memory title" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
+              <label className="sr-only" htmlFor="um-memory-type">Memory type</label>
+              <select id="um-memory-type" value={memoryType} onChange={event => setMemoryType(event.target.value)} className="w-full rounded-md border border-white/10 bg-[#10212b] px-2 py-2 text-xs text-slate-300">
+                {['FACT','DECISION','PREFERENCE','PROCEDURE','PROJECT_CONTEXT'].map(value => <option key={value} value={value}>{value.replaceAll('_',' ')}</option>)}
+              </select>
+              <label className="sr-only" htmlFor="um-memory-content">Memory content</label>
+              <textarea id="um-memory-content" value={memoryContent} onChange={event => setMemoryContent(event.target.value)} maxLength={12000} rows={3} placeholder="Save a decision, verified fact, procedure, or project context…" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
+              <button type="submit" disabled={memorySaving || !memoryTitle.trim() || !memoryContent.trim()} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{memorySaving ? 'SAVING…' : 'SAVE TO OWNER MEMORY'}</button>
+            </form>
+            {memoryError && <p role="status" className="mt-2 text-[10px] leading-4 text-amber-300">{memoryError}</p>}
+            <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+              {memoryLoading ? <p className="text-[10px] text-slate-500">Loading server memory…</p> : memoryItems.length === 0 ? <p className="text-[10px] text-slate-500">No active server memories loaded.</p> : memoryItems.slice(0, 8).map(item => (
+                <article key={item.id} className="rounded-md border border-white/10 bg-[#071119] p-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="break-words text-[11px] font-semibold text-slate-200">{item.title}</p><p className="text-[9px] font-mono text-cyan-300/70">{item.memory_type} · {item.classification}</p></div>
+                    <button type="button" onClick={() => archivePersistentMemory(item.id)} className="shrink-0 text-[9px] text-slate-500 hover:text-amber-300">ARCHIVE</button>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-[10px] leading-4 text-slate-400">{item.content}</p>
+                </article>
+              ))}
+              {memoryItems.length > 8 && <p className="text-[9px] text-slate-500">Showing 8 of {memoryItems.length} loaded entries.</p>}
+            </div>
+          </section>
           </section>
         </aside>
 
