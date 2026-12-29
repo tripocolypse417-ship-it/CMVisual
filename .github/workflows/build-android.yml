@@ -84,7 +84,7 @@ jobs:
           s = p.read_text()
           import re
           s = re.sub(
-              r'<application\\b',
+              r'<application\b',
               '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/waveradar_backup_rules"',
               s,
               count=1,
