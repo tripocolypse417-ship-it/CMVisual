@@ -19,6 +19,8 @@ const hosted = {
 
 assert.equal(evaluateRoutingPolicy(task, []).allowed, false);
 assert.equal(evaluateRoutingPolicy(task, [hosted]).allowed, true);
+assert.equal(evaluateRoutingPolicy(task, [hosted]).status, 'ELIGIBLE_FOR_OWNER_DISPATCH_REVIEW');
+assert.equal(evaluateRoutingPolicy(task, [hosted]).dispatchAuthorized, false);
 assert.equal(evaluateRoutingPolicy(task, [{ ...hosted, authenticated: false }]).allowed, false);
 assert.equal(evaluateRoutingPolicy(task, [{ ...hosted, health: 'degraded' }]).allowed, false);
 assert.equal(evaluateRoutingPolicy(task, [{ ...hosted, providerId: 'made-up' }]).allowed, false);
