@@ -201,8 +201,18 @@ export default function LebanonDigitalTwin() {
         layer.layer_key,
         { type: 'FeatureCollection', features: layer.features, metadata: layer.metadata },
       ]));
+      const currentRights = buildPersistableLebanonSnapshot({
+        layers: restoredLayers,
+        capturedAt: new Date().toISOString(),
+      });
+      if (!currentRights.persistence_allowed
+        || currentRights.authorized_layers.length !== result.snapshot.authorized_layers.length
+        || currentRights.blocked_layers.length > 0) {
+        setSnapshotStatus('RESTORE BLOCKED · SOURCE RIGHTS NO LONGER PASS CURRENT PERSISTENCE / OFFLINE GATES');
+        return;
+      }
       setLayers(previous => ({ ...previous, ...restoredLayers }));
-      setSnapshotStatus(`RESTORED ${result.snapshot.authorized_layers.length} RIGHTS-AUTHORIZED LAYERS · BASEMAP / BLOCKED LAYERS NOT INCLUDED`);
+      setSnapshotStatus(`RESTORED ${result.snapshot.authorized_layers.length} RIGHTS-RECHECKED LAYERS · BASEMAP / BLOCKED LAYERS NOT INCLUDED`);
     } catch (error) {
       setSnapshotStatus(`SNAPSHOT READ BLOCKED: ${String(error?.message || error).slice(0, 140)}`);
     }
