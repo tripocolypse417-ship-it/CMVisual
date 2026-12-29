@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
 import L from 'leaflet';
@@ -16,6 +16,8 @@ import {
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
+import { listObservations } from '../lib/offlineEventJournal.js';
+import { adaptOfflineJournalObservations } from '../lib/lebanonTemporalEvidenceBridge.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -84,14 +86,36 @@ export default function LebanonDigitalTwin() {
   const [addressSearch, setAddressSearch] = useState('');
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(null);
+  const [journalEvents, setJournalEvents] = useState([]);
+  const [journalRecordCount, setJournalRecordCount] = useState(0);
+  const [journalRejectedCount, setJournalRejectedCount] = useState(0);
+  const [journalStatus, setJournalStatus] = useState('LOADING');
   const addressMatches = useMemo(() => {
     const query = addressSearch.trim().toLowerCase();
     if (query.length < 2 || !layers.addresses?.features) return [];
     return layers.addresses.features.filter((feature) => formatAddress(feature.properties).toLowerCase().includes(query)).slice(0, 8);
   }, [addressSearch, layers.addresses]);
+  useEffect(() => {
+    let active = true;
+    listObservations(500).then((records) => {
+      if (!active) return;
+      const adapted = adaptOfflineJournalObservations(records);
+      setJournalRecordCount(records.length);
+      setJournalRejectedCount(adapted.rejected.length);
+      setJournalEvents(adapted.envelopes);
+      setJournalStatus(records.length === 0 ? 'EMPTY' : adapted.rejected.length ? 'PARTIAL' : 'READ_ONLY');
+    }).catch(() => {
+      if (active) setJournalStatus('UNAVAILABLE');
+    });
+    return () => { active = false; };
+  }, []);
+
   const twinWorkspace = useMemo(
-    () => buildLebanonTwinWorkspace({ layers }),
-    [layers]
+    () => buildLebanonTwinWorkspace({
+      layers,
+      eventEnvelopes: journalEvents.length ? journalEvents : null,
+    }),
+    [layers, journalEvents]
   );
   const buildingRegistry = twinWorkspace.building_registry;
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
@@ -311,7 +335,11 @@ export default function LebanonDigitalTwin() {
               </div>
             </div>
             <div className="mt-2 break-all text-[9px] font-mono text-slate-500">SNAPSHOT {twinWorkspace.geographic_snapshot.snapshot_id}</div>
-            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">All currently loaded geographic layers and the source-scoped building registry are composed through one workspace. The temporal evidence feed is not connected to a canonical event-envelope source in this page. Snapshot is in-memory only; no persistence, offline cache, or operational eligibility.</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center text-[9px] font-mono">
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{journalRecordCount.toLocaleString()}</div><div className="text-slate-500">LOCAL JOURNAL RECORDS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
+            </div>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Journal read: {journalStatus} · rejected records: {journalRejectedCount}. Up to 500 newest local records are read without changing journal status. Journal append time is retained as receipt time; sensor observation time is unknown unless supplied separately. Records are not assigned to Lebanon without an explicit region declaration. Snapshot remains in-memory only; no operational eligibility.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
