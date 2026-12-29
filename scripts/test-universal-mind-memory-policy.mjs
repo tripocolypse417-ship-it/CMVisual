@@ -27,7 +27,7 @@ const handler = await readFile(new URL('../base44/functions/universalMindMemory/
 assert.ok(schema.includes('"read": { "created_by_id": "{{user.id}}" }'));
 assert.ok(schema.includes('"create": { "created_by_id": "{{user.id}}" }'));
 assert.ok(schema.includes('"update": { "created_by_id": "{{user.id}}" }'));
-assert.ok(schema.includes('"delete": { "created_by_id": "{{user.id}}" }'));
+assert.equal(schema.includes('"delete":'), false);
 assert.ok(handler.includes('base44.auth.me()'));
 assert.ok(handler.includes('UNIVERSAL_MIND_OWNER_USER_ID'));
 assert.ok(handler.includes('created_by_id: user.id'));
