@@ -82,6 +82,12 @@ export function evaluateLayerUse(metadata, use, now = Date.now()) {
   if (metadata.rights_state === 'RESTRICTED' || metadata.rights_state === 'UNKNOWN') {
     return { allowed: false, reason: 'RIGHTS_STATE_BLOCKS_USE', permission_field: permissionField };
   }
+  if (metadata.rights_state === 'LICENSE_REQUIRED') {
+    return { allowed: false, reason: 'LICENSE_NOT_CONFIRMED', permission_field: permissionField };
+  }
+  if (metadata.rights_state === 'PUBLIC_VIEW_ONLY' && use !== 'transient') {
+    return { allowed: false, reason: 'PUBLIC_VIEW_ONLY_BLOCKS_REUSE', permission_field: permissionField };
+  }
   if (metadata.rights_state === 'APPROVED_WITH_CONDITIONS') {
     if (metadata.conditions_satisfied !== true || metadata.conditions_reviewed_at == null) {
       return { allowed: false, reason: 'CONDITIONAL_RIGHTS_REVIEW_REQUIRED', permission_field: permissionField };
