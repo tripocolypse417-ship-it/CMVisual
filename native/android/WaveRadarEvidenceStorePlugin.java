@@ -426,6 +426,20 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     }
   }
 
+  private static boolean hasOnlyKeys(JSONObject object, String... allowed) {
+    if (object == null) return false;
+    java.util.Iterator<String> keys = object.keys();
+    while (keys.hasNext()) {
+      String key = keys.next();
+      boolean found = false;
+      for (String allowedKey : allowed) {
+        if (allowedKey.equals(key)) { found = true; break; }
+      }
+      if (!found) return false;
+    }
+    return true;
+  }
+
   private static boolean containsString(JSONArray values, String target) {
     if (values == null) return false;
     for (int i = 0; i < values.length(); i++) {
@@ -445,7 +459,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       || !containsString(metadata.optJSONArray("authorized_uses"), "persistence")
       || !containsString(metadata.optJSONArray("authorized_uses"), "offline")) return "SOURCE_USE_PERMISSION_MISSING";
     if (metadata.optString("license", "").trim().isEmpty()
-       || metadata.optString("source_id", "").trim().isEmpty()
+      || metadata.optString("source_id", "").trim().isEmpty()
       || !metadata.optString("source_url", "").startsWith("https://")
       || !metadata.optString("terms_url", "").startsWith("https://")
       || metadata.optString("rights_review_reference", "").trim().isEmpty()) return "SOURCE_REVIEW_EVIDENCE_INCOMPLETE";
@@ -465,6 +479,10 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
 
   private static String validateSnapshotForPersistence(JSONObject snapshot) {
     if (snapshot == null || !"waveradar-lebanon-twin-snapshot-v1".equals(snapshot.optString("schema_version", ""))) return "SNAPSHOT_SCHEMA_INVALID";
+    if (!hasOnlyKeys(snapshot, "schema_version", "snapshot_id", "region_id", "captured_at",
+      "coordinate_reference_system", "feature_count", "authorized_layers", "source_manifest",
+      "blocked_layers", "persistence_allowed", "offline_cache_allowed", "quality_status",
+      "operational_eligibility", "storage_policy", "limitations")) return "SNAPSHOT_PROPERTIES_INVALID";
     if (!"lebanon-mo-us".equals(snapshot.optString("region_id", ""))) return "SNAPSHOT_REGION_INVALID";
     if (snapshot.optString("snapshot_id", "").trim().isEmpty()) return "SNAPSHOT_ID_REQUIRED";
     Long capturedAt = parseUtcTimestamp(snapshot.optString("captured_at", null));
@@ -479,7 +497,8 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     if (layers == null || layers.length() == 0 || manifest == null || manifest.length() != layers.length() || blocked == null) return "SNAPSHOT_LAYER_MANIFEST_INVALID";
     for (int i = 0; i < blocked.length(); i++) {
       JSONObject blockedLayer = blocked.optJSONObject(i);
-      if (blockedLayer == null || blockedLayer.has("features")) return "BLOCKED_LAYER_PAYLOAD_MUST_NOT_BE_PERSISTED";
+      if (blockedLayer == null || blockedLayer.has("features")
+        || !hasOnlyKeys(blockedLayer, "layer_key", "source_name", "rights_state", "feature_count", "persistence_reason", "offline_reason")) return "BLOCKED_LAYER_PAYLOAD_MUST_NOT_BE_PERSISTED";
     }
     Object featureCountValue = snapshot.opt("feature_count");
     if (!(featureCountValue instanceof Number)
@@ -495,7 +514,8 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       JSONObject metadata = layer == null ? null : layer.optJSONObject("metadata");
       JSONArray features = layer == null ? null : layer.optJSONArray("features");
       JSONObject manifestEntry = manifest.optJSONObject(i);
-      if (layer == null || metadata == null || features == null || features.length() == 0 || manifestEntry == null) return "SNAPSHOT_LAYER_INVALID";
+      if (layer == null || metadata == null || features == null || features.length() == 0 || manifestEntry == null
+        || !hasOnlyKeys(layer, "layer_key", "metadata", "features")) return "SNAPSHOT_LAYER_INVALID";
       String layerKey = layer.optString("layer_key", "");
       if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
       String rightsError = validateRightsMetadata(metadata, now);
