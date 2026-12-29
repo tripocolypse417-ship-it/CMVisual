@@ -5,7 +5,7 @@ on:
       - "src/lib/lebanonTwin/**"
       - "scripts/test-lebanon-twin-geo.mjs"
       - "src/lib/lebanonTwin/dataRights.js"
-      - "scripts/test-lebanon-data-rights.mjs"
+      - "scripts/test-lebanon-data-rights.mjs"\n      - "scripts/test-lebanon-building-registry.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
