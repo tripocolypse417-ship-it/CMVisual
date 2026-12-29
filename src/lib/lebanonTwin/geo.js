@@ -149,9 +149,15 @@ export function polygonIntersectsPolygonGeometry(first, second) {
       const secondOuter = secondRings[0];
       if (firstOuter.some((point) => pointInPolygonOrBoundary(point, second))
         || secondOuter.some((point) => pointInPolygonOrBoundary(point, first))) return true;
-      for (let i = 0; i < firstOuter.length - 1; i += 1) {
-        for (let j = 0; j < secondOuter.length - 1; j += 1) {
-          if (segmentsIntersect(firstOuter[i], firstOuter[i + 1], secondOuter[j], secondOuter[j + 1])) return true;
+      // Every ring is part of the polygon boundary: inner rings delimit
+      // holes and must participate in edge-crossing checks as well.
+      for (const firstRing of firstRings) {
+        for (const secondRing of secondRings) {
+          for (let i = 0; i < firstRing.length - 1; i += 1) {
+            for (let j = 0; j < secondRing.length - 1; j += 1) {
+              if (segmentsIntersect(firstRing[i], firstRing[i + 1], secondRing[j], secondRing[j + 1])) return true;
+            }
+          }
         }
       }
     }
