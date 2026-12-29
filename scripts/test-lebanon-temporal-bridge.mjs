@@ -5,6 +5,7 @@ const evidenceLedger = {
   events: [
     {
       eventId: 'sqlite-event-1', eventType: 'OBSERVATION', incidentId: 'incident-1',
+      coordinateFrame: 'WGS84',
       sourceId: 'android-device-1', sequence: 1,
       capturedAt: Date.parse('2026-12-29T11:59:00.000Z'),
       receivedAt: Date.parse('2026-12-29T12:00:00.000Z'),
