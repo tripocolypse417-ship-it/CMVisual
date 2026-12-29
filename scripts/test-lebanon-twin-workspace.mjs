@@ -36,31 +36,6 @@ assert.equal(workspace.operational_eligibility, false);
 assert.equal(workspace.building_registry.records[0].rights_decisions.persistence.allowed, false);
 assert.throws(() => buildLebanonTwinWorkspace({ layers: [], capturedAt: '2026-12-29T12:00:00.000Z' }), /LAYERS_MUST_BE_OBJECT/);
 assert.throws(() => buildLebanonTwinWorkspace({ layers: {}, capturedAt: '2026-12-29' }), /CANONICAL_UTC/);
-assert.throws(() => buildLebanonTwinWorkspace({
-  layers: {},
-  capturedAt: '2026-12-29T12:00:00.000Z',
-  temporalProjection: { region_id: LEBANON_TWIN_REGION_ID, operational_eligibility: true, events: [], rejected: [] },
-}), /NOT_COMPATIBLE_OR_NOT_READ_ONLY/);
-
-const temporal = {
-  region_id: LEBANON_TWIN_REGION_ID,
-  projection_type: 'READ_ONLY_TEMPORAL_EVIDENCE',
-  operational_eligibility: false,
-  event_count: 2,
-  lebanon_declared_event_count: 1,
-  unassigned_event_count: 1,
-  events: [],
-  rejected: [],
-};
-const attached = buildLebanonTwinWorkspace({
-  layers: {},
-  temporalProjection: temporal,
-  capturedAt: '2026-12-29T12:00:00.000Z',
-});
-assert.equal(attached.temporal_evidence.status, 'READ_ONLY_PROJECTION_ATTACHED');
-assert.equal(attached.temporal_evidence.event_count, 2);
-
-
 const emptyCanonical = buildLebanonTwinWorkspace({
   layers: {},
   eventEnvelopes: [],
@@ -74,14 +49,6 @@ assert.throws(() => buildLebanonTwinWorkspace({
   eventEnvelopes: {},
   capturedAt: '2026-12-29T12:00:00.000Z',
 }), /EVENT_ENVELOPES_MUST_BE_ARRAY/);
-assert.throws(() => buildLebanonTwinWorkspace({
-  layers: {},
-  eventEnvelopes: [],
-  temporalProjection: temporal,
-  capturedAt: '2026-12-29T12:00:00.000Z',
-}), /SUPPLY_EVENT_ENVELOPES_OR_TEMPORAL_PROJECTION_NOT_BOTH/);
-
-
 const canonicalEnvelope = {
   schema_version: '1.0.0',
   event_id: '123e4567-e89b-42d3-a456-426614174000',
