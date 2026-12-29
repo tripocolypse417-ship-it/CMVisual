@@ -11,7 +11,7 @@ export function buildRemoteValidationMetrics({
   headingSamples,
   motionSamples,
   cameraState,
-  groundTruthMarkers,
+  operatorMarkers,
   knownPointCheckCount,
 }) {
   return {
@@ -20,7 +20,7 @@ export function buildRemoteValidationMetrics({
     headingSamples,
     motionSamples,
     cameraState,
-    groundTruthMarkers,
+    operatorMarkers,
     knownPointCheckCount,
     evidencePolicy: 'Per-field evidenceByField classifications are authoritative; mixed sample envelope is UNKNOWN.',
     dataTransferPolicy: 'SUMMARY_ONLY; RAW_SENSOR_GNSS_AND_CONTROL_POINT_COORDINATES_EXCLUDED',
