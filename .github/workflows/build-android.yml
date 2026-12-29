@@ -77,18 +77,26 @@ jobs:
           cp native/android/WaveRadarRangingPlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarRangingPlugin.java
           cp native/android/WaveRadarNetworkPlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarNetworkPlugin.java
           cp native/android/WaveRadarEvidenceStorePlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarEvidenceStorePlugin.java
-          cp native/android/WaveRadarEvidenceStorePlugin.java android/app/src/main/java/com/waveradar/app/WaveRadarEvidenceStorePlugin.java
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
           import re
-          s = re.sub(
-              r'<application\b',
-              '<application android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/waveradar_backup_rules"',
-              s,
-              count=1,
-          )
+          for name, value in [
+              ("allowBackup", "false"),
+              ("fullBackupContent", "false"),
+              ("dataExtractionRules", "@xml/waveradar_backup_rules"),
+          ]:
+              pattern = rf'android:{name}="[^"]*"'
+              if re.search(pattern, s):
+                  s = re.sub(pattern, f'android:{name}="{value}"', s, count=1)
+              else:
+                  s = re.sub(
+                      r'<application\b',
+                      lambda match: match.group(0) + f' android:{name}="{value}"',
+                      s,
+                      count=1,
+                  )
           perms = [
               '    <uses-permission android:name="android.permission.CAMERA" />',
               '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />',
