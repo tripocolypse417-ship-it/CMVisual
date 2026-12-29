@@ -75,7 +75,9 @@ export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri
         continue;
       }
       const properties = feature.properties || {};
-      const isolatedGeometry = cloneValue(geometry);\n      const fingerprint = geometryFingerprint(isolatedGeometry);
+      const isolatedGeometry = cloneValue(geometry);
+      const isolatedProperties = cloneValue(properties);
+      const fingerprint = geometryFingerprint(isolatedGeometry);
       candidates.push({
         registry_id: sourceName + ':' + sourceId,
         source_id: sourceId,
@@ -89,8 +91,8 @@ export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri
         evidence_class: 'REFERENCE_DATA',
         validation_state: 'UNVERIFIED',
         geometry_version: fingerprint,
-        geometry,
-        source_attributes: { ...properties },
+        geometry: isolatedGeometry,
+        source_attributes: isolatedProperties,
         attributes: { ...UNKNOWN_BUILDING_ATTRIBUTES },
       });
     }
@@ -119,19 +121,19 @@ export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri
   }
 
   records.sort((a, b) => a.registry_id.localeCompare(b.registry_id));
-  return Object.freeze({
+  return deepFreeze({
     region,
-    records: Object.freeze(records.map((record) => Object.freeze(record))),
-    quarantined: Object.freeze(quarantined.map((item) => Object.freeze(item))),
-    duplicate_identities: Object.freeze(duplicateIdentities.sort()),
-    counts: Object.freeze({
+    records,
+    quarantined,
+    duplicate_identities: duplicateIdentities.sort(),
+    counts: {
       input_collections: collections.filter(Boolean).length,
       accepted_records: records.length,
       quarantined_records: quarantined.length,
       duplicate_identities: duplicateIdentities.length,
       geometry_validated: 0,
       independently_validated: 0,
-    }),
+    },
     storage_policy: 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE',
     identity_policy: 'SOURCE_SCOPED_NO_CROSS_SOURCE_MERGE',
     warning: 'Registry entries are source records, not confirmed unique physical buildings. Geometry validity is a structural check only; source accuracy, completeness, and real-world identity remain unverified.',
