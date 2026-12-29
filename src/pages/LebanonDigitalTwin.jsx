@@ -15,7 +15,7 @@ import {
   fetchLebanonUsgsLidarCoverage,
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
-import { buildBuildingRegistry } from '../lib/lebanonTwin/buildingRegistry.js';
+import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -89,10 +89,11 @@ export default function LebanonDigitalTwin() {
     if (query.length < 2 || !layers.addresses?.features) return [];
     return layers.addresses.features.filter((feature) => formatAddress(feature.properties).toLowerCase().includes(query)).slice(0, 8);
   }, [addressSearch, layers.addresses]);
-  const buildingRegistry = useMemo(
-    () => buildBuildingRegistry([layers.microsoftBuildings, layers.osmBuildings]),
-    [layers.microsoftBuildings, layers.osmBuildings]
+  const twinWorkspace = useMemo(
+    () => buildLebanonTwinWorkspace({ layers }),
+    [layers]
   );
+  const buildingRegistry = twinWorkspace.building_registry;
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
   const loadCityBase = async () => {
@@ -287,6 +288,30 @@ export default function LebanonDigitalTwin() {
               <div className="mt-1">{formatAddress(selectedAddress.properties)}</div>
               <button onClick={() => setSelectedAddress(null)} className="mt-2 text-[9px] text-slate-400 hover:text-white">CLEAR SELECTION</button>
             </div>}
+          </section>
+
+          <section className="rounded-xl border border-emerald-400/20 bg-slate-900 p-3">
+            <h2 className="mb-2 text-[10px] font-mono tracking-widest text-emerald-200">LEBANON TWIN WORKSPACE · CANONICAL SESSION SNAPSHOT</h2>
+            <div className="grid grid-cols-2 gap-2 text-center">
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-white">{twinWorkspace.geographic_snapshot.feature_count.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">LOADED FEATURES</div>
+              </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-white">{twinWorkspace.geographic_snapshot.source_manifest.length.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">SOURCE LAYERS</div>
+              </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-sm font-semibold text-amber-300">{twinWorkspace.geographic_snapshot.quality.status}</div>
+                <div className="text-[9px] font-mono text-slate-500">GEOGRAPHIC QA</div>
+              </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-sm font-semibold text-rose-300">{twinWorkspace.temporal_evidence.status}</div>
+                <div className="text-[9px] font-mono text-slate-500">TEMPORAL FEED</div>
+              </div>
+            </div>
+            <div className="mt-2 break-all text-[9px] font-mono text-slate-500">SNAPSHOT {twinWorkspace.geographic_snapshot.snapshot_id}</div>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">All currently loaded geographic layers and the source-scoped building registry are composed through one workspace. The temporal evidence feed is not connected to a canonical event-envelope source in this page. Snapshot is in-memory only; no persistence, offline cache, or operational eligibility.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
