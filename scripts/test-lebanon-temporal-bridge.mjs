@@ -15,6 +15,11 @@ const evidenceLedger = {
         twin_region_id: 'lebanon-mo-us',
         region_assignment_method: 'OPERATOR_DECLARED',
         event_kind: 'KNOWN_POINT_COMPARISON',
+        comparisonMethod: 'HAVERSINE_WGS84_HORIZONTAL_RESIDUAL',
+        referenceSource: 'survey-control-point-A',
+        referenceCoordinates: { latitude: 37.68, longitude: -92.66, accuracyMeters: 0.5 },
+        horizontalErrorMeters: 8.8,
+        combinedUncertaintyMeters: 8.9,
         location: {
           latitude: 37.68, longitude: -92.66, accuracy_m: 8.5,
           captured_at: '2026-12-29T11:59:00.000Z',
@@ -45,6 +50,20 @@ assert.equal(ledgerProjection.events[0].spatial.coordinate_reference_system, 'EP
 assert.equal(ledgerProjection.events[0].spatial.latitude, 37.68);
 assert.equal(ledgerProjection.events[0].spatial.uncertainty_m, 8.5);
 assert.equal(ledgerProjection.events[0].spatial.calibration_status, 'UNVERIFIED');
+assert.equal(ledgerProjection.events[0].control_point.verification_status, 'OPERATOR_SUPPLIED_UNVERIFIED');
+assert.equal(ledgerProjection.events[0].control_point.source, 'survey-control-point-A');
+assert.equal(ledgerProjection.events[0].control_point.horizontal_error_m, 8.8);
+const invalidControlPointLedger = {
+  events: [{
+    ...evidenceLedger.events[0],
+    payload: {
+      ...evidenceLedger.events[0].payload,
+      referenceCoordinates: { latitude: 91, longitude: -92.66, accuracyMeters: 0.5 },
+    },
+  }],
+  rejected: [],
+};
+assert.equal(buildLebanonEvidenceLedgerProjection(invalidControlPointLedger).events[0].control_point, null);
 const badGnssLedger = {
   events: [{
     ...evidenceLedger.events[0],
