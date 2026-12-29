@@ -33,6 +33,7 @@ export default function PhysicalValidation() {
   const [observedDistance, setObservedDistance] = useState('');
   const [referenceBearing, setReferenceBearing] = useState('');
   const [observedBearing, setObservedBearing] = useState('');
+  const [regionAssignment, setRegionAssignment] = useState('UNASSIGNED');
   const [knownPointChecks, setKnownPointChecks] = useState(() => {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem('waveradar:known-point-checks:v1') || '[]');
@@ -49,6 +50,7 @@ export default function PhysicalValidation() {
   const [nativeCapabilities, setNativeCapabilities] = useState(null);
   const [nativeJournalStatus, setNativeJournalStatus] = useState('CHECKING');
   const sessionIdRef = useRef(null);
+  const sessionRegionIdRef = useRef(null);
   const sampleSequenceRef = useRef(0);
   const start = useRef(0);
   const timer = useRef(null);
@@ -115,6 +117,7 @@ export default function PhysicalValidation() {
         sessionId: sessionIdRef.current,
         sequence: sampleSequenceRef.current,
         receivedAt: Date.now(),
+        regionId: sessionRegionIdRef.current,
       });
       try {
         const persisted = await nativeEvidenceStore.append([journalEvent]);
@@ -146,6 +149,7 @@ export default function PhysicalValidation() {
 
   const begin = () => {
     sessionIdRef.current = makeId('validation');
+    sessionRegionIdRef.current = regionAssignment === 'LEBANON_OPERATOR_DECLARED' ? 'lebanon-mo-us' : null;
     sampleSequenceRef.current = 0;
     data.current = [];
     pendingValidationRecord.current = null;
@@ -499,6 +503,16 @@ export default function PhysicalValidation() {
               <div className="text-[10px] text-amber-200 mt-1">RECORDED · REVIEW REQUIRED · NOT A PASS</div>
             </div>)}
           </div>}
+        </section>
+
+        <section className="rounded-xl border border-white/10 bg-slate-900 p-4 space-y-2">
+          <label className="block text-[11px] text-slate-300">Capture region context
+            <select value={regionAssignment} disabled={run} onChange={event => setRegionAssignment(event.target.value)} className="block w-full mt-1 rounded border border-white/15 bg-slate-950 px-3 py-2 text-sm text-white disabled:opacity-50">
+              <option value="UNASSIGNED">Unassigned — no region assertion</option>
+              <option value="LEBANON_OPERATOR_DECLARED">Lebanon, Missouri — operator-declared</option>
+            </select>
+          </label>
+          <p className="text-[10px] text-slate-500">This is an operator context declaration, not GPS verification or proof of device location. The choice is fixed for each capture session; it defaults to unassigned.</p>
         </section>
 
         <section className="rounded-xl border border-white/10 bg-slate-900 p-4">
