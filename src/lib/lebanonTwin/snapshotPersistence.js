@@ -10,6 +10,26 @@ function deepFreeze(value, seen = new WeakSet()) {
   return Object.freeze(value);
 }
 
+/** Check current redistribution permission before creating a plaintext snapshot export. */
+export function canExportLebanonSnapshot(snapshot, now = Date.now()) {
+  if (!snapshot || snapshot.region_id !== LEBANON_TWIN_REGION_ID
+    || !Array.isArray(snapshot.authorized_layers) || snapshot.authorized_layers.length === 0) {
+    return { allowed: false, blocked_layers: [], reason: 'SNAPSHOT_INVALID_OR_EMPTY' };
+  }
+  const blockedLayers = snapshot.authorized_layers.flatMap(layer => {
+    const decision = evaluateLayerUse(layer?.metadata || {}, 'redistribution', now);
+    return decision.allowed ? [] : [{
+      layer_key: layer?.layer_key || null,
+      reason: decision.reason,
+    }];
+  });
+  return {
+    allowed: blockedLayers.length === 0,
+    blocked_layers: blockedLayers,
+    reason: blockedLayers.length === 0 ? 'REDISTRIBUTION_AUTHORIZED' : 'REDISTRIBUTION_PERMISSION_MISSING',
+  };
+}
+
 /**
  * Build an encrypted-storage candidate from only layers explicitly authorized
  * for BOTH persistence and offline caching. Denied layers contribute metadata
