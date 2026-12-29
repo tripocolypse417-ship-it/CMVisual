@@ -207,7 +207,15 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       ? new Date(event.receivedAt).toISOString() : null;
     const gnss = event.payload?.location;
     const gnssTimestamp = typeof gnss?.captured_at === 'string' ? Date.parse(gnss.captured_at) : NaN;
-    const spatial = event.coordinateFrame === 'WGS84'
+    const eventCaptureMs = Number.isFinite(event.capturedAt) ? event.capturedAt : NaN;
+    const eventReceiptMs = Number.isFinite(event.receivedAt) ? event.receivedAt : NaN;
+    const gnssAlignedToCapture = Number.isFinite(eventCaptureMs)
+      && Number.isFinite(eventReceiptMs)
+      && ['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
+      && Math.abs(eventCaptureMs - gnssTimestamp) <= 15000
+      && gnssTimestamp <= eventReceiptMs + 1000;
+    const spatial = gnssAlignedToCapture
+      && event.coordinateFrame === 'WGS84'
       && gnss?.source === 'BROWSER_GEOLOCATION'
       && gnss?.clock_domain === 'UTC_UNIX'
       && gnss?.evidence_class === 'MEASURED'
