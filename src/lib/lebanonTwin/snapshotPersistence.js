@@ -68,14 +68,17 @@ export function buildPersistableLebanonSnapshot({
     if (features.length === 0) continue;
     const persistence = evaluateLayerUse(metadata, 'persistence', now);
     const offline = evaluateLayerUse(metadata, 'offline', now);
-    if (!persistence.allowed || !offline.allowed) {
+    const provenanceComplete = typeof metadata.source_id === 'string' && metadata.source_id.trim().length > 0
+      && typeof metadata.source_url === 'string' && metadata.source_url.startsWith('https://')
+      && typeof metadata.rights_review_reference === 'string' && metadata.rights_review_reference.trim().length > 0;
+    if (!provenanceComplete || !persistence.allowed || !offline.allowed) {
       blockedLayers.push({
         layer_key: layerKey,
         source_name: metadata.source || metadata.title || null,
         rights_state: metadata.rights_state || 'UNKNOWN',
         feature_count: features.length,
-        persistence_reason: persistence.reason,
-        offline_reason: offline.reason,
+        persistence_reason: provenanceComplete ? persistence.reason : 'SOURCE_PROVENANCE_INCOMPLETE',
+        offline_reason: provenanceComplete ? offline.reason : 'SOURCE_PROVENANCE_INCOMPLETE',
       });
       continue;
     }
