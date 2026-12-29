@@ -8,6 +8,21 @@
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 
 const text = value => typeof value === 'string' && value.trim().length > 0;
+function isJsonSafe(value, seen = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  if (Object.getOwnPropertySymbols(value).length) return false;
+  const isArray = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  if (!isArray && prototype !== Object.prototype && prototype !== null) return false;
+  seen.add(value);
+  const valid = isArray
+    ? value.every(item => item !== undefined && isJsonSafe(item, seen))
+    : Object.keys(value).every(key => value[key] !== undefined && isJsonSafe(value[key], seen));
+  seen.delete(value);
+  return valid;
+}
 const onlyKeys = (value, allowed) => value && typeof value === 'object' && !Array.isArray(value)
   && Object.keys(value).every(key => allowed.includes(key));
 const RETENTION_CLASSES = new Set([
@@ -66,6 +81,7 @@ function classifyScope(envelope) {
 
 function validateEnvelopeShape(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) return 'EVENT_NOT_OBJECT';
+  if (!isJsonSafe(event)) return 'EVENT_NOT_JSON_SAFE';
   if (!onlyKeys(event, ['event_id', 'schema_version', 'event_type', 'incident_id', 'source', 'timing', 'provenance', 'spatial', 'payload', 'evidence', 'quality'])) return 'EVENT_PROPERTIES_INVALID';
   if (event.schema_version !== '1.0.0') return 'UNSUPPORTED_SCHEMA_VERSION';
   if (event.incident_id !== undefined && event.incident_id !== null && typeof event.incident_id !== 'string') return 'INCIDENT_ID_INVALID';
@@ -81,7 +97,7 @@ function validateEnvelopeShape(event) {
   if (!onlyKeys(timing, ['observed_at', 'observed_monotonic_ns', 'observed_clock_domain', 'received_at', 'clock_uncertainty_ms', 'measurement_age_ms'])) return 'TIMING_PROPERTIES_INVALID';
   if (!timing || !Object.prototype.hasOwnProperty.call(timing, 'observed_at')) return 'OBSERVED_AT_REQUIRED';
   if (!timing || !CLOCK_DOMAINS.has(timing.observed_clock_domain)) return 'CLOCK_DOMAIN_INVALID';
-  if (timing.observed_at !== null && timing.observed_at !== undefined && !validDate(timing.observed_at)) return 'OBSERVED_AT_INVALID';
+  if (timing.observed_at !== null && !validDate(timing.observed_at)) return 'OBSERVED_AT_INVALID';
   if (timing.observed_clock_domain !== 'UTC_UNIX' && timing.observed_at != null) return 'NON_UTC_OBSERVED_AT_PRESENT';
   if (timing.observed_monotonic_ns != null
     && (!Number.isSafeInteger(timing.observed_monotonic_ns) || timing.observed_monotonic_ns < 0)) return 'MONOTONIC_TIME_INVALID';
@@ -104,7 +120,7 @@ function validateEnvelopeShape(event) {
     || !('raw_payload_sha256' in evidence)
     || !RETENTION_CLASSES.has(evidence.retention_class)
     || typeof evidence.redaction_applied !== 'boolean') return 'EVIDENCE_INVALID';
-  if (evidence.raw_payload_sha256 != null
+  if (evidence.raw_payload_sha256 !== null
     && (typeof evidence.raw_payload_sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(evidence.raw_payload_sha256))) return 'PAYLOAD_DIGEST_INVALID';
 
   if (evidence.byte_length != null && (!Number.isSafeInteger(evidence.byte_length) || evidence.byte_length < 0)) return 'BYTE_LENGTH_INVALID';
