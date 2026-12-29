@@ -95,7 +95,7 @@ const canonicalEnvelope = {
   },
   provenance: { evidence_class: 'MEASURED', integrity_state: 'UNASSESSED', collection_method: 'TEST_FIXTURE' },
   payload: { payload_schema: 'test.observation.v1', data: { twin_region_id: LEBANON_TWIN_REGION_ID } },
-  evidence: { raw_payload_ref: null, raw_payload_sha256: null, retention_class: 'TEST', redaction_applied: false },
+  evidence: { raw_payload_ref: null, raw_payload_sha256: null, retention_class: 'RESEARCH', redaction_applied: false },
 };
 const projectedCanonical = buildLebanonTwinWorkspace({
   layers: {},
