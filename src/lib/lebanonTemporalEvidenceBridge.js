@@ -32,7 +32,7 @@ const RETENTION_CLASSES = new Set([
 // timestamps and date-only strings, which can silently shift event chronology.
 const validDate = value => {
   if (!text(value)) return false;
-  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/i.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|[+-]\d{2}:\d{2})$/i.exec(value);
   if (!match) return false;
   const [, yearText, monthText, dayText, hourText, minuteText, secondText, zone] = match;
   const year = Number(yearText), month = Number(monthText), day = Number(dayText);
@@ -98,7 +98,6 @@ function validateEnvelopeShape(event) {
   if (!timing || !Object.prototype.hasOwnProperty.call(timing, 'observed_at')) return 'OBSERVED_AT_REQUIRED';
   if (!timing || !CLOCK_DOMAINS.has(timing.observed_clock_domain)) return 'CLOCK_DOMAIN_INVALID';
   if (timing.observed_at !== null && !validDate(timing.observed_at)) return 'OBSERVED_AT_INVALID';
-  if (timing.observed_clock_domain !== 'UTC_UNIX' && timing.observed_at != null) return 'NON_UTC_OBSERVED_AT_PRESENT';
   if (timing.observed_monotonic_ns != null
     && (!Number.isSafeInteger(timing.observed_monotonic_ns) || timing.observed_monotonic_ns < 0)) return 'MONOTONIC_TIME_INVALID';
   if (!validDate(timing.received_at)) return 'RECEIVED_AT_INVALID';
