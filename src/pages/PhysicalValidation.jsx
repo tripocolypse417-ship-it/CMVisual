@@ -4,7 +4,7 @@ import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
 import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
-import { normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
+import { isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -149,6 +149,9 @@ export default function PhysicalValidation() {
       const native = await getNativeSensorSnapshot();
       const now = Date.now();
       if (native) setNativeSnapshot(native);
+      if (includeLocation && locationFixRef.current && !isFreshGnssFix(locationFixRef.current, now)) {
+        setLocationStatus('GNSS FIX STALE · WAITING FOR FRESH POSITION');
+      }
       const sample = {
         ...buildPhysicalValidationSample({
           elapsedMs: now - start.current,
@@ -159,7 +162,8 @@ export default function PhysicalValidation() {
           motion: latestSensors.current.motion,
           nativeSnapshot: native,
         }),
-        ...(includeLocation && locationFixRef.current ? { location: { ...locationFixRef.current } } : {}),
+        ...(includeLocation && isFreshGnssFix(locationFixRef.current, now)
+          ? { location: { ...locationFixRef.current } } : {}),
       };
       data.current = [...data.current, sample];
       setSamples([...data.current]);
