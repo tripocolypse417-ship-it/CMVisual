@@ -147,6 +147,29 @@ export default function LebanonDigitalTwin() {
   const unknownClockEvents = ledgerEvents.filter(event =>
     event.capturedAt == null || !['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
   ).length;
+
+  const exportIncidentEvidence = () => {
+    if (!evidenceLedger || !selectedEvidenceIncident) return;
+    const exportPayload = {
+      schema: 'waveradar-evidence-ledger-export-v1',
+      exported_at: new Date().toISOString(),
+      incident_id: selectedEvidenceIncident,
+      ledger: evidenceLedger,
+      export_security: 'PLAINTEXT_JSON_EXPORT; the native SQLite database is encrypted at rest, but this downloaded file is not encrypted.',
+      limitations: [
+        'Export is user-initiated and remains on the device unless the user shares it.',
+        'Ledger integrity labels are preserved but not independently verified by this export.',
+        'Operator-declared region context is not GPS verification.',
+      ],
+    };
+    const blob = new Blob([JSON.stringify(exportPayload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `waveradar-evidence-${selectedEvidenceIncident.replace(/[^a-z0-9._-]/gi, '_')}.json`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
   const buildingRegistry = twinWorkspace.building_registry;
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
@@ -383,6 +406,8 @@ export default function LebanonDigitalTwin() {
             <div className="mt-2 max-h-28 space-y-1 overflow-auto">
               {(twinWorkspace.temporal_evidence.events ?? []).slice(-5).reverse().map(event => <div key={event.event_id} className="rounded bg-black/20 px-2 py-1 text-[9px] font-mono text-slate-400">{event.event_type} · {event.source_id || 'SOURCE UNKNOWN'} · {event.evidence_class} · {event.region_scope} / {event.region_assignment_method || 'UNDECLARED'} · {event.clock_domain}</div>)}
             </div>
+            <button type="button" onClick={exportIncidentEvidence} disabled={!evidenceLedger} className="mt-2 w-full rounded border border-white/20 px-3 py-2 text-[10px] font-mono text-slate-200 disabled:opacity-30">EXPORT SELECTED INCIDENT EVIDENCE · PLAINTEXT JSON</button>
+            <p className="text-[9px] text-amber-200/70">SQLite payloads are encrypted at rest. This optional export is plaintext; store it securely. No upload occurs.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
