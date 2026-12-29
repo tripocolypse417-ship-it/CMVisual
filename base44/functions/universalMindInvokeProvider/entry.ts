@@ -37,8 +37,8 @@ async function invokeHosted(config, key, messages, maxTokens, signal) {
     body = { model: config.model, max_tokens: maxTokens, messages: normalizeMessages(messages.filter(m => m.role !== 'system')) };
     if (system) body.system = system;
   } else if (config.protocol === 'google') {
-    url = `${config.endpoint}/${config.model}:generateContent?key=${encodeURIComponent(key)}`;
-    headers = { 'content-type': 'application/json' };
+    url = `${config.endpoint}/${config.model}:generateContent`;
+    headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
     const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
     body = {
       contents: messages.filter(m => m.role !== 'system').map(m => ({
