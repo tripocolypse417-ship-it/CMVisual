@@ -458,6 +458,7 @@ async function fetchUsgsIndexLayer(layerId, boundaryGeometry, {
     metadata: {
       region: 'Lebanon, Missouri, USA',
       source: 'U.S. Geological Survey 3D Elevation Program',
+      source_id: `usgs:3dep:${layerId}`,
       source_url: `${USGS_3DEP_INDEX}/${layerId}`,
       retrieved_at: now(),
       query_bounds: bounds,
