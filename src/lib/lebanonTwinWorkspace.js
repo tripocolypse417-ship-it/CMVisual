@@ -36,7 +36,6 @@ function sourceManifest(layers) {
  */
 export function buildLebanonTwinWorkspace({
   layers = {},
-  temporalProjection = null,
   eventEnvelopes = null,
   capturedAt = new Date().toISOString(),
   snapshotId = null,
@@ -51,12 +50,9 @@ export function buildLebanonTwinWorkspace({
   if (eventEnvelopes !== null && !Array.isArray(eventEnvelopes)) {
     throw new TypeError('CANONICAL_EVENT_ENVELOPES_MUST_BE_ARRAY');
   }
-  if (temporalProjection !== null && eventEnvelopes !== null) {
-    throw new TypeError('SUPPLY_EVENT_ENVELOPES_OR_TEMPORAL_PROJECTION_NOT_BOTH');
-  }
   const canonicalProjection = eventEnvelopes !== null
     ? buildLebanonTemporalEvidenceProjection(eventEnvelopes)
-    : temporalProjection;
+    : null;
   if (canonicalProjection !== null) {
     if (!canonicalProjection || canonicalProjection.region_id !== LEBANON_TWIN_REGION_ID
       || canonicalProjection.projection_type !== 'READ_ONLY_TEMPORAL_EVIDENCE'
