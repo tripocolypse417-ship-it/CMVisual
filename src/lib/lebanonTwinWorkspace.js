@@ -1,5 +1,5 @@
 import { buildBuildingRegistry } from './lebanonTwin/buildingRegistry.js';
-import { buildLebanonTemporalEvidenceProjection } from './lebanonTemporalEvidenceBridge.js';
+import { buildLebanonTemporalEvidenceProjection, buildLebanonEvidenceLedgerProjection } from './lebanonTemporalEvidenceBridge.js';
 
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 export const LEBANON_TWIN_WORKSPACE_VERSION = '1.0.0';
@@ -38,6 +38,7 @@ function sourceManifest(layers) {
 export function buildLebanonTwinWorkspace({
   layers = {},
   eventEnvelopes = null,
+  evidenceLedger = null,
   capturedAt = new Date().toISOString(),
   snapshotId = null,
 } = {}) {
@@ -51,8 +52,14 @@ export function buildLebanonTwinWorkspace({
   if (eventEnvelopes !== null && !Array.isArray(eventEnvelopes)) {
     throw new TypeError('CANONICAL_EVENT_ENVELOPES_MUST_BE_ARRAY');
   }
+  if (evidenceLedger !== null && eventEnvelopes !== null) {
+    throw new TypeError('PROVIDE_ONE_TEMPORAL_EVIDENCE_SOURCE');
+  }
   const canonicalProjection = eventEnvelopes !== null
     ? buildLebanonTemporalEvidenceProjection(eventEnvelopes)
+    : null;
+  const ledgerProjection = evidenceLedger !== null
+    ? buildLebanonEvidenceLedgerProjection(evidenceLedger)
     : null;
   if (canonicalProjection !== null) {
     if (!canonicalProjection || canonicalProjection.region_id !== LEBANON_TWIN_REGION_ID
@@ -121,18 +128,20 @@ export function buildLebanonTwinWorkspace({
           rejected_count: canonicalProjection.rejected.length,
           projection: canonicalProjection,
         }
-      : {
-          status: 'NOT_CONNECTED',
-          event_count: 0,
-          reason: 'No canonical event envelopes were supplied; no raw events were inferred or imported.',
-        },
+      : ledgerProjection
+        ? ledgerProjection
+        : {
+            status: 'NOT_CONNECTED',
+            event_count: 0,
+            reason: 'No canonical evidence ledger or event envelopes were supplied; no events were inferred or imported.',
+          },
     storage_policy: 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE',
     operational_eligibility: false,
     limitations: [
       'Geographic layers are reference data, not independently surveyed ground truth.',
       'Building registry identities remain source-scoped and are not deduplicated across providers.',
       'No building interiors, occupancy, live sensors, hazards, or predictions are created by this workspace.',
-      'Temporal envelopes receive structural contract checks only; full JSON Schema validation and payload integrity verification are not performed here.',
+      'Temporal evidence is a read-only projection; source clocks, integrity labels, and unknowns are preserved, not independently validated here.',
       'No persistence, offline caching, or operational use is authorized by this composition.',
     ],
   });
