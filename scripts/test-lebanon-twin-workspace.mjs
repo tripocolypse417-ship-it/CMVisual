@@ -32,6 +32,20 @@ assert.equal(workspace.geographic_snapshot.building_registry.record_count, 1);
 assert.equal(workspace.geographic_snapshot.building_registry.geometry_validated, 0);
 assert.equal(workspace.geographic_snapshot.quality.status, 'NOT_ASSESSED');
 assert.equal(workspace.temporal_evidence.status, 'NOT_CONNECTED');
+const injectedProjection = buildLebanonTwinWorkspace({
+  layers: {},
+  temporalProjection: {
+    region_id: LEBANON_TWIN_REGION_ID,
+    projection_type: 'READ_ONLY_TEMPORAL_EVIDENCE',
+    operational_eligibility: false,
+    event_count: 99,
+    events: [{ event_id: 'untrusted-injected-event' }],
+    rejected: [],
+  },
+  capturedAt: '2026-12-29T12:00:00.000Z',
+});
+assert.equal(injectedProjection.temporal_evidence.status, 'NOT_CONNECTED');
+assert.equal(injectedProjection.temporal_evidence.event_count, 0);
 assert.equal(workspace.operational_eligibility, false);
 assert.equal(workspace.building_registry.records[0].rights_decisions.persistence.allowed, false);
 assert.throws(() => buildLebanonTwinWorkspace({ layers: [], capturedAt: '2026-12-29T12:00:00.000Z' }), /LAYERS_MUST_BE_OBJECT/);
