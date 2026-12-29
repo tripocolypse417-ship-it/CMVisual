@@ -22,10 +22,11 @@
     "test:universal-mind-adapters": "node scripts/test-universal-mind-adapter-contract.mjs",
     "test:universal-mind-evaluation": "node scripts/evaluate-universal-mind-capabilities.mjs",
     "test:universal-mind-routing": "node scripts/test-universal-mind-routing-policy.mjs",
-    "test:universal-mind-all": "npm run test:universal-mind && npm run test:universal-mind-registry && npm run test:universal-mind-adapters && npm run test:universal-mind-evaluation && npm run test:universal-mind-routing && npm run test:universal-mind-memory && npm run test:universal-mind-provider-status && npm run test:universal-mind-provider-gateway",
+    "test:universal-mind-all": "npm run test:universal-mind && npm run test:universal-mind-registry && npm run test:universal-mind-adapters && npm run test:universal-mind-evaluation && npm run test:universal-mind-routing && npm run test:universal-mind-memory && npm run test:universal-mind-provider-status && npm run test:universal-mind-provider-gateway && npm run test:universal-mind-collaboration",
     "test:universal-mind-memory": "node scripts/test-universal-mind-memory-policy.mjs",
     "test:universal-mind-provider-status": "node scripts/test-universal-mind-provider-status.mjs",
-    "test:universal-mind-provider-gateway": "node scripts/test-universal-mind-provider-gateway.mjs"
+    "test:universal-mind-provider-gateway": "node scripts/test-universal-mind-provider-gateway.mjs",
+    "test:universal-mind-collaboration": "node scripts/test-universal-mind-collaboration.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
