@@ -171,7 +171,7 @@ export function toKnownPointEvidenceEvent({
     sequence,
     evidenceClass: 'UNKNOWN',
     integrityState: 'UNASSESSED',
-    coordinateFrame: null,
+    coordinateFrame: check.location ? 'WGS84' : null,
     calibrationRef: null,
     rawEvidenceRef: null,
     rawEvidenceHash: null,
