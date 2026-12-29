@@ -3,7 +3,9 @@ on:
   pull_request:
     paths:
       - "src/lib/lebanonTwin/**"
-      - "scripts/test-lebanon-twin-geo.mjs"\n      - "src/lib/lebanonTwin/dataRights.js"\n      - "scripts/test-lebanon-data-rights.mjs"
+      - "scripts/test-lebanon-twin-geo.mjs"
+      - "src/lib/lebanonTwin/dataRights.js"
+      - "scripts/test-lebanon-data-rights.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
@@ -20,3 +22,5 @@ jobs:
           node-version: "20"
       - name: Run deterministic geospatial intake tests
         run: node scripts/test-lebanon-twin-geo.mjs
+      - name: Run fail-closed data-rights gates
+        run: node scripts/test-lebanon-data-rights.mjs
