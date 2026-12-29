@@ -10,12 +10,14 @@ on:
       - "src/lib/lebanonTwinWorkspace.js"
       - "src/lib/lebanonTemporalEvidenceBridge.js"
       - "src/lib/lebanonTwin/spatialEvidence.js"
+      - "src/lib/lebanonTwin/snapshotPersistence.js"
       - "src/lib/offlineEventJournal.js"
       - "schemas/waveradar-event-envelope-v1.schema.json"
       - "src/pages/LebanonDigitalTwin.jsx"
       - "scripts/test-lebanon-twin-workspace.mjs"
       - "scripts/test-lebanon-temporal-bridge.mjs"
       - "scripts/test-lebanon-spatial-evidence.mjs"
+      - "scripts/test-lebanon-snapshot-persistence.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
@@ -42,3 +44,5 @@ jobs:
         run: node scripts/test-lebanon-temporal-bridge.mjs
       - name: Run GNSS spatial evidence boundary tests
         run: node scripts/test-lebanon-spatial-evidence.mjs
+      - name: Run rights-gated snapshot persistence tests
+        run: node scripts/test-lebanon-snapshot-persistence.mjs
