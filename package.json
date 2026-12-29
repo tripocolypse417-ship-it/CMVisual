@@ -21,7 +21,8 @@
     "test:universal-mind-registry": "node scripts/test-universal-mind-provider-registry.mjs",
     "test:universal-mind-adapters": "node scripts/test-universal-mind-adapter-contract.mjs",
     "test:universal-mind-evaluation": "node scripts/evaluate-universal-mind-capabilities.mjs",
-    "test:universal-mind-all": "npm run test:universal-mind && npm run test:universal-mind-registry && npm run test:universal-mind-adapters && npm run test:universal-mind-evaluation"
+    "test:universal-mind-routing": "node scripts/test-universal-mind-routing-policy.mjs",
+    "test:universal-mind-all": "npm run test:universal-mind && npm run test:universal-mind-registry && npm run test:universal-mind-adapters && npm run test:universal-mind-evaluation && npm run test:universal-mind-routing"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
