@@ -200,6 +200,8 @@ export default function PhysicalValidation() {
         if (!persisted.available) setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · BROWSER ONLY');
         else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
           setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
+        } else if ((persisted.inserted ?? 0) === 0 && (persisted.duplicates ?? 0) === 0) {
+          setNativeJournalStatus('LOCAL JOURNAL WRITE UNCONFIRMED');
         } else {
           setNativeJournalStatus('LOCAL SQLITE · ' + sampleSequenceRef.current + ' SAMPLE(S) COMMITTED');
         }
@@ -349,6 +351,9 @@ export default function PhysicalValidation() {
       else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
         updateKnownPointLocalStorageStatus(check.checkId, 'CONFLICT');
         setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
+      } else if ((persisted.inserted ?? 0) === 0 && (persisted.duplicates ?? 0) === 0) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'WRITE_UNCONFIRMED');
+        setNativeJournalStatus('LOCAL JOURNAL WRITE UNCONFIRMED');
       } else {
         updateKnownPointLocalStorageStatus(check.checkId, 'COMMITTED');
         setNativeJournalStatus('KNOWN-POINT COMPARISON COMMITTED TO LOCAL SQLITE');
