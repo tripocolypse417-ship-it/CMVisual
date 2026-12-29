@@ -116,7 +116,7 @@ These are confirmed from the current repository/PR review context; they are not 
 | Finding | Impact | Required correction | Gate |
 |---|---|---|---|
 | PR #164 temporal bridge parser correction | Timestamp parsing is safety-relevant to ordering/replay; earlier failure is superseded | Latest head `b87214245eb13c83089938b11928937b1a6e8e2b`: Android debug, runtime audit, and quality checks all completed successfully on 2026-12-29; retain draft status until owner review | SOFTWARE CI PASS; physical replay validation NOT TESTED |
-| PR #167 deterministic GIS manifest ingestion | Deterministic ID batching and missing/duplicate feature rejection improve completeness checks, but an explicit hard maximum manifest size is not established by the PR summary | Latest head `f8b9df1531daf34da241356ab76e98694f120d39`: Android debug, runtime audit, quality, and geospatial-intake checks all completed successfully on 2026-12-29. Add/verify a configurable hard maximum, preflight rejection, bounded concurrency, and oversized-manifest test | CI PASS; HARD-BOUND REVIEW OPEN |
+| PR #167 deterministic, bounded GIS manifest ingestion | The code sets `maxFeatures` to 100,000 by default, rejects values outside 1–100,000, rejects oversized manifests before geometry retrieval, batches at 500 by default, and reconciles requested/received IDs | Latest head `f8b9df1531daf34da241356ab76e98694f120d39`: Android debug, runtime audit, quality, and geospatial-intake checks all completed successfully on 2026-12-29; oversized-manifest preflight regression test is present. Residual review: feature-count bounds do not bound per-feature geometry complexity or total response bytes | FEATURE-COUNT BOUND + CI PASS; PAYLOAD/GEOMETRY COMPLEXITY REVIEW OPEN |
 | PR #163 directly uses Base44 SDK/entities/functions for shared board and dispatch | Core collaboration/memory cannot yet be called platform-independent | Isolate Base44 adapter behind portable repository/identity contracts; add export/restore and adapter-absent tests | Portability suite PASS |
 | Lebanon geometry PRs improve polygon clipping/hole handling | Synthetic geometry checks do not prove source coverage or city accuracy | Validate against licensed authoritative reference data and independent spatial checks | Dataset-specific review PASS |
 | Main README reports an old 2026-10-30 status snapshot | Misleading project status and stale setup guidance | Replace with generated/current status source and evidence-backed release state | Documentation freshness check PASS |
@@ -141,7 +141,7 @@ These are confirmed from the current repository/PR review context; they are not 
 
 ### Stage 0 — Stabilize truth and build (first)
 1. PR #164 parser correction now passes all three latest-head CI checks; retain physical timestamp/replay validation as NOT TESTED.
-2. Verify and enforce a hard ingestion-manifest limit in PR #167; its latest four CI checks pass, but CI success alone does not establish bounded resource use.
+2. PR #167 now enforces a 1–100,000 feature-count ceiling, rejects oversize manifests before geometry retrieval, and passes all four latest-head checks. Review payload-byte and geometry-vertex complexity limits before treating ingestion resource use as fully bounded.
 3. Establish a single authoritative status and evidence vocabulary.
 4. Add CI gates that fail on unbounded inputs, invalid provenance, stale status, or synthetic-to-operational promotion.
 5. Reconcile overlapping Lebanon twin PRs and shared file ownership before any integration decision.
