@@ -2,17 +2,19 @@
 
 WaveRadar is an early-stage, evidence-first spatial-awareness prototype. This repository contains the React/Vite application and Capacitor Android build workflow used to create phone-installable debug APKs.
 
-## Current status — 2026-10-30
+## Current status — 2026-12-29
 
-- **Android CI:** Build 234 succeeded on the research-validation-institute branch and produced a WaveRadar-debug-apk artifact. It is a debug APK, not a production-signed release. The old runner-generated debug signing key was not preserved, so this artifact is not guaranteed to update an APK already installed on a phone. See docs/android/DEBUG_SIGNING_AND_UPDATE.md and PR #33 for persistent-key support.
-- **Android device verification:** Installation and update behavior on the target Moto G Play have not yet been verified. Do not uninstall an installed copy until local-only data has been backed up or confirmed server-side.
-- **WaveRadar Core:** Hosted separately at https://waveradar-20.hatchable.site.
-- **Independent Validation Lab:** Separate hosted service at https://waveradar.hatchable.site. It now has invitation-only tester access, a separate independent-reviewer workspace, server-computed evidence SHA-256 digests, and database-enforced append-only evidence/audit/review records. The project visibility is currently personal; external visitors will see the hosting platform's sign-in wall until the owner changes project visibility to public in project Settings. The application itself remains invitation-only.
-- **Initial research protocols:** The Validation Lab contains two draft protocols: KIT Wi-Fi BFI/CSI human-presence feasibility and a fresh Android Native Sensor baseline for the Moto G Play 2024. No testers, reviewers, or assignments have been registered yet.
-- **Independent Research & Validation Institute:** The program charter and implementation plan are in docs/research-validation-institute/CHARTER_AND_IMPLEMENTATION_PLAN.md.
-- **Backend portability is unfinished:** This repository still uses Base44 SDK integrations for authentication, entities, and backend functions. The hosted WaveRadar Core APIs are not yet a full replacement for those dependencies.
-- **Physical validation remains pending:** On 2026-10-30, WaveRadar Core diagnostics reported 4,021 observations, zero integrity-verified observations, eight registered devices, and zero validated devices. These historical observations remain preserved but are not validation proof. A new physical baseline must use new sessions and independent ground truth.
-- **No through-wall or life-safety claims:** Do not describe the current phone-only workflow as validated through-wall sensing, radar, or an operational life-safety system. Any such capability requires compatible external sensing hardware and independent ground-truth testing.
+This is a repository-level research prototype. The status below distinguishes current repository checks from historical device and hosted-service notes.
+
+- **Android CI:** Recent Android debug checks passed on the reviewed Lebanon GIS PRs (#164 and #167). These are CI build results, not proof of successful installation, upgrade, offline operation, or field readiness on a physical device. Debug APKs are not production-signed releases.
+- **Lebanon GIS ingestion:** PR #167 introduces deterministic object-ID manifests, stable batched retrieval, a configurable feature ceiling (default 100,000; accepted range 1–100,000), and rejection of oversized manifests before geometry retrieval. Its latest reviewed checks passed. Payload-byte and per-feature geometry-complexity limits still require review.
+- **Timestamp handling:** The latest reviewed PR #164 head passed Android debug, runtime-audit, and quality checks. Physical-device timestamp/replay validation remains unverified.
+- **Master engineering baseline:** The total-system architecture, safety boundaries, release tiers, and critical-path sequence are documented in [PR #168](https://github.com/tripocolypse417-ship-it/CMVisual/pull/168). That PR is draft-only and has not been merged.
+- **Backend portability:** Base44 SDK integrations remain in the repository for authentication, entities, and backend functions. A complete Base44-independent core has not been demonstrated.
+- **Physical validation:** The 4,021-observation / zero-integrity-verified / eight-device / zero-validated-device figures are a historical diagnostic snapshot from 2026-10-30, not current live counts and not validation proof. Preserve those historical records; new validation requires new sessions and independent ground truth.
+- **Hosted services and research protocols:** Earlier README descriptions of hosted WaveRadar Core, the Validation Lab, invitations, and draft protocols have not been re-verified in this update. Treat those descriptions as historical until separately checked.
+- **Safety claims:** No through-wall, radar, spatial-accuracy, victim-detection, structural-safety, or operational life-safety claim is established by the current repository CI. Each capability requires compatible hardware, a defined operating envelope, and independent ground-truth validation.
+
 
 ## Run locally
 
