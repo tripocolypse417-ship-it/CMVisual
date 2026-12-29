@@ -112,7 +112,7 @@ function validateEnvelopeShape(event) {
     const spatial = event.spatial;
     if (!onlyKeys(spatial, ['frame_id', 'position', 'orientation_quaternion', 'uncertainty_m', 'pose_status'])) return 'SPATIAL_PROPERTIES_INVALID';
     if (spatial.pose_status != null && !['AVAILABLE', 'PARTIAL', 'UNAVAILABLE', 'UNKNOWN'].includes(spatial.pose_status)) return 'SPATIAL_STATUS_INVALID';
-    if (spatial.uncertainty_m != null && (typeof spatial.uncertainty_m !== 'number' || spatial.uncertainty_m < 0)) return 'SPATIAL_UNCERTAINTY_INVALID';
+    if (spatial.uncertainty_m != null && (!Number.isFinite(spatial.uncertainty_m) || spatial.uncertainty_m < 0)) return 'SPATIAL_UNCERTAINTY_INVALID';
     if (spatial.position != null && (!onlyKeys(spatial.position, ['x', 'y', 'z', 'unit'])
       || !['m', 'cm', 'mm'].includes(spatial.position.unit)
       || !['x', 'y', 'z'].every(key => typeof spatial.position[key] === 'number'))) return 'SPATIAL_POSITION_INVALID';
