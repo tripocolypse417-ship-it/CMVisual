@@ -16,8 +16,7 @@ import {
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
-import { listObservations } from '../lib/offlineEventJournal.js';
-import { adaptOfflineJournalObservations } from '../lib/lebanonTemporalEvidenceBridge.js';
+import { listLocalEvidenceEvents } from '../lib/localEvidenceStore.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
@@ -86,10 +85,8 @@ export default function LebanonDigitalTwin() {
   const [addressSearch, setAddressSearch] = useState('');
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(null);
-  const [journalEvents, setJournalEvents] = useState([]);
-  const [journalRecordCount, setJournalRecordCount] = useState(0);
-  const [journalRejectedCount, setJournalRejectedCount] = useState(0);
-  const [journalStatus, setJournalStatus] = useState('LOADING');
+  const [localEvidenceRecords, setLocalEvidenceRecords] = useState([]);
+  const [localEvidenceStatus, setLocalEvidenceStatus] = useState('LOADING');
   const addressMatches = useMemo(() => {
     const query = addressSearch.trim().toLowerCase();
     if (query.length < 2 || !layers.addresses?.features) return [];
@@ -97,26 +94,29 @@ export default function LebanonDigitalTwin() {
   }, [addressSearch, layers.addresses]);
   useEffect(() => {
     let active = true;
-    listObservations(500).then((records) => {
+    listLocalEvidenceEvents({ limit: 500 }).then((records) => {
       if (!active) return;
-      const adapted = adaptOfflineJournalObservations(records);
-      setJournalRecordCount(records.length);
-      setJournalRejectedCount(adapted.rejected.length);
-      setJournalEvents(adapted.envelopes);
-      setJournalStatus(records.length === 0 ? 'EMPTY' : adapted.rejected.length ? 'PARTIAL' : 'READ_ONLY');
+      setLocalEvidenceRecords(records);
+      setLocalEvidenceStatus(records.length ? 'LOCAL_EVIDENCE_READ_ONLY' : 'NO_LOCAL_EVENTS');
     }).catch(() => {
-      if (active) setJournalStatus('UNAVAILABLE');
+      if (active) setLocalEvidenceStatus('LOCAL_EVIDENCE_UNAVAILABLE');
     });
     return () => { active = false; };
   }, []);
 
+  const localEventEnvelopes = useMemo(
+    () => localEvidenceRecords.map((record) => record?.event),
+    [localEvidenceRecords]
+  );
   const twinWorkspace = useMemo(
     () => buildLebanonTwinWorkspace({
       layers,
-      eventEnvelopes: journalEvents.length ? journalEvents : null,
+      eventEnvelopes: localEventEnvelopes.length ? localEventEnvelopes : null,
     }),
-    [layers, journalEvents]
+    [layers, localEventEnvelopes]
   );
+  const pendingLocalEvents = localEvidenceRecords.filter(record => record.deliveryStatus === 'PENDING').length;
+  const quarantinedLocalEvents = localEvidenceRecords.filter(record => record.deliveryStatus === 'QUARANTINED').length;
   const buildingRegistry = twinWorkspace.building_registry;
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
@@ -336,10 +336,12 @@ export default function LebanonDigitalTwin() {
             </div>
             <div className="mt-2 break-all text-[9px] font-mono text-slate-500">SNAPSHOT {twinWorkspace.geographic_snapshot.snapshot_id}</div>
             <div className="mt-2 grid grid-cols-2 gap-2 text-center text-[9px] font-mono">
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{journalRecordCount.toLocaleString()}</div><div className="text-slate-500">LOCAL JOURNAL RECORDS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{localEvidenceRecords.length.toLocaleString()}</div><div className="text-slate-500">LOCAL EVIDENCE EVENTS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{pendingLocalEvents.toLocaleString()}</div><div className="text-slate-500">PENDING DELIVERY</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{quarantinedLocalEvents.toLocaleString()}</div><div className="text-slate-500">QUARANTINED</div></div>
             </div>
-            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Journal read: {journalStatus} · rejected records: {journalRejectedCount}. Up to 500 newest local records are read without changing journal status. Journal append time is retained as receipt time; sensor observation time is unknown unless supplied separately. Records are not assigned to Lebanon without an explicit region declaration. Snapshot remains in-memory only; no operational eligibility.</p>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Canonical local evidence ledger: {localEvidenceStatus} · rejected envelopes: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Up to 500 newest immutable event envelopes are read; delivery state is read separately. Source timestamps, clock domains, and integrity labels are preserved. Events without an explicit Lebanon region declaration remain unassigned. Snapshot composition remains in-memory only; no operational eligibility.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
