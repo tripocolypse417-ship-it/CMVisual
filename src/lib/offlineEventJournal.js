@@ -6,18 +6,17 @@
  */
 const DB_NAME = 'waveradar-offline-events';
 const STORE = 'events';
-const DB_VERSION = 2;
+const DB_VERSION = 1;
 function database() {
   if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
   return new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
-      const store = db.objectStoreNames.contains(STORE)
-        ? request.transaction.objectStore(STORE)
-        : db.createObjectStore(STORE, { keyPath: 'id' });
-      if (!store.indexNames.contains('status')) store.createIndex('status', 'status');
-      if (!store.indexNames.contains('timestamp')) store.createIndex('timestamp', 'timestamp');
+      if (!db.objectStoreNames.contains(STORE)) {
+        const store = db.createObjectStore(STORE, { keyPath: 'id' });
+        store.createIndex('status', 'status');
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -67,34 +66,6 @@ export async function pendingObservations(limit = 100) {
       const req = tx.objectStore(STORE).index('status').getAll('pending', limit);
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
-    });
-  } finally { db.close(); }
-}
-/**
- * Read the most recent local journal records without changing their status.
- * The timestamp index is journal append time, not sensor observation time.
- */
-export async function listObservations(limit = 500) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 5000) throw new RangeError('Invalid limit');
-  const db = await database();
-  try {
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const index = tx.objectStore(STORE).index('timestamp');
-      const request = index.openCursor(null, 'prev');
-      const records = [];
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor || records.length >= limit) {
-          resolve(records);
-          return;
-        }
-        records.push(cursor.value);
-        cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
     });
   } finally { db.close(); }
 }
