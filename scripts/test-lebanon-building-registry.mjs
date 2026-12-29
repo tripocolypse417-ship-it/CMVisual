@@ -43,6 +43,25 @@ assert.equal(registry.records[0].rights_decisions.transient.allowed, false);
 assert.equal(registry.records[0].rights_decisions.persistence.allowed, false);
 assert.equal(registry.records[0].rights_decisions.offline.allowed, false);
 assert.equal(registry.records[0].rights_decisions.commercial.allowed, false);
+
+const explicitlyApproved = buildBuildingRegistry([{
+  metadata: {
+    source: 'Authorized Municipal Test Feed',
+    rights_state: 'APPROVED',
+    terms_url: 'https://example.invalid/terms',
+    rights_reviewed_at: '2026-12-28T00:00:00.000Z',
+    transient_query_allowed: true,
+    persistence_allowed: true,
+    offline_cache_allowed: true,
+    derivatives_allowed: true,
+    redistribution_allowed: true,
+    commercial_use_allowed: true,
+  },
+  features: [feature('approved:1')],
+}]);
+assert.equal(explicitlyApproved.records[0].rights_decisions.persistence.allowed, true);
+assert.equal(explicitlyApproved.records[0].persistence_allowed, true);
+assert.equal(explicitlyApproved.records[0].rights_decisions.commercial.allowed, true);
 assert.equal(registry.storage_policy, 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE');
 assert.equal(registry.counts.geometry_validated, 0);
 assert.equal(registry.counts.independently_validated, 0);
