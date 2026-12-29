@@ -7,6 +7,8 @@ on:
       - "src/lib/lebanonTwin/dataRights.js"
       - "scripts/test-lebanon-data-rights.mjs"
       - "scripts/test-lebanon-building-registry.mjs"
+      - "src/lib/lebanonTwinWorkspace.js"
+      - "scripts/test-lebanon-twin-workspace.mjs"
       - ".github/workflows/lebanon-twin-geo.yml"
   workflow_dispatch:
 permissions:
@@ -27,3 +29,5 @@ jobs:
         run: node scripts/test-lebanon-data-rights.mjs
       - name: Run source-scoped building registry tests
         run: node scripts/test-lebanon-building-registry.mjs
+      - name: Run unified Lebanon twin workspace tests
+        run: node scripts/test-lebanon-twin-workspace.mjs
