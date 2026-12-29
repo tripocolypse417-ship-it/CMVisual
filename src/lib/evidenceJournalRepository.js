@@ -40,7 +40,21 @@ export function createEvidenceJournalRepository(store) {
         afterSequence = next;
         if (batch.length < limit) break;
       }
-      const hasMore = events.length >= maxEvents;
+      let hasMore = false;
+      if (events.length >= maxEvents) {
+        const probe = await store.read({ incidentId, afterSequence, limit: 1 });
+        if (!probe?.available) return blocked(probe?.reason || 'STORE_UNAVAILABLE');
+        if (!Array.isArray(probe.events) || probe.events.length > 1 || !Number.isSafeInteger(probe.nextSequence)) {
+          return blocked('JOURNAL_INVALID_PAGE');
+        }
+        if (probe.events.length === 0) {
+          if (probe.nextSequence !== afterSequence) return blocked('JOURNAL_INVALID_PAGE');
+        } else {
+          if (probe.nextSequence <= afterSequence) return blocked('PAGINATION_CURSOR_DID_NOT_ADVANCE');
+          if (probe.events[0]?.incidentId !== incidentId) return blocked('JOURNAL_INCIDENT_MISMATCH');
+          hasMore = true;
+        }
+      }
       return {
         available: true,
         ledger: createEvidenceLedger(events),
