@@ -31,6 +31,8 @@ assert.equal(adaptedJournal.envelopes.length, 1);
 assert.equal(adaptedJournal.envelopes[0].timing.observed_at, null);
 assert.equal(adaptedJournal.envelopes[0].timing.observed_clock_domain, 'UNKNOWN');
 assert.equal(adaptedJournal.envelopes[0].payload.data.twin_region_id, undefined);
+assert.equal(adaptedJournal.envelopes[0].evidence.retention_class, 'UNKNOWN');
+assert.equal(buildLebanonTemporalEvidenceProjection(adaptedJournal.envelopes).event_count, 1);
 const adaptedProjection = buildLebanonTemporalEvidenceProjection(adaptedJournal.envelopes);
 assert.equal(adaptedProjection.unassigned_event_count, 1);
 assert.equal(adaptedProjection.events[0].timeline_at, null);
