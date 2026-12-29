@@ -50,6 +50,41 @@ assert.equal(workspace.operational_eligibility, false);
 assert.equal(workspace.building_registry.records[0].rights_decisions.persistence.allowed, false);
 assert.throws(() => buildLebanonTwinWorkspace({ layers: [], capturedAt: '2026-12-29T12:00:00.000Z' }), /LAYERS_MUST_BE_OBJECT/);
 assert.throws(() => buildLebanonTwinWorkspace({ layers: {}, capturedAt: '2026-12-29' }), /CANONICAL_UTC/);
+const sqliteLedger = {
+  events: [
+    {
+      eventId: 'sqlite-lebanon', eventType: 'OBSERVATION', incidentId: 'incident-1',
+      sourceId: 'device-1', capturedAt: Date.parse('2026-12-29T11:59:00.000Z'),
+      receivedAt: Date.parse('2026-12-29T12:00:00.000Z'),
+      clockDomain: 'UNIX_EPOCH_MILLISECONDS', evidenceClass: 'MEASURED',
+      integrityState: 'UNASSESSED', sequence: 1, sourceEventIds: [],
+      payload: { twin_region_id: LEBANON_TWIN_REGION_ID },
+    },
+    {
+      eventId: 'sqlite-unassigned', eventType: 'OBSERVATION', incidentId: 'incident-1',
+      sourceId: 'device-1', capturedAt: 123456, receivedAt: null,
+      clockDomain: 'DEVICE_MONOTONIC', evidenceClass: 'UNKNOWN',
+      integrityState: 'UNASSESSED', sequence: 2, sourceEventIds: [],
+      payload: {},
+    },
+  ],
+  rejected: [],
+};
+const sqliteWorkspace = buildLebanonTwinWorkspace({
+  layers: {},
+  evidenceLedger: sqliteLedger,
+  capturedAt: '2026-12-29T12:00:00.000Z',
+});
+assert.equal(sqliteWorkspace.temporal_evidence.status, 'READ_ONLY_LEDGER_PROJECTION');
+assert.equal(sqliteWorkspace.temporal_evidence.event_count, 2);
+assert.equal(sqliteWorkspace.temporal_evidence.lebanon_declared_event_count, 1);
+assert.equal(sqliteWorkspace.temporal_evidence.unassigned_event_count, 1);
+assert.equal(sqliteWorkspace.operational_eligibility, false);
+assert.throws(() => buildLebanonTwinWorkspace({
+  layers: {}, evidenceLedger: sqliteLedger, eventEnvelopes: [],
+  capturedAt: '2026-12-29T12:00:00.000Z',
+}), /PROVIDE_ONE_TEMPORAL_EVIDENCE_SOURCE/);
+
 const emptyCanonical = buildLebanonTwinWorkspace({
   layers: {},
   eventEnvelopes: [],
