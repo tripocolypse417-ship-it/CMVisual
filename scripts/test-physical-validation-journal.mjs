@@ -90,10 +90,12 @@ const remoteMetrics = buildRemoteValidationMetrics({
   headingSamples: 12,
   motionSamples: 20,
   cameraState: 'AVAILABLE',
-  groundTruthMarkers: 2,
+  operatorMarkers: 2,
   knownPointCheckCount: 1,
 });
 assert.equal(remoteMetrics.dataTransferPolicy, 'SUMMARY_ONLY; RAW_SENSOR_GNSS_AND_CONTROL_POINT_COORDINATES_EXCLUDED');
+assert.equal(remoteMetrics.operatorMarkers, 2);
+assert.equal(remoteMetrics.groundTruthMarkers, undefined);
 assert.equal(JSON.stringify(remoteMetrics).includes('latitude'), false);
 assert.equal(JSON.stringify(remoteMetrics).includes('longitude'), false);
 assert.equal(JSON.stringify(remoteMetrics).includes('BROWSER_GEOLOCATION'), false);
