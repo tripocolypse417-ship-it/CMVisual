@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
+import { compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
 
 const gnssFix = normalizeGnssFix({
   timestamp: Date.parse('2026-12-29T12:00:00.000Z'),
@@ -13,6 +13,23 @@ assert.equal(gnssFix.calibration_status, 'UNVERIFIED');
 assert.equal(isFreshGnssFix(gnssFix, Date.parse('2026-12-29T12:00:10.000Z')), true);
 assert.equal(isFreshGnssFix(gnssFix, Date.parse('2026-12-29T12:00:20.000Z')), false);
 assert.equal(isFreshGnssFix(gnssFix, Date.parse('2026-12-29T11:59:59.000Z')), false);
+const controlPointComparison = compareWgs84ControlPoint({
+  referenceLatitude: 37.68,
+  referenceLongitude: -92.66,
+  referenceAccuracyMeters: 0.5,
+  referenceSource: 'survey-control-point-A',
+  observedFix: { ...gnssFix, longitude: -92.6599 },
+  now: Date.parse('2026-12-29T12:00:10.000Z'),
+});
+assert.ok(controlPointComparison.horizontalErrorMeters > 8 && controlPointComparison.horizontalErrorMeters < 9);
+assert.ok(controlPointComparison.combinedUncertaintyMeters > 8.5);
+assert.equal(controlPointComparison.evidenceClass, 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON');
+assert.equal(controlPointComparison.calibrationStatus, 'UNVERIFIED_REVIEW_REQUIRED');
+assert.equal(compareWgs84ControlPoint({
+  referenceLatitude: 37.68, referenceLongitude: -92.66,
+  referenceSource: 'survey-control-point-A', observedFix: gnssFix,
+  now: Date.parse('2026-12-29T12:00:20.000Z'),
+}), null);
 assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 91, longitude: 0, accuracy: 5 } }), null);
 assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 0, longitude: 181, accuracy: 5 } }), null);
 assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 0, longitude: 0, accuracy: -1 } }), null);
