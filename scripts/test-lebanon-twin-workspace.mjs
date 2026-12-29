@@ -60,4 +60,25 @@ const attached = buildLebanonTwinWorkspace({
 assert.equal(attached.temporal_evidence.status, 'READ_ONLY_PROJECTION_ATTACHED');
 assert.equal(attached.temporal_evidence.event_count, 2);
 
+
+const emptyCanonical = buildLebanonTwinWorkspace({
+  layers: {},
+  eventEnvelopes: [],
+  capturedAt: '2026-12-29T12:00:00.000Z',
+});
+assert.equal(emptyCanonical.temporal_evidence.status, 'READ_ONLY_PROJECTION_ATTACHED');
+assert.equal(emptyCanonical.temporal_evidence.event_count, 0);
+assert.equal(emptyCanonical.temporal_evidence.rejected_count, 0);
+assert.throws(() => buildLebanonTwinWorkspace({
+  layers: {},
+  eventEnvelopes: {},
+  capturedAt: '2026-12-29T12:00:00.000Z',
+}), /EVENT_ENVELOPES_MUST_BE_ARRAY/);
+assert.throws(() => buildLebanonTwinWorkspace({
+  layers: {},
+  eventEnvelopes: [],
+  temporalProjection: temporal,
+  capturedAt: '2026-12-29T12:00:00.000Z',
+}), /SUPPLY_EVENT_ENVELOPES_OR_TEMPORAL_PROJECTION_NOT_BOTH/);
+
 console.log('Lebanon twin workspace composition tests passed.');
