@@ -297,20 +297,6 @@ export async function fetchLebanonOfficialBoundary(options = {}) {
 
 const MICROSOFT_US_BUILDINGS_LAYER = 'https://services.arcgis.com/P3ePLMYs2RVChkJx/arcgis/rest/services/MSBFP2/FeatureServer/0';
 
-function ringArea(ring) {
-  let area = 0;
-  for (let i = 0; i < ring.length - 1; i += 1) {
-    area += ring[i][0] * ring[i + 1][1] - ring[i + 1][0] * ring[i][1];
-  }
-  return Math.abs(area / 2);
-}
-
-function outerRingForGeometry(geometry) {
-  if (!isPolygonGeometry(geometry)) return null;
-  const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-  return polygons.map((rings) => rings[0]).sort((a, b) => ringArea(b) - ringArea(a))[0] || null;
-}
-
 /**
  * Query Microsoft's ODbL US building-footprint layer through Esri for the
  * Lebanon AOI. The service is spatially queried by city bounds, then filtered
