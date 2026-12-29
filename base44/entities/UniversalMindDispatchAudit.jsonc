@@ -1,0 +1,24 @@
+{
+  "name": "UniversalMindDispatchAudit",
+  "type": "object",
+  "description": "Append-oriented owner-private audit records for Universal Mind hosted provider dispatch. Contains digests and bounded usage metadata, never prompts, responses, or credentials.",
+  "properties": {
+    "request_id": { "type": "string", "maxLength": 80 },
+    "provider_id": { "type": "string", "maxLength": 40 },
+    "model_id": { "type": "string", "maxLength": 120 },
+    "returned_model_id": { "type": "string", "maxLength": 120 },
+    "status": { "type": "string", "enum": ["PENDING", "RESPONSE_RECEIVED", "UPSTREAM_FAILED", "TIMEOUT", "GATEWAY_FAILED", "REJECTED"] },
+    "requested_output_tokens": { "type": "number" },
+    "request_digest": { "type": "string", "maxLength": 64 },
+    "result_digest": { "type": "string", "maxLength": 64 },
+    "response_status": { "type": "number" },
+    "actual_usage_json": { "type": "string", "maxLength": 2000 }
+  },
+  "required": ["request_id", "provider_id", "model_id", "status", "requested_output_tokens", "request_digest"],
+  "rls": {
+    "read": { "created_by_id": "{{user.id}}" },
+    "create": { "created_by_id": "{{user.id}}" },
+    "update": { "created_by_id": "{{user.id}}" },
+    "delete": { "created_by_id": "{{user.id}}" }
+  }
+}
