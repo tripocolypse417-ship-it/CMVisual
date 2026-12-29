@@ -31,8 +31,9 @@ function sourceManifest(layers) {
  *
  * This function is an in-memory composition boundary only. It performs no
  * persistence, caching, event ingestion, prediction, or operational promotion.
- * Canonical v1 event envelopes are projected by the temporal bridge;
- * callers may also supply a previously validated read-only projection.
+ * Callers may supply raw canonical v1 event envelopes only. The temporal
+ * bridge constructs the read-only projection inside this boundary; a caller-
+ * supplied projection is never accepted as trusted input.
  */
 export function buildLebanonTwinWorkspace({
   layers = {},
@@ -123,7 +124,7 @@ export function buildLebanonTwinWorkspace({
       : {
           status: 'NOT_CONNECTED',
           event_count: 0,
-          reason: 'No canonical temporal evidence projection was supplied; no raw events were inferred or imported.',
+          reason: 'No canonical event envelopes were supplied; no raw events were inferred or imported.',
         },
     storage_policy: 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE',
     operational_eligibility: false,
@@ -131,7 +132,7 @@ export function buildLebanonTwinWorkspace({
       'Geographic layers are reference data, not independently surveyed ground truth.',
       'Building registry identities remain source-scoped and are not deduplicated across providers.',
       'No building interiors, occupancy, live sensors, hazards, or predictions are created by this workspace.',
-      'Temporal evidence is attached only as a prevalidated read-only projection.',
+      'Temporal envelopes receive structural contract checks only; full JSON Schema validation and payload integrity verification are not performed here.',
       'No persistence, offline caching, or operational use is authorized by this composition.',
     ],
   });
