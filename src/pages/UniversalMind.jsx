@@ -36,6 +36,26 @@ export default function UniversalMind() {
   const [memoryLoading, setMemoryLoading] = useState(true);
   const [memorySaving, setMemorySaving] = useState(false);
   const [memoryError, setMemoryError] = useState('');
+  const [providerStatuses, setProviderStatuses] = useState([]);
+  const [providerStatusLoading, setProviderStatusLoading] = useState(true);
+  const [providerStatusError, setProviderStatusError] = useState('');
+
+  const loadProviderStatuses = useCallback(async () => {
+    setProviderStatusLoading(true);
+    setProviderStatusError('');
+    try {
+      const response = await base44.functions.invoke('universalMindProviderStatus', { action: 'status' });
+      setProviderStatuses(Array.isArray(response.data?.providers) ? response.data.providers : []);
+    } catch {
+      setProviderStatusError('Provider status endpoint is not installed or the app session is not authenticated.');
+    } finally {
+      setProviderStatusLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProviderStatuses();
+  }, [loadProviderStatuses]);
 
   const loadPersistentMemory = useCallback(async () => {
     setMemoryLoading(true);
@@ -145,6 +165,22 @@ export default function UniversalMind() {
 
       <div className="mx-auto grid max-w-7xl gap-4 p-3 sm:p-5 lg:grid-cols-[260px_minmax(0,1fr)_280px]">
         <aside className="space-y-3">
+          <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-slate-200"><WifiOff size={15}/> AI PROVIDER CONNECTIONS</div>
+              <button type="button" onClick={loadProviderStatuses} className="text-[10px] text-cyan-200 hover:text-white">CHECK</button>
+            </div>
+            <p className="mb-3 text-[10px] leading-4 text-slate-500">13 provider slots. Status checks only confirm server-secret presence; they do not authenticate or dispatch prompts. Credentials never appear in this browser panel.</p>
+            {providerStatusLoading ? <p className="text-[10px] text-slate-500">Checking server configuration…</p> : providerStatusError ? <p role="status" className="text-[10px] text-amber-300">{providerStatusError}</p> : <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {providerStatuses.map(provider => (
+                <div key={provider.id} className="flex items-center justify-between gap-2 rounded-md border border-white/5 bg-[#071119] px-2 py-2">
+                  <span className="truncate text-[10px] text-slate-300">{provider.name}</span>
+                  <span className={`shrink-0 text-[9px] font-mono ${provider.credentialConfigured ? 'text-amber-300' : 'text-slate-500'}`}>{provider.credentialConfigured ? 'KEY PRESENT · UNVERIFIED' : 'KEY REQUIRED'}</span>
+                </div>
+              ))}
+            </div>}
+            <p className="mt-2 text-[9px] text-amber-200/70">DISPATCH DISABLED · NO PROVIDER AUTHENTICATION PERFORMED · LIVE CONNECTIONS REQUIRE SERVER-SIDE SECRETS</p>
+          </section>
           <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
             <div className="mb-3 flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><MessageSquare size={15}/> CHANNELS</div>
             <nav className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
