@@ -26,7 +26,8 @@
     "test:native-evidence-store": "node scripts/test-native-evidence-store.mjs",
     "test:evidence-ledger": "node scripts/test-evidence-ledger.mjs",
     "test:evidence-journal-repository": "node scripts/test-evidence-journal-repository.mjs",
-    "test:physical-validation-journal": "node scripts/test-physical-validation-journal.mjs"
+    "test:physical-validation-journal": "node scripts/test-physical-validation-journal.mjs",
+    "test:offline-event-journal": "node scripts/test-offline-event-journal.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
