@@ -1,0 +1,128 @@
+import { isPolygonGeometry } from './geo.js';
+
+const UNKNOWN_BUILDING_ATTRIBUTES = Object.freeze({
+  height_m: null,
+  floor_count: null,
+  occupancy: null,
+  building_use: null,
+  roof_type: null,
+  entrance_locations: null,
+  interior_topology: null,
+  structural_system: null,
+});
+
+function stableGeometryText(value) {
+  if (Array.isArray(value)) return '[' + value.map(stableGeometryText).join(',') + ']';
+  if (value && typeof value === 'object') {
+    return '{' + Object.keys(value).sort().map((key) => JSON.stringify(key) + ':' + stableGeometryText(value[key])).join(',') + '}';
+  }
+  return JSON.stringify(value);
+}
+
+function geometryFingerprint(geometry) {
+  // Deterministic comparison token, not a cryptographic integrity digest.
+  return stableGeometryText(geometry);
+}
+
+function normalizeSourceName(value) {
+  return typeof value === 'string' ? value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-') : '';
+}
+
+function normalizeSourceId(feature) {
+  const properties = feature?.properties || {};
+  const raw = properties.source_id ?? feature?.id;
+  return raw === null || raw === undefined || String(raw).trim() === '' ? null : String(raw).trim();
+}
+
+/**
+ * Build a source-separated, in-memory registry from reference footprints.
+ * Records are never merged across providers: geometric similarity is not
+ * proof that two records represent the same real-world building.
+ */
+export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri, USA' } = {}) {
+  if (!Array.isArray(collections)) throw new TypeError('Building source collections must be an array.');
+
+  const candidates = [];
+  const quarantined = [];
+  for (const collection of collections) {
+    if (!collection) continue;
+    const metadata = collection.metadata || {};
+    const sourceName = normalizeSourceName(metadata.source || metadata.title);
+    if (!sourceName || !Array.isArray(collection.features)) {
+      quarantined.push({ reason: 'SOURCE_METADATA_OR_FEATURES_INVALID', source: sourceName || null });
+      continue;
+    }
+    for (const feature of collection.features) {
+      const sourceId = normalizeSourceId(feature);
+      const geometry = feature?.geometry;
+      if (!sourceId) {
+        quarantined.push({ reason: 'SOURCE_ID_MISSING', source: sourceName });
+        continue;
+      }
+      if (!isPolygonGeometry(geometry)) {
+        quarantined.push({ reason: 'FOOTPRINT_GEOMETRY_INVALID', source: sourceName, source_id: sourceId });
+        continue;
+      }
+      const properties = feature.properties || {};
+      const fingerprint = geometryFingerprint(geometry);
+      candidates.push({
+        registry_id: sourceName + ':' + sourceId,
+        source_id: sourceId,
+        source: metadata.source || metadata.title,
+        source_version: properties.source_version ?? properties.version ?? null,
+        source_timestamp: properties.source_timestamp ?? properties.timestamp ?? null,
+        retrieved_at: properties.retrieved_at ?? metadata.retrieved_at ?? null,
+        license: properties.license ?? metadata.license ?? null,
+        rights_state: metadata.rights_state ?? 'UNKNOWN',
+        persistence_allowed: metadata.persistence_allowed === true,
+        evidence_class: 'REFERENCE_DATA',
+        validation_state: 'UNVERIFIED',
+        geometry_version: fingerprint,
+        geometry,
+        source_attributes: { ...properties },
+        attributes: { ...UNKNOWN_BUILDING_ATTRIBUTES },
+      });
+    }
+  }
+
+  const byIdentity = new Map();
+  for (const candidate of candidates) {
+    const list = byIdentity.get(candidate.registry_id) || [];
+    list.push(candidate);
+    byIdentity.set(candidate.registry_id, list);
+  }
+
+  const records = [];
+  const duplicateIdentities = [];
+  for (const [registryId, list] of byIdentity) {
+    if (list.length !== 1) {
+      duplicateIdentities.push(registryId);
+      for (const item of list) quarantined.push({
+        reason: 'DUPLICATE_SOURCE_IDENTITY',
+        registry_id: registryId,
+        geometry_version: item.geometry_version,
+      });
+      continue;
+    }
+    records.push(list[0]);
+  }
+
+  records.sort((a, b) => a.registry_id.localeCompare(b.registry_id));
+  return Object.freeze({
+    region,
+    records: Object.freeze(records.map((record) => Object.freeze(record))),
+    quarantined: Object.freeze(quarantined.map((item) => Object.freeze(item))),
+    duplicate_identities: Object.freeze(duplicateIdentities.sort()),
+    counts: Object.freeze({
+      input_collections: collections.filter(Boolean).length,
+      accepted_records: records.length,
+      quarantined_records: quarantined.length,
+      duplicate_identities: duplicateIdentities.length,
+      geometry_validated: 0,
+      independently_validated: 0,
+    }),
+    storage_policy: 'IN_MEMORY_ONLY_NO_PERSISTENCE_OR_OFFLINE_CACHE',
+    identity_policy: 'SOURCE_SCOPED_NO_CROSS_SOURCE_MERGE',
+    warning: 'Registry entries are source records, not confirmed unique physical buildings. Geometry validity is a structural check only; source accuracy, completeness, and real-world identity remain unverified.',
+  });
+}
