@@ -5,7 +5,6 @@ import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, ClipboardList, Database, Me
 import { createMessageEnvelope, CHANNELS, MESSAGE_KINDS } from '@/lib/universalMindProtocol';
 import { PROVIDER_PROFILES } from '@/lib/universalMindProviderRegistry';
 
-const STORAGE_KEY = 'waveradar-universal-mind-journal-v1';
 const AGENTS = PROVIDER_PROFILES.map(profile => ({
   id: profile.id,
   name: profile.name,
@@ -14,17 +13,17 @@ const AGENTS = PROVIDER_PROFILES.map(profile => ({
   state: profile.id === 'openai' ? 'current-session' : profile.status,
 }));
 
-function readJournal() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-    return Array.isArray(parsed) ? parsed.filter(item => item && item.protocol === 'waveradar-universal-mind-v1') : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function UniversalMind() {
-  const [messages, setMessages] = useState(readJournal);
+  const [messages, setMessages] = useState([]);
+  const [boardLoading, setBoardLoading] = useState(true);
+  const [boardError, setBoardError] = useState('');
+  const [posting, setPosting] = useState(false);
+  const [tasks, setTasks] = useState([]);
+  const [taskLoading, setTaskLoading] = useState(true);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskObjective, setTaskObjective] = useState('');
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskError, setTaskError] = useState('');
   const [channel, setChannel] = useState('general');
   const [kind, setKind] = useState('discussion');
   const [draft, setDraft] = useState('');
@@ -44,6 +43,57 @@ export default function UniversalMind() {
   const [invokeResults, setInvokeResults] = useState([]);
   const [invokeBusy, setInvokeBusy] = useState(false);
   const [attestPublicOnly, setAttestPublicOnly] = useState(false);
+
+  const loadBoard = useCallback(async () => {
+    setBoardError('');
+    try {
+      const response = await base44.functions.invoke('universalMindBoard', { action: 'list', limit: 100 });
+      setMessages(Array.isArray(response.data?.items) ? response.data.items : []);
+    } catch {
+      setBoardError('Shared journal service is not installed or owner authorization is not configured.');
+    } finally { setBoardLoading(false); }
+  }, []);
+
+  const loadTasks = useCallback(async () => {
+    setTaskError('');
+    try {
+      const response = await base44.functions.invoke('universalMindTasks', { action: 'list', limit: 100 });
+      setTasks(Array.isArray(response.data?.items) ? response.data.items : []);
+    } catch {
+      setTaskError('Shared task service is not installed or owner authorization is not configured.');
+    } finally { setTaskLoading(false); }
+  }, []);
+
+  useEffect(() => {
+    loadBoard();
+    loadTasks();
+    const sync = window.setInterval(() => { loadBoard(); loadTasks(); }, 20000);
+    return () => window.clearInterval(sync);
+  }, [loadBoard, loadTasks]);
+
+  async function createTask(event) {
+    event.preventDefault();
+    if (!taskTitle.trim() || !taskObjective.trim() || taskSaving) return;
+    setTaskSaving(true); setTaskError('');
+    try {
+      const taskId = globalThis.crypto?.randomUUID?.() || `task-${Date.now()}`;
+      const response = await base44.functions.invoke('universalMindTasks', {
+        action: 'create',
+        task: { task_id: taskId, title: taskTitle.trim(), objective: taskObjective.trim(), priority: 'NORMAL', assigned_agent: 'unassigned', acceptance_criteria: [] },
+      });
+      if (!response.data?.item) throw new Error('TASK_PERSISTENCE_NOT_CONFIRMED');
+      setTasks(current => [response.data.item, ...current]);
+      setTaskTitle(''); setTaskObjective('');
+    } catch { setTaskError('Task could not be saved to the shared server queue.'); }
+    finally { setTaskSaving(false); }
+  }
+
+  async function updateTask(item, patch) {
+    try {
+      const response = await base44.functions.invoke('universalMindTasks', { action: 'update', id: item.id, ...patch });
+      if (response.data?.item) setTasks(current => current.map(task => task.id === item.id ? response.data.item : task));
+    } catch { setTaskError('Task update failed. Refresh the queue before retrying.'); }
+  }
 
   const loadProviderStatuses = useCallback(async () => {
     setProviderStatusLoading(true);
@@ -163,41 +213,30 @@ export default function UniversalMind() {
     }
   }
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-      setStorageAvailable(true);
-    } catch {
-      setStorageAvailable(false);
-    }
-  }, [messages]);
-
   const visibleMessages = useMemo(
-    () => messages.filter(message => message.channel === channel).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    () => messages.filter(message => message.channel === channel).sort((a, b) => String(a.created_date || a.created_at).localeCompare(String(b.created_date || b.created_at))),
     [messages, channel]
   );
 
-  function postMessage(event) {
+  async function postMessage(event) {
     event.preventDefault();
     const body = draft.trim();
-    if (!body) return;
-    const id = globalThis.crypto?.randomUUID?.() || `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    if (!body || posting) return;
+    setPosting(true); setBoardError('');
+    const id = globalThis.crypto?.randomUUID?.() || `message-${Date.now()}`;
     try {
       const message = createMessageEnvelope({
-        message_id: id,
-        actor: { actor_id: 'owner', actor_type: 'human' },
-        channel,
-        kind,
-        created_at: new Date().toISOString(),
-        body,
-        source_refs: [],
-        sensitivity: 'project',
+        message_id: id, actor: { actor_id: 'owner', actor_type: 'human' },
+        channel, kind, created_at: new Date().toISOString(), body,
+        source_refs: [], sensitivity: 'project',
       });
-      setMessages(current => [...current, message]);
+      const response = await base44.functions.invoke('universalMindBoard', { action: 'create', message });
+      if (!response.data?.item) throw new Error('BOARD_PERSISTENCE_NOT_CONFIRMED');
+      setMessages(current => [...current, response.data.item]);
       setDraft('');
-    } catch (error) {
-      console.error('[Universal Mind] message rejected by protocol', error);
-    }
+    } catch {
+      setBoardError('Message was not confirmed as saved. Your draft remains available; retry after checking the connection.');
+    } finally { setPosting(false); }
   }
 
   return (
@@ -211,7 +250,7 @@ export default function UniversalMind() {
               <h1 className="text-lg font-semibold tracking-wide sm:text-xl">UNIVERSAL MIND</h1>
             </div>
           </div>
-          <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-mono tracking-wider text-amber-200">LOCAL BOARD · PROVIDERS NOT CONNECTED</span>
+          <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-mono tracking-wider text-amber-200">OWNER-SCOPED SERVER BOARD · PROVIDERS NOT CONNECTED</span>
         </div>
       </header>
 
@@ -281,8 +320,25 @@ export default function UniversalMind() {
           </section>
           <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
             <div className="mb-2 flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><ClipboardList size={15}/> WORK QUEUE</div>
-            <p className="text-xs leading-5 text-slate-400">Task assignment and agent dispatch are not connected yet. This panel will populate from the shared task service after its authenticated API is implemented.</p>
-            <div className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-center text-[11px] text-slate-500">No live tasks loaded</div>
+            <form onSubmit={createTask} className="space-y-2">
+              <input value={taskTitle} onChange={event => setTaskTitle(event.target.value)} maxLength={180} placeholder="Task title" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
+              <textarea value={taskObjective} onChange={event => setTaskObjective(event.target.value)} maxLength={8000} rows={2} placeholder="Objective and expected outcome" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
+              <button type="submit" disabled={taskSaving || !taskTitle.trim() || !taskObjective.trim()} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] text-cyan-100 disabled:opacity-40">{taskSaving ? 'SAVING TASK…' : 'ADD TO SHARED QUEUE'}</button>
+            </form>
+            {taskError && <p role="status" className="mt-2 text-[10px] text-amber-300">{taskError}</p>}
+            <div className="mt-3 space-y-2">
+              {taskLoading ? <p className="text-[10px] text-slate-500">Loading shared tasks…</p> : tasks.length === 0 ? <p className="text-[10px] text-slate-500">No tasks in the server queue.</p> : tasks.slice(0, 12).map(task => (
+                <article key={task.id} className="rounded-md border border-white/10 bg-[#071119] p-2">
+                  <div className="flex items-start justify-between gap-2"><p className="text-[10px] font-semibold text-slate-200">{task.title}</p><span className="text-[9px] font-mono text-cyan-300">{task.status}</span></div>
+                  <p className="mt-1 text-[9px] leading-4 text-slate-400">{task.objective}</p>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {task.status === 'OPEN' && <button type="button" onClick={() => updateTask(task, { status: 'IN_PROGRESS' })} className="rounded border border-cyan-300/20 px-2 py-1 text-[9px] text-cyan-200">START</button>}
+                    {['OPEN','IN_PROGRESS','BLOCKED'].includes(task.status) && <button type="button" onClick={() => updateTask(task, { status: 'DONE' })} className="rounded border border-emerald-300/20 px-2 py-1 text-[9px] text-emerald-200">MARK DONE</button>}
+                    {task.status === 'IN_PROGRESS' && <button type="button" onClick={() => updateTask(task, { status: 'BLOCKED', blocker: 'Owner marked blocked; add detail in task notes.' })} className="rounded border border-amber-300/20 px-2 py-1 text-[9px] text-amber-200">BLOCK</button>}
+                  </div>
+                </article>
+              ))}
+            </div>
 
           <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
             <div className="mb-2 flex items-center justify-between gap-2">
@@ -321,23 +377,23 @@ export default function UniversalMind() {
         <section className="min-w-0 overflow-hidden rounded-xl border border-cyan-300/15 bg-[#09151e]">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
             <div>
-              <div className="text-[10px] font-mono tracking-[0.18em] text-slate-500">DEVICE-LOCAL PROJECT JOURNAL</div>
+              <div className="text-[10px] font-mono tracking-[0.18em] text-slate-500">OWNER-SCOPED SERVER JOURNAL · AUTO-REFRESH 20s</div>
               <h2 className="mt-1 text-sm font-semibold capitalize text-cyan-100"># {channel.replaceAll('-', ' ')}</h2>
             </div>
-            <div className="text-[10px] font-mono text-slate-500">{visibleMessages.length} LOCAL ENTRIES</div>
+            <div className="text-[10px] font-mono text-slate-500">{visibleMessages.length} SERVER ENTRIES</div>
           </div>
           <div className="flex min-h-[360px] flex-col gap-3 p-3 sm:p-4">
-            {visibleMessages.length === 0 ? (
+            {boardLoading ? <p className="m-auto text-xs text-slate-500">Loading shared journal…</p> : visibleMessages.length === 0 ? (
               <div className="m-auto max-w-sm py-12 text-center">
                 <MessageSquare className="mx-auto mb-3 text-slate-600" size={30}/>
                 <p className="text-sm text-slate-300">No messages in this channel yet.</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">Messages posted here are saved locally in this browser on this device. They are not yet shared with other AI providers or other devices.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Messages are stored in the owner-private server workspace and can sync across authenticated devices. AI providers do not receive these messages.</p>
               </div>
             ) : visibleMessages.map(message => (
               <article key={message.message_id} className="rounded-lg border border-white/10 bg-[#0d202b] p-3">
                 <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs font-semibold text-cyan-100"><span className="rounded bg-cyan-300/10 p-1"><Bot size={13}/></span>Owner</div>
-                  <time className="text-[10px] font-mono text-slate-500">{new Date(message.created_at).toLocaleString()}</time>
+                  <time className="text-[10px] font-mono text-slate-500">{new Date(message.created_date || message.created_at).toLocaleString()}</time>
                 </div>
                 <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">{message.body}</p>
                 <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-mono uppercase tracking-wider text-slate-500"><span>{message.kind.replaceAll('_', ' ')}</span><span>·</span><span>{message.sensitivity}</span></div>
@@ -355,7 +411,7 @@ export default function UniversalMind() {
             <div className="flex items-end gap-2">
               <label className="sr-only" htmlFor="um-message">Write a message</label>
               <textarea id="um-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={20000} rows={3} placeholder="Add a project message, task, review request, or handoff…" className="min-h-[76px] flex-1 resize-y rounded-lg border border-white/10 bg-[#071119] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/40"/>
-              <button type="submit" disabled={!draft.trim()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"><Send size={14}/><span className="hidden sm:inline">POST</span></button>
+              <button type="submit" disabled={!draft.trim() || posting} className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"><Send size={14}/><span className="hidden sm:inline">{posting ? 'SAVING…' : 'POST'}</span></button>
             </div>
             {!storageAvailable && <p className="mt-2 text-xs text-amber-300">Browser storage is unavailable or full. New entries may not persist after leaving this page.</p>}
           </form>
@@ -388,8 +444,8 @@ export default function UniversalMind() {
           </section>
           <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
             <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><Database size={15}/> STORAGE STATUS</div>
-            <p className="mt-2 text-xs text-slate-400">{storageAvailable ? 'Browser-local discussion journal available on this device.' : 'Browser storage unavailable.'}</p>
-            <p className="mt-1 text-[10px] leading-4 text-amber-200/80">DISCUSSION BOARD IS LOCAL; SERVER MEMORY IS OWNER-PRIVATE; NO PROVIDER DISPATCH; NOT FOR INCIDENT-CRITICAL DATA</p>
+            <p className="mt-2 text-xs text-slate-400">Server-backed owner-private journal and task queue. Sync refreshes every 20 seconds.</p>
+            <p className="mt-1 text-[10px] leading-4 text-amber-200/80">OWNER-ONLY · NO PROVIDER DISPATCH · NOT FOR INCIDENT-CRITICAL DATA</p>
           </section>
         </aside>
       </div>
