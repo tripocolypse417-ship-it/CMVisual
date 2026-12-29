@@ -183,6 +183,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     }
     JSObject result = new JSObject();
     result.put("incidents", incidents);
+    result.put("metadataIntegrity", "UNVERIFIED_UNTIL_EVENT_READ");
     result.put("storage", "ANDROID_APP_PRIVATE_SQLITE");
     call.resolve(result);
   }
