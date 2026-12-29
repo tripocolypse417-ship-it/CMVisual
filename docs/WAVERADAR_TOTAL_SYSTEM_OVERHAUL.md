@@ -230,3 +230,22 @@ The overhaul is complete only when:
 ## 11. Current execution boundary
 
 This document establishes the total-system target and sequencing. It does not modify production code, merge any existing PR, deploy services, change provider credentials, alter user data, submit applications, contact partners, purchase equipment, or certify readiness. Those actions remain separately gated. Engineering work can proceed in isolated branches and draft PRs, with tests and evidence attached for owner review.
+
+
+## 12. Lebanon data rights and acquisition gate (2026-12-29)
+
+The Lebanon ArcGIS adapter currently marks retrieved City GIS layers `rights_state: UNRESOLVED` and `persistence_allowed: false`. Preserve that fail-closed behavior. Endpoint accessibility is not a reuse license and must not enable persistence, offline caching, derivative publication, or commercial use by implication.
+
+### Legal/source findings to route for review
+
+- Missouri RSMo § 67.1850 says community GIS information is generally public unless properly closed, but does not require disclosure in machine-readable form absent a license agreement and contemplates GIS licensing. This establishes a possible records/licensing route, not automatic permission to reuse each layer: https://www.revisor.mo.gov/main/OneSection.aspx?section=67.1850
+- City of Lebanon Council Bill 6097 (2021) records a web-mapping software agreement involving GISinc and ArcGIS Online/Pro. It does not establish rights for every current service, dataset, or feature layer: https://www.lebanonmissouri.org/DocumentCenter/View/35160/Council-Bill-No-6097--Agreement-Web-Mapping-Software-Geographic-Information-Services-Inc
+- OpenStreetMap data is licensed under ODbL, with attribution and share-alike obligations; public tile/API services have separate usage policies. Do not treat OSM data rights as unlimited rights to use the public tile service as a production backend: https://www.openstreetmap.org/copyright and https://osmfoundation.org/wiki/Licence_and_Legal_FAQ
+
+### Mandatory per-layer rights register
+
+For boundary, parcels, buildings, addresses, roads, hydrants, utilities, terrain/LiDAR, and critical facilities, record publisher, service/item/layer ID, source URL, retrieval method, terms/license URL, attribution, update cadence, privacy classification, and explicit permissions for persistent storage, offline caching, derivatives, redistribution, and commercial use.
+
+Use per-layer states: `APPROVED`, `APPROVED_WITH_CONDITIONS`, `PUBLIC_VIEW_ONLY`, `LICENSE_REQUIRED`, `RESTRICTED`, or `UNKNOWN`. Only explicit, reviewed permissions may set `persistence_allowed=true`. Automated tests must prevent unresolved/restricted data from entering persistent or offline packages.
+
+Tracking issue: https://github.com/tripocolypse417-ship-it/CMVisual/issues/170. Any request to the City must remain a draft until owner approval. No external contact, paid agreement, purchase, or legal conclusion is authorized by this engineering baseline.
