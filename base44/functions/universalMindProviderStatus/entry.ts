@@ -16,34 +16,43 @@ const PROVIDERS = Object.freeze([
   { id: 'moonshot', name: 'Moonshot Kimi', secret: 'MOONSHOT_API_KEY', mode: 'hosted_api' },
 ]);
 
+function ownerAllowed(user) {
+  const ownerId = Deno.env.get('UNIVERSAL_MIND_OWNER_USER_ID');
+  return Boolean(ownerId && user?.id && user.id === ownerId);
+}
+
 export default async function(req) {
   try {
+    if (req.method !== 'GET') return Response.json({ error: 'Method not allowed' }, { status: 405 });
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch(error => error.status === 401 ? null : Promise.reject(error));
+    const user = await base44.auth.me().catch(error => error?.status === 401 ? null : Promise.reject(error));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    if (req.method !== 'GET' && req.method !== 'POST') {
-      return Response.json({ error: 'Method not allowed' }, { status: 405 });
-    }
+    if (!ownerAllowed(user)) return Response.json({ error: 'Owner authorization required' }, { status: 403 });
 
-    // Report only whether a server secret exists. Never return secret values,
-    // lengths, prefixes, hashes, or environment contents to the browser.
-    const providers = PROVIDERS.map(provider => ({
-      id: provider.id,
-      name: provider.name,
-      mode: provider.mode,
-      credentialConfigured: Boolean(provider.secret && Deno.env.get(provider.secret)),
-      connectionStatus: provider.mode === 'local_runtime' ? 'LOCAL_RUNTIME_REQUIRED' : (Deno.env.get(provider.secret) ? 'CREDENTIAL_PRESENT_NOT_VERIFIED' : 'CREDENTIAL_REQUIRED'),
-      liveHealth: 'NOT_TESTED',
-      dispatchEnabled: false,
-    }));
+    const providers = PROVIDERS.map(provider => {
+      const credentialConfigured = Boolean(provider.secret && Deno.env.get(provider.secret));
+      return {
+        id: provider.id,
+        name: provider.name,
+        mode: provider.mode,
+        credentialConfigured,
+        connectionStatus: provider.mode === 'local_runtime'
+          ? 'LOCAL_RUNTIME_REQUIRED'
+          : credentialConfigured ? 'CREDENTIAL_PRESENT_NOT_VERIFIED' : 'CREDENTIAL_REQUIRED',
+        liveHealth: 'NOT_TESTED',
+        dispatchEnabled: false,
+      };
+    });
+    const dispatchEnabled = Deno.env.get('UNIVERSAL_MIND_DISPATCH_ENABLED') === 'true';
     return Response.json({
       protocol: 'waveradar-provider-connection-v1',
       providers,
       providerCount: providers.length,
       authenticatedOwner: true,
-      dispatchEnabled: false,
-      note: 'Credential presence is not proof of a working connection. No provider request or user-data egress is performed by this status endpoint.',
-    });
+      dispatchEnabled,
+      auditRequired: true,
+      note: 'Credential presence is not proof of a working connection. Provider dispatch remains gated by the explicit server switch, owner authorization, and a writable audit ledger. No provider request is made by this status endpoint.',
+    }, { headers: { 'cache-control': 'no-store' } });
   } catch {
     return Response.json({ error: 'Provider status unavailable' }, { status: 500 });
   }
