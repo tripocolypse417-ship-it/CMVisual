@@ -54,7 +54,7 @@ export function evaluateRoutingPolicy(task, adapters = []) {
       if (task.dataClass === 'public' && task.egressPolicy !== 'public_only') {
         rejected.push({ adapterId, reason: 'PUBLIC_EGRESS_POLICY_REQUIRED' }); continue;
       }
-      if (task.dataClass === 'project' && task.egressPolicy !== 'approved_project') {
+      if (task.dataClass === 'project' && (task.egressPolicy !== 'approved_project' || !text(task.egressApprovalRef))) {
         rejected.push({ adapterId, reason: 'PROJECT_EGRESS_APPROVAL_REQUIRED' }); continue;
       }
     }
