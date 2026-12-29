@@ -30,6 +30,8 @@ jobs:
 
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
+      - name: Test Lebanon GNSS spatial evidence boundaries
+        run: npm run test:lebanon-spatial-evidence
       - name: Test native encrypted evidence store client
         run: npm run test:native-evidence-store
       - name: Test append-only evidence ledger
