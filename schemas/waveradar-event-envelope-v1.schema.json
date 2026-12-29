@@ -345,7 +345,8 @@
             "OPERATIONAL_TELEMETRY",
             "DIAGNOSTIC",
             "RESEARCH",
-            "EPHEMERAL"
+            "EPHEMERAL",
+            "UNKNOWN"
           ]
         },
         "redaction_applied": {
