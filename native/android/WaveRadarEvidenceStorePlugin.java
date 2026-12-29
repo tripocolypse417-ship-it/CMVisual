@@ -13,8 +13,14 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import org.json.JSONArray;
 import org.json.JSONObject;
 import java.security.KeyStore;
+import java.security.MessageDigest;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -30,6 +36,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
   private EvidenceDb database;
   private static final int MAX_BATCH = 500;
   private static final int MAX_EVENT_BYTES = 65536;
+  private static final int MAX_SNAPSHOT_BYTES = 20 * 1024 * 1024;
   private static final int MAX_PAGE = 500;
   private static final String KEY_ALIAS = "waveradar_evidence_payload_v1";
   private static final String ENCRYPTED_PREFIX = "wrenc:v1:";
@@ -192,6 +199,153 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
   }
 
   @PluginMethod
+  public void storeTwinSnapshot(PluginCall call) {
+    JSONObject snapshot = call.getObject("snapshot");
+    String validationError = validateSnapshotForPersistence(snapshot);
+    if (validationError != null) {
+      call.reject("SNAPSHOT_PERSISTENCE_BLOCKED: " + validationError);
+      return;
+    }
+    String snapshotJson = snapshot.toString();
+    if (snapshotJson.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_SNAPSHOT_BYTES) {
+      call.reject("SNAPSHOT_TOO_LARGE");
+      return;
+    }
+    final String hash;
+    final String encrypted;
+    try {
+      hash = sha256(snapshotJson);
+      encrypted = encryptPayload(getContext(), snapshotJson);
+    } catch (Exception error) {
+      call.reject("SNAPSHOT_ENCRYPTION_FAILED", error);
+      return;
+    }
+
+    SQLiteDatabase db = database.getWritableDatabase();
+    Cursor existing = db.query("twin_snapshots",
+      new String[]{"snapshot_id", "region_id", "captured_at", "feature_count", "source_count", "snapshot_hash", "snapshot_json"},
+      "snapshot_id = ?", new String[]{snapshot.optString("snapshot_id")}, null, null, null, "1");
+    try {
+      if (existing.moveToFirst()) {
+        String prior;
+        try {
+          prior = decryptPayload(getContext(), existing.getString(6));
+        } catch (Exception error) {
+          call.reject("SNAPSHOT_DECRYPTION_FAILED", error);
+          return;
+        }
+        boolean metadataValid = metadataMatchesSnapshot(snapshot, prior, existing, 0, 1, 2, 3, 4, 5);
+        if (snapshotJson.equals(prior) && metadataValid) {
+          JSObject result = new JSObject();
+          result.put("available", true);
+          result.put("inserted", 0);
+          result.put("duplicate", true);
+          result.put("snapshotId", snapshot.optString("snapshot_id"));
+          call.resolve(result);
+        } else {
+          call.reject("SNAPSHOT_ID_COLLISION_OR_METADATA_MISMATCH");
+        }
+        return;
+      }
+    } finally {
+      existing.close();
+    }
+
+    android.content.ContentValues values = new android.content.ContentValues();
+    values.put("snapshot_id", snapshot.optString("snapshot_id"));
+    values.put("region_id", snapshot.optString("region_id"));
+    values.put("captured_at", snapshot.optString("captured_at"));
+    values.put("feature_count", snapshot.optInt("feature_count"));
+    values.put("source_count", snapshot.optJSONArray("source_manifest").length());
+    values.put("snapshot_hash", hash);
+    values.put("snapshot_json", encrypted);
+    values.put("created_at", System.currentTimeMillis());
+    try {
+      db.insertOrThrow("twin_snapshots", null, values);
+      JSObject result = new JSObject();
+      result.put("available", true);
+      result.put("inserted", 1);
+      result.put("duplicate", false);
+      result.put("snapshotId", snapshot.optString("snapshot_id"));
+      call.resolve(result);
+    } catch (Exception error) {
+      call.reject("SNAPSHOT_WRITE_FAILED", error);
+    }
+  }
+
+  @PluginMethod
+  public void readTwinSnapshot(PluginCall call) {
+    String snapshotId = call.getString("snapshotId", "");
+    if (snapshotId.trim().isEmpty()) {
+      call.reject("snapshotId is required");
+      return;
+    }
+    SQLiteDatabase db = database.getReadableDatabase();
+    Cursor cursor = db.query("twin_snapshots",
+      new String[]{"snapshot_id", "region_id", "captured_at", "feature_count", "source_count", "snapshot_hash", "snapshot_json"},
+      "snapshot_id = ?", new String[]{snapshotId}, null, null, null, "1");
+    try {
+      JSObject result = new JSObject();
+      result.put("available", true);
+      if (!cursor.moveToFirst()) {
+        result.put("found", false);
+        call.resolve(result);
+        return;
+      }
+      String plaintext = decryptPayload(getContext(), cursor.getString(6));
+      JSONObject snapshot = new JSONObject(plaintext);
+      if (!metadataMatchesSnapshot(snapshot, plaintext, cursor, 0, 1, 2, 3, 4, 5)) {
+        call.reject("SNAPSHOT_METADATA_MISMATCH");
+        return;
+      }
+      result.put("found", true);
+      result.put("metadataIntegrity", "MATCHED_TO_ENCRYPTED_SNAPSHOT");
+      result.put("snapshot", new JSObject(snapshot));
+      call.resolve(result);
+    } catch (Exception error) {
+      call.reject("SNAPSHOT_READ_FAILED", error);
+    } finally {
+      cursor.close();
+    }
+  }
+
+  @PluginMethod
+  public void listTwinSnapshots(PluginCall call) {
+    String regionId = call.getString("regionId", "lebanon-mo-us");
+    int limit = call.getInt("limit", 20);
+    if (regionId == null || regionId.trim().isEmpty() || limit < 1 || limit > 50) {
+      call.reject("regionId and limit 1..50 are required");
+      return;
+    }
+    SQLiteDatabase db = database.getReadableDatabase();
+    Cursor cursor = db.query("twin_snapshots",
+      new String[]{"snapshot_id", "region_id", "captured_at", "feature_count", "source_count", "created_at"},
+      "region_id = ?", new String[]{regionId}, null, null, "captured_at DESC, created_at DESC", String.valueOf(limit));
+    try {
+      JSArray snapshots = new JSArray();
+      while (cursor.moveToNext()) {
+        JSObject item = new JSObject();
+        item.put("snapshotId", cursor.getString(0));
+        item.put("regionId", cursor.getString(1));
+        item.put("capturedAt", cursor.getString(2));
+        item.put("featureCount", cursor.getInt(3));
+        item.put("sourceCount", cursor.getInt(4));
+        item.put("createdAt", cursor.getLong(5));
+        item.put("metadataIntegrity", "UNVERIFIED_UNTIL_READ");
+        snapshots.put(item);
+      }
+      JSObject result = new JSObject();
+      result.put("available", true);
+      result.put("snapshots", snapshots);
+      call.resolve(result);
+    } catch (Exception error) {
+      call.reject("SNAPSHOT_LIST_FAILED", error);
+    } finally {
+      cursor.close();
+    }
+  }
+
+  @PluginMethod
   public void getStatus(PluginCall call) {
     SQLiteDatabase db = database.getReadableDatabase();
     Cursor cursor = db.rawQuery("SELECT COUNT(*), COALESCE(MAX(row_id), 0) FROM evidence_events", null);
@@ -207,6 +361,10 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       try { plaintext.moveToFirst(); payloadEncrypted = plaintext.getLong(0) == 0L; } finally { plaintext.close(); }
       result.put("payloadEncryptedAtRest", payloadEncrypted);
       result.put("metadataEncryptedAtRest", false);
+      Cursor snapshots = db.rawQuery("SELECT COUNT(*) FROM twin_snapshots", null);
+      try { snapshots.moveToFirst(); result.put("snapshotCount", snapshots.getLong(0)); } finally { snapshots.close(); }
+      result.put("indexMetadataVerification", "CHECKED_AGAINST_ENCRYPTED_PAYLOAD_ON_READ");
+      result.put("rowOrderIntegrity", "NOT_HASH_CHAINED");
       result.put("keyStorage", "ANDROID_KEYSTORE");
       result.put("networkTransfer", false);
       call.resolve(result);
@@ -231,6 +389,114 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       .build();
     generator.init(spec);
     return generator.generateKey();
+  }
+
+  private static boolean metadataMatchesSnapshot(
+    JSONObject snapshot, String plaintext, Cursor cursor,
+    int idColumn, int regionColumn, int capturedColumn, int featureColumn,
+    int sourceColumn, int hashColumn
+  ) throws Exception {
+    JSONArray manifest = snapshot.optJSONArray("source_manifest");
+    return snapshot.optString("snapshot_id", "").equals(cursor.getString(idColumn))
+      && snapshot.optString("region_id", "").equals(cursor.getString(regionColumn))
+      && snapshot.optString("captured_at", "").equals(cursor.getString(capturedColumn))
+      && snapshot.optInt("feature_count", -1) == cursor.getInt(featureColumn)
+      && manifest != null && manifest.length() == cursor.getInt(sourceColumn)
+      && sha256(plaintext).equals(cursor.getString(hashColumn));
+  }
+
+  private static String sha256(String value) throws Exception {
+    byte[] digest = MessageDigest.getInstance("SHA-256")
+      .digest(value.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    StringBuilder hex = new StringBuilder();
+    for (byte item : digest) hex.append(String.format(Locale.US, "%02x", item & 0xff));
+    return hex.toString();
+  }
+
+  private static Long parseUtcTimestamp(String value) {
+    if (value == null || !value.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$")) return null;
+    SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US);
+    format.setLenient(false);
+    format.setTimeZone(TimeZone.getTimeZone("UTC"));
+    try {
+      Date parsed = format.parse(value);
+      return parsed == null ? null : parsed.getTime();
+    } catch (Exception ignored) {
+      return null;
+    }
+  }
+
+  private static boolean containsString(JSONArray values, String target) {
+    if (values == null) return false;
+    for (int i = 0; i < values.length(); i++) {
+      if (target.equals(values.optString(i))) return true;
+    }
+    return false;
+  }
+
+  private static String validateRightsMetadata(JSONObject metadata, long now) {
+    if (metadata == null) return "SOURCE_RIGHTS_METADATA_MISSING";
+    String state = metadata.optString("rights_state", "");
+    if (!"APPROVED".equals(state) && !"APPROVED_WITH_CONDITIONS".equals(state)) return "SOURCE_RIGHTS_NOT_APPROVED";
+    if (!metadata.optBoolean("persistence_allowed", false)
+      || !metadata.optBoolean("offline_cache_allowed", false)
+      || !metadata.optBoolean("offline_cache_authorized", false)
+      || !"persistence".equals(metadata.optString("authorized_use", ""))
+      || !containsString(metadata.optJSONArray("authorized_uses"), "persistence")
+      || !containsString(metadata.optJSONArray("authorized_uses"), "offline")) return "SOURCE_USE_PERMISSION_MISSING";
+    if (metadata.optString("license", "").trim().isEmpty()
+      || !metadata.optString("source_id", "").trim().isEmpty() == false
+      || !metadata.optString("source_url", "").startsWith("https://")
+      || !metadata.optString("terms_url", "").startsWith("https://")
+      || metadata.optString("rights_review_reference", "").trim().isEmpty()) return "SOURCE_REVIEW_EVIDENCE_INCOMPLETE";
+    Long reviewedAt = parseUtcTimestamp(metadata.optString("rights_reviewed_at", null));
+    if (reviewedAt == null || reviewedAt > now) return "SOURCE_REVIEW_TIMESTAMP_INVALID";
+    if (!metadata.isNull("rights_expiry")) {
+      Long expiry = parseUtcTimestamp(metadata.optString("rights_expiry", null));
+      if (expiry == null || expiry <= now) return "SOURCE_RIGHTS_EXPIRED";
+    }
+    if ("APPROVED_WITH_CONDITIONS".equals(state)) {
+      if (!metadata.optBoolean("conditions_satisfied", false)) return "SOURCE_CONDITIONS_UNSATISFIED";
+      Long conditionsAt = parseUtcTimestamp(metadata.optString("conditions_reviewed_at", null));
+      if (conditionsAt == null || conditionsAt > now) return "SOURCE_CONDITIONS_REVIEW_INVALID";
+    }
+    return null;
+  }
+
+  private static String validateSnapshotForPersistence(JSONObject snapshot) {
+    if (snapshot == null || !"waveradar-lebanon-twin-snapshot-v1".equals(snapshot.optString("schema_version", ""))) return "SNAPSHOT_SCHEMA_INVALID";
+    if (!"lebanon-mo-us".equals(snapshot.optString("region_id", ""))) return "SNAPSHOT_REGION_INVALID";
+    if (snapshot.optString("snapshot_id", "").trim().isEmpty()) return "SNAPSHOT_ID_REQUIRED";
+    if (parseUtcTimestamp(snapshot.optString("captured_at", null)) == null) return "SNAPSHOT_CAPTURE_TIME_INVALID";
+    if (!"EPSG:4326".equals(snapshot.optString("coordinate_reference_system", ""))) return "SNAPSHOT_CRS_INVALID";
+    if (!snapshot.optBoolean("persistence_allowed", false) || !snapshot.optBoolean("offline_cache_allowed", false)) return "SNAPSHOT_USE_NOT_AUTHORIZED";
+    if (!"NOT_ASSESSED".equals(snapshot.optString("quality_status", "")) || snapshot.optBoolean("operational_eligibility", true)) return "SNAPSHOT_QUALITY_OR_OPERATIONAL_FLAG_INVALID";
+    if (!"ENCRYPTED_ANDROID_SQLITE_APP_PRIVATE".equals(snapshot.optString("storage_policy", ""))) return "SNAPSHOT_STORAGE_POLICY_INVALID";
+    JSONArray layers = snapshot.optJSONArray("authorized_layers");
+    JSONArray manifest = snapshot.optJSONArray("source_manifest");
+    JSONArray blocked = snapshot.optJSONArray("blocked_layers");
+    if (layers == null || layers.length() == 0 || manifest == null || manifest.length() != layers.length() || blocked == null) return "SNAPSHOT_LAYER_MANIFEST_INVALID";
+    long count = 0;
+    long now = System.currentTimeMillis();
+    java.util.HashSet<String> layerKeys = new java.util.HashSet<>();
+    for (int i = 0; i < layers.length(); i++) {
+      JSONObject layer = layers.optJSONObject(i);
+      JSONObject metadata = layer == null ? null : layer.optJSONObject("metadata");
+      JSONArray features = layer == null ? null : layer.optJSONArray("features");
+      JSONObject manifestEntry = manifest.optJSONObject(i);
+      if (layer == null || metadata == null || features == null || features.length() == 0 || manifestEntry == null) return "SNAPSHOT_LAYER_INVALID";
+      String layerKey = layer.optString("layer_key", "");
+      if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
+      String rightsError = validateRightsMetadata(metadata, now);
+      if (rightsError != null) return rightsError;
+      if (!metadata.optString("source_id", "").equals(manifestEntry.optString("source_id", ""))
+        || !metadata.optString("source_url", "").equals(manifestEntry.optString("source_url", ""))
+        || !metadata.optString("terms_url", "").equals(manifestEntry.optString("terms_url", ""))
+        || !metadata.optString("rights_reviewed_at", "").equals(manifestEntry.optString("rights_reviewed_at", ""))) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
+      count += features.length();
+    }
+    if (snapshot.optInt("feature_count", -1) != count) return "SNAPSHOT_FEATURE_COUNT_MISMATCH";
+    return null;
   }
 
   private static boolean validOptionalLong(JSONObject event, String key) {
@@ -294,8 +560,20 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
   private static final class EvidenceDb extends SQLiteOpenHelper {
     private final Context appContext;
     EvidenceDb(Context context) {
-      super(context, "waveradar_evidence.db", null, 2);
+      super(context, "waveradar_evidence.db", null, 3);
       this.appContext = context.getApplicationContext();
+    }
+    private void createSnapshotTable(SQLiteDatabase db) {
+      db.execSQL("CREATE TABLE IF NOT EXISTS twin_snapshots (" +
+        "snapshot_id TEXT PRIMARY KEY," +
+        "region_id TEXT NOT NULL," +
+        "captured_at TEXT NOT NULL," +
+        "feature_count INTEGER NOT NULL," +
+        "source_count INTEGER NOT NULL," +
+        "snapshot_hash TEXT NOT NULL," +
+        "snapshot_json TEXT NOT NULL," +
+        "created_at INTEGER NOT NULL)");
+      db.execSQL("CREATE INDEX IF NOT EXISTS twin_snapshot_region_time ON twin_snapshots(region_id, captured_at)");
     }
     @Override public void onCreate(SQLiteDatabase db) {
       db.execSQL("CREATE TABLE evidence_events (" +
@@ -307,6 +585,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
         "clock_domain TEXT," +
         "event_json TEXT NOT NULL)");
       db.execSQL("CREATE INDEX evidence_incident_sequence ON evidence_events(incident_id, row_id)");
+      createSnapshotTable(db);
     }
     @Override public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
       // Additive migration: encrypt existing plaintext payloads in place; never drop evidence.
@@ -329,6 +608,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           cursor.close();
         }
       }
+      if (oldVersion < 3) createSnapshotTable(db);
     }
   }
 }
