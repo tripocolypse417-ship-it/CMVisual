@@ -409,7 +409,7 @@ export default function PhysicalValidation() {
             headingSamples,
             motionSamples,
             cameraState,
-            groundTruthMarkers: marks.length,
+            operatorMarkers: marks.length,
             knownPointCheckCount: knownPointChecks.length,
           })),
           limitations_json: JSON.stringify([
@@ -556,6 +556,7 @@ export default function PhysicalValidation() {
       },
       samples: data.current,
       groundTruthMarkers: marks,
+      groundTruthMarkerStatus: 'OPERATOR_DECLARED_NOT_INDEPENDENTLY_VERIFIED',
       knownPointChecks,
       locationCaptureIncluded: includeLocation,
       exportSecurity: 'PLAINTEXT_JSON_EXPORT; precise GNSS coordinates are included only if opt-in location capture was enabled. Store securely.',
