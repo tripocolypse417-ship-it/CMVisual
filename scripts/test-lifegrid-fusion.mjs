@@ -14,6 +14,7 @@ assert.equal(assessFusionEvidence(base, { now }).accepted, true);
 assert.equal(assessFusionEvidence({ ...base, observedAt: now - 60000 }, { now }).reasons.includes('STALE_EVIDENCE'), true);
 assert.equal(assessFusionEvidence({ ...base, likelihoodRatio: null }, { now }).accepted, false);
 assert.equal(assessFusionEvidence({ ...base, integrityState: 'UNASSESSED' }, { now }).accepted, false);
+assert.equal(assessFusionEvidence({ ...base, direction: 'REFUTE', likelihoodRatio: 4 }, { now }).reasons.includes('DIRECTION_LIKELIHOOD_RATIO_MISMATCH'), true);
 assert.equal(assessFusionEvidence({ ...base, evidenceClass: 'SIMULATED' }, { now }).accepted, false);
 
 const single = fuseHypothesisEvidence([base], { hypothesisId: base.hypothesisId, priorProbability: 0.1, now });
@@ -31,7 +32,7 @@ assert.equal(twoCorrelated.independentCorrelationGroups, 1);
 const independent = { ...base, evidenceId: 'e3', sourceId: 'uwb-2', correlationGroup: 'uwb-anchor-network', likelihoodRatio: 3 };
 const corroborated = fuseHypothesisEvidence([base, independent], { hypothesisId: base.hypothesisId, priorProbability: 0.1, now });
 assert.ok(corroborated.probability > one.probability);
-const refuting = { ...base, evidenceId: 'e4', sourceId: 'gas-1', correlationGroup: 'gas-network', direction: 'REFUTE', likelihoodRatio: 5 };
+const refuting = { ...base, evidenceId: 'e4', sourceId: 'gas-1', correlationGroup: 'gas-network', direction: 'REFUTE', likelihoodRatio: 0.2 };
 const conflicted = fuseHypothesisEvidence([base, refuting], { hypothesisId: base.hypothesisId, priorProbability: 0.1, now });
 assert.equal(conflicted.status, 'CONFLICTING_EVIDENCE');
 
