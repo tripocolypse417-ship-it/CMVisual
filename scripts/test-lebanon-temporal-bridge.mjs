@@ -115,6 +115,18 @@ const otherRegion = structuredClone(base);
 otherRegion.payload.data.twin_region_id = 'other-region';
 assert.equal(buildLebanonTemporalEvidenceProjection([otherRegion]).events[0].region_scope, 'OTHER_REGION');
 
+const undefinedSchemaValue = structuredClone(base);
+undefinedSchemaValue.timing.observed_at = undefined;
+assert.equal(buildLebanonTemporalEvidenceProjection([undefinedSchemaValue]).rejected[0].reason, 'EVENT_NOT_JSON_SAFE');
+
+const remoteClockTimestamp = structuredClone(base);
+remoteClockTimestamp.timing.observed_clock_domain = 'REMOTE_CLOCK';
+remoteClockTimestamp.timing.observed_at = '2026-12-29T11:59:00.123456789123Z';
+const remoteProjection = buildLebanonTemporalEvidenceProjection([remoteClockTimestamp]);
+assert.equal(remoteProjection.event_count, 1);
+assert.equal(remoteProjection.events[0].observed_at, '2026-12-29T11:59:00.123456789123Z');
+assert.equal(remoteProjection.events[0].timeline_at, null);
+
 const noFakeTimeline = structuredClone(base);
 noFakeTimeline.timing.observed_clock_domain = 'DEVICE_MONOTONIC';
 noFakeTimeline.timing.observed_at = null;
