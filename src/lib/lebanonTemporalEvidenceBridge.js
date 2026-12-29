@@ -230,6 +230,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
     return {
       event_id: event.eventId,
       event_type: event.eventType,
+      event_kind: event.payload?.event_kind ?? null,
       incident_id: event.incidentId,
       source_id: event.sourceId ?? null,
       sequence: event.sequence ?? null,
