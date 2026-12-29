@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { adaptOfflineJournalObservations, buildLebanonTemporalEvidenceProjection } from '../src/lib/lebanonTemporalEvidenceBridge.js';
+import { buildLebanonTemporalEvidenceProjection } from '../src/lib/lebanonTemporalEvidenceBridge.js';
 
 const base = {
   schema_version: '1.0.0',
@@ -15,37 +15,12 @@ const base = {
   quality: null,
 };
 
-const adaptedJournal = adaptOfflineJournalObservations([{
-  id: '123e4567-e89b-42d3-a456-426614174001',
-  incidentId: 'incident-17',
-  source: 'android-device-1',
-  evidenceClass: 'measured',
-  calibrationVersion: 'cal-0',
-  coordinateFrame: 'device',
-  uncertainty: { position_m: 3 },
-  payload: { temperature_c: 22 },
-  timestamp: '2026-12-29T12:00:00.000Z',
-}]);
-assert.equal(adaptedJournal.rejected.length, 0);
-assert.equal(adaptedJournal.envelopes.length, 1);
-assert.equal(adaptedJournal.envelopes[0].timing.observed_at, null);
-assert.equal(adaptedJournal.envelopes[0].timing.observed_clock_domain, 'UNKNOWN');
-assert.equal(adaptedJournal.envelopes[0].payload.data.twin_region_id, undefined);
-assert.equal(adaptedJournal.envelopes[0].evidence.retention_class, 'UNKNOWN');
-assert.equal(buildLebanonTemporalEvidenceProjection(adaptedJournal.envelopes).event_count, 1);
-const adaptedProjection = buildLebanonTemporalEvidenceProjection(adaptedJournal.envelopes);
-assert.equal(adaptedProjection.unassigned_event_count, 1);
-assert.equal(adaptedProjection.events[0].timeline_at, null);
-
-const invalidJournal = adaptOfflineJournalObservations([{
-  id: 'not-a-uuid',
-  incidentId: 'incident-17',
-  source: 'android-device-1',
-  evidenceClass: 'measured',
-  timestamp: '2026-12-29T12:00:00.000Z',
-}]);
-assert.equal(invalidJournal.envelopes.length, 0);
-assert.equal(invalidJournal.rejected[0].reason, 'JOURNAL_RECORD_ID_INVALID');
+const sessionScoped = structuredClone(base);
+sessionScoped.session_id = 'session-2026-12-29';
+assert.equal(buildLebanonTemporalEvidenceProjection([sessionScoped]).event_count, 1);
+const invalidSession = structuredClone(base);
+invalidSession.session_id = 42;
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidSession]).rejected[0].reason, 'SESSION_ID_INVALID');
 
 const accepted = buildLebanonTemporalEvidenceProjection([base]);
 assert.equal(accepted.event_count, 1);
