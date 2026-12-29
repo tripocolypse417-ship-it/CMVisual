@@ -431,7 +431,7 @@ export default function LebanonDigitalTwin() {
               <label className="block text-[9px] font-mono text-slate-400">LOCAL INCIDENT / CAPTURE SESSION
                 <select value={selectedEvidenceIncident} onChange={event => setSelectedEvidenceIncident(event.target.value)} className="mt-1 w-full rounded border border-white/15 bg-slate-950 px-2 py-2 text-[10px] text-white">
                   <option value="">No incident selected</option>
-                  {evidenceIncidents.map(item => <option key={item.incidentId} value={item.incidentId}>{item.incidentId} · {item.eventCount} events</option>)}
+                  {evidenceIncidents.map(item => <option key={item.incidentId} value={item.incidentId}>{item.incidentId} · {item.eventCount} indexed events</option>)}
                 </select>
               </label>
             </div>
@@ -445,7 +445,7 @@ export default function LebanonDigitalTwin() {
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{declaredOutsideBoundaryEvents ?? '—'}</div><div className="text-slate-500">DECLARED OUTSIDE BOUNDARY</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{lowAccuracyGnssEvents}</div><div className="text-slate-500">GNSS ACCURACY OVER 1 KM</div></div>
             </div>
-            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Loaded event payloads are decrypted and their plaintext index fields are checked against the authenticated payload. Source integrity labels remain unchanged; row order is not hash-chained. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Incident-list counts are plaintext index metadata and remain unverified until selected; loaded event payloads are decrypted and their index fields are checked against the authenticated payload. Source integrity labels remain unchanged; row order is not hash-chained. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
             <div className="mt-2 max-h-28 space-y-1 overflow-auto">
               {(twinWorkspace.temporal_evidence.events ?? []).slice(-5).reverse().map(event => <div key={event.event_id} className="rounded bg-black/20 px-2 py-1 text-[9px] font-mono text-slate-400">{event.event_kind || event.event_type} · {event.source_id || 'SOURCE UNKNOWN'} · {event.evidence_class}/{event.integrity_state} · {event.region_scope} / {event.region_assignment_method || 'UNDECLARED'} · {event.clock_domain}</div>)}
             </div>
