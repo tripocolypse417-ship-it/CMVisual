@@ -40,6 +40,8 @@ jobs:
         run: npm run test:evidence-journal-repository
       - name: Test physical-validation evidence mapping
         run: npm run test:physical-validation-journal
+      - name: Test non-sensitive IndexedDB journal guard
+        run: npm run test:offline-event-journal
 
       - name: Check JavaScript and JSX lint
         run: npm run lint
