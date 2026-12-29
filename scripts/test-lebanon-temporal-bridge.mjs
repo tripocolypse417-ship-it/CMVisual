@@ -78,6 +78,29 @@ const wrongFrameLedger = {
 };
 assert.equal(buildLebanonEvidenceLedgerProjection(wrongFrameLedger).events[0].spatial, null);
 assert.equal(buildLebanonEvidenceLedgerProjection(wrongFrameLedger).events[0].control_point, null);
+const staleGnssLedger = {
+  events: [{
+    ...evidenceLedger.events[0],
+    payload: {
+      ...evidenceLedger.events[0].payload,
+      location: { ...evidenceLedger.events[0].payload.location, captured_at: '2026-12-29T11:58:00.000Z' },
+    },
+  }],
+  rejected: [],
+};
+assert.equal(buildLebanonEvidenceLedgerProjection(staleGnssLedger).events[0].spatial, null);
+assert.equal(buildLebanonEvidenceLedgerProjection(staleGnssLedger).events[0].control_point, null);
+const futureGnssLedger = {
+  events: [{
+    ...evidenceLedger.events[0],
+    payload: {
+      ...evidenceLedger.events[0].payload,
+      location: { ...evidenceLedger.events[0].payload.location, captured_at: '2026-12-29T12:01:00.000Z' },
+    },
+  }],
+  rejected: [],
+};
+assert.equal(buildLebanonEvidenceLedgerProjection(futureGnssLedger).events[0].spatial, null);
 assert.equal(ledgerProjection.events[1].timeline_at, null);
 assert.equal(ledgerProjection.events[1].received_at, null);
 assert.equal(ledgerProjection.operational_eligibility, false);
