@@ -485,6 +485,8 @@ export default function PhysicalValidation() {
       samples: data.current,
       groundTruthMarkers: marks,
       knownPointChecks,
+      locationCaptureIncluded: includeLocation,
+      exportSecurity: 'PLAINTEXT_JSON_EXPORT; precise GNSS coordinates are included only if opt-in location capture was enabled. Store securely.',
     };
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -619,6 +621,7 @@ export default function PhysicalValidation() {
             <button disabled={!run} onClick={() => mark('OBSTACLE REFERENCE')} className="border border-amber-400/40 px-3 py-2 text-xs disabled:opacity-30">MARK OBSTACLE EVENT</button>
             <button disabled={!elapsed || saveState === 'SAVING'} onClick={saveValidation} className="border border-emerald-400/40 px-3 py-2 text-xs disabled:opacity-30">SAVE VALIDATION</button>
             <button disabled={!elapsed && !knownPointChecks.length} onClick={exportData} className="border border-white/15 px-3 py-2 text-xs disabled:opacity-30">EXPORT JSON</button>
+            <p className="text-[10px] text-amber-200/70">Export is plaintext and may contain precise GNSS coordinates if location capture was enabled. No export occurs automatically.</p>
           </div>
 
           <div className="font-mono text-xs mt-3">
