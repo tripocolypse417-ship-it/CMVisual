@@ -23,6 +23,14 @@ const USE_PERMISSION = Object.freeze({
   commercial: 'commercial_use_allowed',
 });
 
+const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/;
+
+function isValidPastTimestamp(value, now = Date.now()) {
+  if (typeof value !== 'string' || !ISO_UTC_TIMESTAMP.test(value)) return false;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && parsed <= now;
+}
+
 export function evaluateLayerUse(metadata, use) {
   const permissionField = USE_PERMISSION[use];
   if (!permissionField) {
@@ -42,6 +50,9 @@ export function evaluateLayerUse(metadata, use) {
   }
   if (metadata.rights_reviewed_at == null || metadata.terms_url == null || metadata.terms_url === '') {
     return { allowed: false, reason: 'REVIEW_EVIDENCE_INCOMPLETE', permission_field: permissionField };
+  }
+  if (!isValidPastTimestamp(metadata.rights_reviewed_at)) {
+    return { allowed: false, reason: 'REVIEW_TIMESTAMP_INVALID', permission_field: permissionField };
   }
   if (metadata.rights_expiry != null) {
     const expiry = Date.parse(metadata.rights_expiry);
