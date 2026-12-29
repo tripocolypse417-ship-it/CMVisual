@@ -1,5 +1,29 @@
 import { parseTimestamp } from './dataContract.js';
 
+/** Normalize an opt-in browser GNSS fix without treating it as ground truth. */
+export function normalizeGnssFix(position) {
+  const coords = position?.coords;
+  const timestamp = parseTimestamp(position?.timestamp);
+  if (!coords || !Number.isFinite(coords.latitude) || coords.latitude < -90 || coords.latitude > 90
+    || !Number.isFinite(coords.longitude) || coords.longitude < -180 || coords.longitude > 180
+    || !Number.isFinite(coords.accuracy) || coords.accuracy < 0
+    || timestamp === null || !Number.isFinite(new Date(timestamp).getTime())) return null;
+  return {
+    latitude: coords.latitude,
+    longitude: coords.longitude,
+    accuracy_m: coords.accuracy,
+    altitude_m: Number.isFinite(coords.altitude) ? coords.altitude : null,
+    altitude_accuracy_m: Number.isFinite(coords.altitudeAccuracy) ? coords.altitudeAccuracy : null,
+    heading_deg: Number.isFinite(coords.heading) ? coords.heading : null,
+    speed_mps: Number.isFinite(coords.speed) ? coords.speed : null,
+    captured_at: new Date(timestamp).toISOString(),
+    clock_domain: 'UTC_UNIX',
+    source: 'BROWSER_GEOLOCATION',
+    evidence_class: 'MEASURED',
+    calibration_status: 'UNVERIFIED',
+  };
+}
+
 /**
  * Wrap one mixed physical-validation sample as an UNKNOWN-envelope observation.
  * Per-field classifications remain authoritative inside payload.evidenceByField.
