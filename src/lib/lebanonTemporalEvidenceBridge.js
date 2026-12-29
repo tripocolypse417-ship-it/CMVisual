@@ -205,6 +205,27 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       ? new Date(event.capturedAt).toISOString() : null;
     const receivedAt = event.receivedAt != null && Number.isFinite(new Date(event.receivedAt).getTime())
       ? new Date(event.receivedAt).toISOString() : null;
+    const gnss = event.payload?.location;
+    const gnssTimestamp = typeof gnss?.captured_at === 'string' ? Date.parse(gnss.captured_at) : NaN;
+    const spatial = gnss?.source === 'BROWSER_GEOLOCATION'
+      && gnss?.clock_domain === 'UTC_UNIX'
+      && gnss?.evidence_class === 'MEASURED'
+      && gnss?.calibration_status === 'UNVERIFIED'
+      && Number.isFinite(gnss.latitude) && gnss.latitude >= -90 && gnss.latitude <= 90
+      && Number.isFinite(gnss.longitude) && gnss.longitude >= -180 && gnss.longitude <= 180
+      && Number.isFinite(gnss.accuracy_m) && gnss.accuracy_m >= 0
+      && Number.isFinite(gnssTimestamp)
+      ? {
+          latitude: gnss.latitude,
+          longitude: gnss.longitude,
+          uncertainty_m: gnss.accuracy_m,
+          coordinate_reference_system: 'EPSG:4326',
+          observed_at: new Date(gnssTimestamp).toISOString(),
+          source: 'BROWSER_GEOLOCATION',
+          evidence_class: 'MEASURED',
+          calibration_status: 'UNVERIFIED',
+        }
+      : null;
     return {
       event_id: event.eventId,
       event_type: event.eventType,
@@ -213,6 +234,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       sequence: event.sequence ?? null,
       region_scope: regionScope,
       region_assignment_method: event.payload?.region_assignment_method ?? null,
+      spatial,
       observed_at: observedAt,
       received_at: receivedAt,
       clock_domain: event.clockDomain || 'UNKNOWN',
