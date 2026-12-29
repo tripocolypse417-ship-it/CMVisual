@@ -12,14 +12,20 @@ function openEvidenceDb() {
       const request = indexedDB.open(DB_NAME, DB_VERSION);
       request.onupgradeneeded = (upgrade) => {
         const db = request.result;
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          const store = db.createObjectStore(STORE_NAME, { keyPath: 'sample_key' });
-          store.createIndex('received_at', 'received_at', { unique: false });
-          store.createIndex('event_id', 'event.event_id', { unique: true });
+        const events = db.objectStoreNames.contains(STORE_NAME)
+          ? upgrade.target.transaction.objectStore(STORE_NAME)
+          : db.createObjectStore(STORE_NAME, { keyPath: 'sample_key' });
+        if (!events.indexNames.contains('received_at')) {
+          events.createIndex('received_at', 'received_at', { unique: false });
         }
-        if (!db.objectStoreNames.contains(DELIVERY_STORE)) {
-          const delivery = db.createObjectStore(DELIVERY_STORE, { keyPath: 'sample_key' });
-          delivery.createIndex('status', 'status', { unique: false });
+        if (!events.indexNames.contains('event_id')) {
+          events.createIndex('event_id', 'event.event_id', { unique: true });
+        }
+        const deliveries = db.objectStoreNames.contains(DELIVERY_STORE)
+          ? upgrade.target.transaction.objectStore(DELIVERY_STORE)
+          : db.createObjectStore(DELIVERY_STORE, { keyPath: 'sample_key' });
+        if (!deliveries.indexNames.contains('status')) {
+          deliveries.createIndex('status', 'status', { unique: false });
         }
         // Upgrade old local-only event records into the delivery queue without
         // modifying their immutable evidence envelopes.
@@ -209,14 +215,35 @@ export async function getLocalEvidenceStatus() {
 export async function listLocalEvidenceEvents({ limit = 100 } = {}) {
   const db = await openEvidenceDb();
   const max = Math.max(1, Math.min(1000, Number(limit) || 100));
-  const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readonly');
-  const [records, deliveries] = await Promise.all([
-    requestResult(tx.objectStore(STORE_NAME).getAll()),
-    requestResult(tx.objectStore(DELIVERY_STORE).getAll()),
-  ]);
-  const statusByKey = new Map(deliveries.map(item => [item.sample_key, item.status]));
-  return records
-    .map(record => ({ ...record, deliveryStatus: statusByKey.get(record.sample_key) || 'PENDING' }))
-    .sort((a, b) => String(a.received_at).localeCompare(String(b.received_at)))
-    .slice(-max);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([STORE_NAME, DELIVERY_STORE], 'readonly');
+    const events = tx.objectStore(STORE_NAME);
+    const deliveries = tx.objectStore(DELIVERY_STORE);
+    const records = [];
+    tx.oncomplete = () => resolve(records.sort((a, b) => String(a.received_at).localeCompare(String(b.received_at))));
+    tx.onerror = () => reject(tx.error || new Error('INDEXED_DB_EVENT_READ_FAILED'));
+    tx.onabort = () => reject(tx.error || new Error('INDEXED_DB_EVENT_READ_ABORTED'));
+    const cursor = events.index('received_at').openCursor(null, 'prev');
+    cursor.onsuccess = () => {
+      const current = cursor.result;
+      if (!current || records.length >= max) return;
+      const record = current.value;
+      const lookup = deliveries.get(record.sample_key);
+      lookup.onsuccess = () => {
+        records.push({
+          ...record,
+          deliveryStatus: lookup.result?.status || 'PENDING',
+        });
+        current.continue();
+      };
+      lookup.onerror = () => {
+        reject(lookup.error || new Error('INDEXED_DB_DELIVERY_LOOKUP_FAILED'));
+        try { tx.abort(); } catch {}
+      };
+    };
+    cursor.onerror = () => {
+      reject(cursor.error || new Error('INDEXED_DB_EVENT_CURSOR_FAILED'));
+      try { tx.abort(); } catch {}
+    };
+  });
 }
