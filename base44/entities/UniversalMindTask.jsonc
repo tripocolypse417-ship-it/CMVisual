@@ -1,0 +1,23 @@
+{
+  "name": "UniversalMindTask",
+  "type": "object",
+  "description": "Owner-private persistent coordination queue for Universal Mind. Tasks are plans and assignments, not autonomous provider execution or operational approvals.",
+  "properties": {
+    "task_id": { "type": "string", "maxLength": 100 },
+    "title": { "type": "string", "maxLength": 180 },
+    "objective": { "type": "string", "maxLength": 8000 },
+    "status": { "type": "string", "enum": ["OPEN","IN_PROGRESS","BLOCKED","DONE","CANCELLED"] },
+    "priority": { "type": "string", "enum": ["LOW","NORMAL","HIGH","CRITICAL"] },
+    "assigned_agent": { "type": "string", "maxLength": 80 },
+    "acceptance_criteria_json": { "type": "string", "maxLength": 4000 },
+    "result_summary": { "type": "string", "maxLength": 8000 },
+    "blocker": { "type": "string", "maxLength": 2000 }
+  },
+  "required": ["task_id","title","objective","status","priority","assigned_agent","acceptance_criteria_json"],
+  "rls": {
+    "read": { "created_by_id": "{{user.id}}" },
+    "create": { "created_by_id": "{{user.id}}" },
+    "update": { "created_by_id": "{{user.id}}" },
+    "delete": { "created_by_id": "{{user.id}}" }
+  }
+}
