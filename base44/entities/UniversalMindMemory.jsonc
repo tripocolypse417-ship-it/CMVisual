@@ -1,0 +1,25 @@
+{
+  "name": "UniversalMindMemory",
+  "type": "object",
+  "description": "Owner-private persistent working memory shared by authorized Universal Mind agents in one WaveRadar account. Not an incident evidence store.",
+  "properties": {
+    "title": { "type": "string", "maxLength": 160 },
+    "content": { "type": "string", "maxLength": 12000 },
+    "memory_type": { "type": "string", "enum": ["FACT", "DECISION", "PREFERENCE", "PROCEDURE", "PROJECT_CONTEXT"] },
+    "classification": { "type": "string", "enum": ["PUBLIC", "INTERNAL", "CONFIDENTIAL", "RESTRICTED"], "default": "INTERNAL" },
+    "egress_policy": { "type": "string", "enum": ["LOCAL_ONLY", "OWNER_APPROVED_EXPORT", "NEVER_EXPORT"], "default": "LOCAL_ONLY" },
+    "status": { "type": "string", "enum": ["ACTIVE", "ARCHIVED"], "default": "ACTIVE" },
+    "tags": { "type": "array", "items": { "type": "string" }, "maxItems": 12 },
+    "source_agent": { "type": "string", "maxLength": 80 },
+    "source_ref": { "type": "string", "maxLength": 500 },
+    "provenance_json": { "type": "string", "maxLength": 4000 },
+    "schema_version": { "type": "string", "default": "1.0" }
+  },
+  "required": ["title", "content", "memory_type", "classification", "egress_policy", "status", "schema_version"],
+  "rls": {
+    "read": { "created_by_id": "{{user.id}}" },
+    "create": { "created_by_id": "{{user.id}}" },
+    "update": { "created_by_id": "{{user.id}}" },
+    "delete": { "created_by_id": "{{user.id}}" }
+  }
+}
