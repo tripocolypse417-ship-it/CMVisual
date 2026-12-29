@@ -67,6 +67,11 @@ export function assessFusionEvidence(item, { now = Date.now(), maxAgeMs = 30000 
   const direction = normalizeDirection(item.direction);
   if (!direction) reasons.push('INVALID_EVIDENCE_DIRECTION');
 
+  if (ratio !== null && ratio > 0 && direction &&
+      ((direction === 'SUPPORT' && ratio < 1) || (direction === 'REFUTE' && ratio > 1))) {
+    reasons.push('DIRECTION_LIKELIHOOD_RATIO_MISMATCH');
+  }
+
   const reliability = finite(item.reliability);
   if (reliability === null || reliability < 0 || reliability > 1) reasons.push('INVALID_RELIABILITY');
 
@@ -127,9 +132,7 @@ export function fuseHypothesisEvidence(items = [], options = {}) {
 
   const groups = new Map();
   for (const evidence of accepted) {
-    const rawLogRatio = Math.log(evidence.likelihoodRatio);
-    const tempered = rawLogRatio * evidence.reliability;
-    const signed = evidence.direction === 'REFUTE' ? -Math.abs(tempered) : Math.abs(tempered);
+    const signed = Math.log(evidence.likelihoodRatio) * evidence.reliability;
     const current = groups.get(evidence.correlationGroup);
     if (!current || Math.abs(signed) > Math.abs(current.logEvidence)) {
       groups.set(evidence.correlationGroup, {
