@@ -119,7 +119,51 @@ function validateEnvelopeShape(event) {
     if (spatial.orientation_quaternion != null && (!onlyKeys(spatial.orientation_quaternion, ['x', 'y', 'z', 'w'])
       || !['x', 'y', 'z', 'w'].every(key => typeof spatial.orientation_quaternion[key] === 'number'))) return 'SPATIAL_ORIENTATION_INVALID';
   }
-  if (event.quality != null && !onlyKeys(event.quality, ['status', 'reason_codes', 'unit', 'calibration_reference', 'sampling_interval_ms'])) return 'QUALITY_PROPERTIES_INVALID';
+  // Validate every optional field defined by schemas/waveradar-event-envelope-v1.schema.json.
+  // Unknown keys are rejected above; these checks close the prior optional-field gaps.
+  const stringOrNull = value => value === null || typeof value === 'string';
+  const numberOrNull = value => value === null || (typeof value === 'number' && Number.isFinite(value));
+  const uniqueStrings = value => Array.isArray(value)
+    && value.every(item => typeof item === 'string')
+    && new Set(value).size === value.length;
+  const uniqueUuids = value => Array.isArray(value)
+    && value.every(uuid) && new Set(value).size === value.length;
+
+  if (event.incident_id !== undefined && !stringOrNull(event.incident_id)) return 'INCIDENT_ID_INVALID';
+  for (const key of ['device_id', 'capability_id', 'authorization_scope_id']) {
+    if (source[key] !== undefined && !stringOrNull(source[key])) return 'SOURCE_OPTIONAL_FIELD_INVALID';
+  }
+  for (const key of ['clock_uncertainty_ms', 'measurement_age_ms']) {
+    if (timing[key] !== undefined && (!numberOrNull(timing[key]) || (timing[key] !== null && timing[key] < 0))) return 'TIMING_OPTIONAL_FIELD_INVALID';
+  }
+  if (provenance.parent_event_ids !== undefined && !uniqueUuids(provenance.parent_event_ids)) return 'PARENT_EVENT_IDS_INVALID';
+  if (provenance.validation_reference_ids !== undefined && !uniqueStrings(provenance.validation_reference_ids)) return 'VALIDATION_REFERENCE_IDS_INVALID';
+  if (provenance.limitations !== undefined && (!Array.isArray(provenance.limitations)
+    || !provenance.limitations.every(item => typeof item === 'string'))) return 'PROVENANCE_LIMITATIONS_INVALID';
+
+  if (event.spatial != null) {
+    const spatial = event.spatial;
+    if (spatial.frame_id !== undefined && !stringOrNull(spatial.frame_id)) return 'SPATIAL_FRAME_ID_INVALID';
+    if (spatial.position != null && !['x', 'y', 'z'].every(key => Number.isFinite(spatial.position[key]))) return 'SPATIAL_POSITION_INVALID';
+    if (spatial.orientation_quaternion != null && !['x', 'y', 'z', 'w'].every(key => Number.isFinite(spatial.orientation_quaternion[key]))) return 'SPATIAL_ORIENTATION_INVALID';
+  }
+
+  if (evidence.raw_payload_ref !== null && typeof evidence.raw_payload_ref !== 'string') return 'RAW_PAYLOAD_REF_INVALID';
+  if (evidence.content_type !== undefined && !stringOrNull(evidence.content_type)) return 'CONTENT_TYPE_INVALID';
+  if (evidence.byte_length !== undefined && evidence.byte_length !== null
+    && (!Number.isSafeInteger(evidence.byte_length) || evidence.byte_length < 0)) return 'BYTE_LENGTH_INVALID';
+
+  if (event.quality != null) {
+    const quality = event.quality;
+    if (!onlyKeys(quality, ['status', 'reason_codes', 'unit', 'calibration_reference', 'sampling_interval_ms'])) return 'QUALITY_PROPERTIES_INVALID';
+    if (quality.status !== undefined && !['NOT_ASSESSED', 'ACCEPTED', 'WARNING', 'REJECTED', 'QUARANTINED'].includes(quality.status)) return 'QUALITY_STATUS_INVALID';
+    if (quality.reason_codes !== undefined && !uniqueStrings(quality.reason_codes)) return 'QUALITY_REASON_CODES_INVALID';
+    for (const key of ['unit', 'calibration_reference']) {
+      if (quality[key] !== undefined && !stringOrNull(quality[key])) return 'QUALITY_OPTIONAL_FIELD_INVALID';
+    }
+    if (quality.sampling_interval_ms !== undefined
+      && (!numberOrNull(quality.sampling_interval_ms) || (quality.sampling_interval_ms !== null && quality.sampling_interval_ms < 0))) return 'QUALITY_SAMPLING_INTERVAL_INVALID';
+  }
   return null;
 }
 
@@ -195,7 +239,7 @@ export function buildLebanonTemporalEvidenceProjection(envelopes = []) {
       'Device receipt time is not a substitute for source observation time.',
       'Spatial pose, frame, and uncertainty are displayed only when supplied by the source envelope.',
       'Envelope integrity labels are preserved, not independently verified by this projection.',
-      'This adapter checks required v1 structure but is not a substitute for full JSON Schema validation.',
+      'This adapter enforces the v1 schema contract in code; the JSON Schema document remains the published interoperability artifact and should be checked independently in CI.',
       'This projection does not establish location, accuracy, occupancy, hazard state, prediction quality, or life-safety readiness.',
     ],
   });
