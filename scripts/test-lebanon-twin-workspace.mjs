@@ -80,6 +80,16 @@ assert.equal(sqliteWorkspace.temporal_evidence.event_count, 2);
 assert.equal(sqliteWorkspace.temporal_evidence.lebanon_declared_event_count, 1);
 assert.equal(sqliteWorkspace.temporal_evidence.unassigned_event_count, 1);
 assert.equal(sqliteWorkspace.operational_eligibility, false);
+const malformedLedgerWorkspace = buildLebanonTwinWorkspace({
+  layers: {},
+  evidenceLedger: {
+    events: [{ eventId: 'bad-event', incidentId: 'incident-1', eventType: 'NOT_A_LEDGER_EVENT' }],
+    rejected: [],
+  },
+  capturedAt: '2026-12-29T12:00:00.000Z',
+});
+assert.equal(malformedLedgerWorkspace.temporal_evidence.event_count, 0);
+assert.equal(malformedLedgerWorkspace.temporal_evidence.rejected_count, 1);
 assert.throws(() => buildLebanonTwinWorkspace({
   layers: {}, evidenceLedger: sqliteLedger, eventEnvelopes: [],
   capturedAt: '2026-12-29T12:00:00.000Z',
