@@ -1,5 +1,32 @@
 import { parseTimestamp } from './dataContract.js';
 
+/**
+ * Build the deliberately minimized remote validation summary. Raw sensor
+ * samples, GNSS coordinates, control-point coordinates, and evidence payloads
+ * remain in the local encrypted journal and are never included here.
+ */
+export function buildRemoteValidationMetrics({
+  durationMs,
+  qualityMeaning,
+  headingSamples,
+  motionSamples,
+  cameraState,
+  groundTruthMarkers,
+  knownPointCheckCount,
+}) {
+  return {
+    durationMs,
+    qualityMeaning,
+    headingSamples,
+    motionSamples,
+    cameraState,
+    groundTruthMarkers,
+    knownPointCheckCount,
+    evidencePolicy: 'Per-field evidenceByField classifications are authoritative; mixed sample envelope is UNKNOWN.',
+    dataTransferPolicy: 'SUMMARY_ONLY; RAW_SENSOR_GNSS_AND_CONTROL_POINT_COORDINATES_EXCLUDED',
+  };
+}
+
 /** Compare an opt-in GNSS fix with an operator-supplied WGS84 control point. */
 export function compareWgs84ControlPoint({
   referenceLatitude,
