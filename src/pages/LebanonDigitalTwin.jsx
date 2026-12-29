@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapContainer, TileLayer, GeoJSON, Circle, CircleMarker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, Circle, CircleMarker, Polyline, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -166,6 +166,11 @@ export default function LebanonDigitalTwin() {
   const unassignedGnssEvents = temporalEvents.filter(event =>
     event.region_scope === 'UNASSIGNED' && event.spatial
   ).length;
+  const mappedControlPointEvents = useMemo(() => temporalEvents.filter(event =>
+    event.region_scope === 'LEBANON_DECLARED'
+    && event.control_point
+    && isPointWithinGeoJson(event.control_point.longitude, event.control_point.latitude, layers.boundary)
+  ), [temporalEvents, layers.boundary]);
   const lowAccuracyGnssEvents = temporalEvents.filter(event =>
     event.region_scope === 'LEBANON_DECLARED' && event.spatial && event.spatial.uncertainty_m > 1000
   ).length;
@@ -341,6 +346,31 @@ export default function LebanonDigitalTwin() {
                 {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#fb923c', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#fb923c', fillOpacity: selectedBuilding?.id === feature.id ? 0.55 : 0.28 })} onEachFeature={selectBuildingFeature} />}
                 {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#22d3ee', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#22d3ee', fillOpacity: selectedBuilding?.id === feature.id ? 0.45 : 0.18 })} onEachFeature={selectBuildingFeature} />}
                 {layers.addresses && <GeoJSON data={layers.addresses} pointToLayer={(_feature, latlng) => L.circleMarker(latlng, { radius: 2, color: '#facc15', weight: 0.7, fillColor: '#facc15', fillOpacity: 0.75 })} onEachFeature={(feature, layer) => layer.on({ click: () => setSelectedAddress(feature) })} />}
+                {mappedControlPointEvents.map(event => {
+                  const observedIsMapped = event.spatial
+                    && event.spatial.uncertainty_m <= 1000
+                    && isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary);
+                  return (
+                    <React.Fragment key={`control-${event.event_id}`}>
+                      {observedIsMapped && <Polyline positions={[
+                        [event.control_point.latitude, event.control_point.longitude],
+                        [event.spatial.latitude, event.spatial.longitude],
+                      ]} pathOptions={{ color: '#f59e0b', dashArray: '4 4', weight: 2 }} />}
+                      <CircleMarker center={[event.control_point.latitude, event.control_point.longitude]} radius={6} pathOptions={{ color: '#fef3c7', fillColor: '#d97706', fillOpacity: 0.95, weight: 1 }}>
+                        <Popup>
+                          <div className="text-xs">
+                            <strong>Operator-supplied control point</strong>
+                            <div>Source: {event.control_point.source}</div>
+                            <div>Verification: {event.control_point.verification_status}</div>
+                            <div>Horizontal residual: {event.control_point.horizontal_error_m == null ? 'Not calculated' : `±${event.control_point.horizontal_error_m.toFixed(2)} m`}</div>
+                            <div>Reference accuracy: {event.control_point.uncertainty_m == null ? 'Unknown' : `±${event.control_point.uncertainty_m.toFixed(1)} m`}</div>
+                            <div>Not independently verified ground truth.</div>
+                          </div>
+                        </Popup>
+                      </CircleMarker>
+                    </React.Fragment>
+                  );
+                })}
                 {mappedGnssEvents.map(event => (
                   <React.Fragment key={event.event_id}>
                     <Circle center={[event.spatial.latitude, event.spatial.longitude]} radius={event.spatial.uncertainty_m} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.10, weight: 1 }} />
@@ -371,6 +401,7 @@ export default function LebanonDigitalTwin() {
               <span className="text-cyan-400">■ OSM FOOTPRINTS</span>
               <span className="text-yellow-400">● ADDRESS POINTS</span>
               <span className="text-sky-300">● OPT-IN GNSS EVIDENCE</span>
+              <span className="text-amber-300">● OPERATOR CONTROL POINTS</span>
               <span className="text-red-400">┄ 3DEP PROJECT INDEX</span>
             </div>
           </div>
@@ -441,6 +472,7 @@ export default function LebanonDigitalTwin() {
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{unknownClockEvents}</div><div className="text-slate-500">UNKNOWN / NON-UTC CLOCKS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-sky-300">{mappedGnssEvents.length}</div><div className="text-slate-500">MAPPED GNSS FIXES</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{mappedControlPointEvents.length}</div><div className="text-slate-500">MAPPED CONTROL POINTS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{unassignedGnssEvents}</div><div className="text-slate-500">GNSS FIXES UNASSIGNED</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{declaredOutsideBoundaryEvents ?? '—'}</div><div className="text-slate-500">DECLARED OUTSIDE BOUNDARY</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{lowAccuracyGnssEvents}</div><div className="text-slate-500">GNSS ACCURACY OVER 1 KM</div></div>
