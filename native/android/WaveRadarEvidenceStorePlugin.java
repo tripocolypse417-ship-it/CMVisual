@@ -529,7 +529,9 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       JSONArray features = layer == null ? null : layer.optJSONArray("features");
       JSONObject manifestEntry = manifest.optJSONObject(i);
       if (layer == null || metadata == null || features == null || features.length() == 0 || manifestEntry == null
-        || !hasOnlyKeys(layer, "layer_key", "metadata", "features")) return "SNAPSHOT_LAYER_INVALID";
+        || !hasOnlyKeys(layer, "layer_key", "metadata", "features")
+        || metadata.has("features") || metadata.has("geometry")
+        || manifestEntry.has("features") || manifestEntry.has("geometry")) return "SNAPSHOT_LAYER_INVALID";
       String layerKey = layer.optString("layer_key", "");
       if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
       String rightsError = validateRightsMetadata(metadata, now);
