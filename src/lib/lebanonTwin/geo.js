@@ -464,6 +464,7 @@ async function fetchUsgsIndexLayer(layerId, boundaryGeometry, {
       feature_count: payload.features.length,
       license: 'Public domain (USGS 3DEP)',
       rights_state: 'APPROVED',
+      transient_query_allowed: true,
       persistence_allowed: true,
       offline_cache_allowed: true,
       derivatives_allowed: true,
