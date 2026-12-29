@@ -35,6 +35,16 @@ const uuid = value => typeof value === 'string'
   && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const clone = value => structuredClone(value);
 
+// Freeze the detached projection recursively so downstream views cannot mutate
+// evidence envelopes or their nested payloads after composition.
+const deepFreeze = value => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) deepFreeze(child);
+    Object.freeze(value);
+  }
+  return value;
+};
+
 const EVENT_TYPES = new Set([
   'OBSERVATION', 'DEVICE_STATUS', 'DISCOVERY_CANDIDATE', 'SCENE_ENTITY_UPSERT',
   'SCENE_ENTITY_DELETE', 'SCENE_RELATION', 'PREDICTION', 'ANNOTATION', 'VALIDATION_RESULT',
@@ -168,7 +178,7 @@ export function buildLebanonTemporalEvidenceProjection(envelopes = []) {
   const lebanonEvents = projected.filter(item => item.region_scope === 'LEBANON_DECLARED');
   const unassignedEvents = projected.filter(item => item.region_scope === 'UNASSIGNED');
 
-  return {
+  return deepFreeze({
     schema_version: '1.0.0',
     region_id: LEBANON_TWIN_REGION_ID,
     projection_type: 'READ_ONLY_TEMPORAL_EVIDENCE',
@@ -188,5 +198,5 @@ export function buildLebanonTemporalEvidenceProjection(envelopes = []) {
       'This adapter checks required v1 structure but is not a substitute for full JSON Schema validation.',
       'This projection does not establish location, accuracy, occupancy, hazard state, prediction quality, or life-safety readiness.',
     ],
-  };
+  });
 }
