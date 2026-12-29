@@ -23,7 +23,7 @@ const USE_PERMISSION = Object.freeze({
   commercial: 'commercial_use_allowed',
 });
 
-const ISO_UTC_TIMESTAMP = /^(\\d{4})-(\\d{2})-(\\d{2})T(\\d{2}):(\\d{2}):(\\d{2})(?:\\.(\\d{1,3}))?Z$/;
+const ISO_UTC_TIMESTAMP = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/;
 
 function parseStrictUtcTimestamp(value) {
   if (typeof value !== 'string') return null;
