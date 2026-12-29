@@ -126,7 +126,7 @@ export default function PhysicalValidation() {
         }
       } catch (journalError) {
         console.warn('[WaveRadar] native evidence journal write failed', journalError);
-        setNativeJournalStatus('LOCAL JOURNAL WRITE FAILED · EVIDENCE RETAINED IN MEMORY');
+        setNativeJournalStatus('LOCAL JOURNAL WRITE FAILED · EXPORT REQUIRED');
       }
     } catch (error) {
       console.warn('[WaveRadar] sensor sample skipped', error);
