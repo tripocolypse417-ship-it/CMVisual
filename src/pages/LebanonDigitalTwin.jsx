@@ -16,11 +16,13 @@ import {
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
-import { listLocalEvidenceEvents } from '../lib/localEvidenceStore.js';
+import { nativeEvidenceStore } from '../lib/nativeEvidenceStore.js';
+import { createEvidenceJournalRepository } from '../lib/evidenceJournalRepository.js';
 
 const CITY_CENTER = [37.6806, -92.6638];
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 const TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const evidenceRepository = createEvidenceJournalRepository(nativeEvidenceStore);
 
 function FitToBoundary({ data }) {
   const map = useMap();
@@ -85,8 +87,10 @@ export default function LebanonDigitalTwin() {
   const [addressSearch, setAddressSearch] = useState('');
   const [selectedAddress, setSelectedAddress] = useState(null);
   const [selectedBuilding, setSelectedBuilding] = useState(null);
-  const [localEvidenceRecords, setLocalEvidenceRecords] = useState([]);
-  const [localEvidenceStatus, setLocalEvidenceStatus] = useState('LOADING');
+  const [evidenceIncidents, setEvidenceIncidents] = useState([]);
+  const [selectedEvidenceIncident, setSelectedEvidenceIncident] = useState('');
+  const [evidenceLedger, setEvidenceLedger] = useState(null);
+  const [evidenceStatus, setEvidenceStatus] = useState('CHECKING_NATIVE_SQLITE');
   const addressMatches = useMemo(() => {
     const query = addressSearch.trim().toLowerCase();
     if (query.length < 2 || !layers.addresses?.features) return [];
@@ -94,29 +98,55 @@ export default function LebanonDigitalTwin() {
   }, [addressSearch, layers.addresses]);
   useEffect(() => {
     let active = true;
-    listLocalEvidenceEvents({ limit: 500 }).then((records) => {
+    evidenceRepository.listIncidents().then((result) => {
       if (!active) return;
-      setLocalEvidenceRecords(records);
-      setLocalEvidenceStatus(records.length ? 'LOCAL_EVIDENCE_READ_ONLY' : 'NO_LOCAL_EVENTS');
+      if (!result.available) {
+        setEvidenceStatus('NATIVE_SQLITE_UNAVAILABLE');
+        return;
+      }
+      const incidents = Array.isArray(result.incidents) ? result.incidents : [];
+      setEvidenceIncidents(incidents);
+      setEvidenceStatus(incidents.length ? 'NATIVE_SQLITE_READY' : 'NO_LOCAL_INCIDENTS');
+      if (incidents[0]?.incidentId) setSelectedEvidenceIncident(incidents[0].incidentId);
     }).catch(() => {
-      if (active) setLocalEvidenceStatus('LOCAL_EVIDENCE_UNAVAILABLE');
+      if (active) setEvidenceStatus('NATIVE_SQLITE_READ_FAILED');
     });
     return () => { active = false; };
   }, []);
 
-  const localEventEnvelopes = useMemo(
-    () => localEvidenceRecords.map((record) => record?.event),
-    [localEvidenceRecords]
-  );
+  useEffect(() => {
+    if (!selectedEvidenceIncident) {
+      setEvidenceLedger(null);
+      return undefined;
+    }
+    let active = true;
+    setEvidenceStatus('LOADING_INCIDENT_LEDGER');
+    evidenceRepository.loadIncident(selectedEvidenceIncident).then((result) => {
+      if (!active) return;
+      if (!result.available || !result.ledger) {
+        setEvidenceLedger(null);
+        setEvidenceStatus('LEDGER_READ_BLOCKED');
+        return;
+      }
+      setEvidenceLedger(result.ledger);
+      setEvidenceStatus(`LOADED ${result.loadedCount} EVENTS${result.hasMore ? ' · PARTIAL' : ''}`);
+    }).catch(() => {
+      if (active) {
+        setEvidenceLedger(null);
+        setEvidenceStatus('LEDGER_READ_FAILED');
+      }
+    });
+    return () => { active = false; };
+  }, [selectedEvidenceIncident]);
+
   const twinWorkspace = useMemo(
-    () => buildLebanonTwinWorkspace({
-      layers,
-      eventEnvelopes: localEventEnvelopes.length ? localEventEnvelopes : null,
-    }),
-    [layers, localEventEnvelopes]
+    () => buildLebanonTwinWorkspace({ layers, evidenceLedger }),
+    [layers, evidenceLedger]
   );
-  const pendingLocalEvents = localEvidenceRecords.filter(record => record.deliveryStatus === 'PENDING').length;
-  const quarantinedLocalEvents = localEvidenceRecords.filter(record => record.deliveryStatus === 'QUARANTINED').length;
+  const ledgerEvents = evidenceLedger?.events ?? [];
+  const unknownClockEvents = ledgerEvents.filter(event =>
+    event.capturedAt == null || !['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
+  ).length;
   const buildingRegistry = twinWorkspace.building_registry;
   const selectBuildingFeature = (feature, layer) => layer.on({ click: () => setSelectedBuilding(feature) });
 
@@ -335,13 +365,24 @@ export default function LebanonDigitalTwin() {
               </div>
             </div>
             <div className="mt-2 break-all text-[9px] font-mono text-slate-500">SNAPSHOT {twinWorkspace.geographic_snapshot.snapshot_id}</div>
-            <div className="mt-2 grid grid-cols-2 gap-2 text-center text-[9px] font-mono">
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{localEvidenceRecords.length.toLocaleString()}</div><div className="text-slate-500">LOCAL EVIDENCE EVENTS</div></div>
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{pendingLocalEvents.toLocaleString()}</div><div className="text-slate-500">PENDING DELIVERY</div></div>
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{quarantinedLocalEvents.toLocaleString()}</div><div className="text-slate-500">QUARANTINED</div></div>
+            <div className="mt-2">
+              <label className="block text-[9px] font-mono text-slate-400">LOCAL INCIDENT / CAPTURE SESSION
+                <select value={selectedEvidenceIncident} onChange={event => setSelectedEvidenceIncident(event.target.value)} className="mt-1 w-full rounded border border-white/15 bg-slate-950 px-2 py-2 text-[10px] text-white">
+                  <option value="">No incident selected</option>
+                  {evidenceIncidents.map(item => <option key={item.incidentId} value={item.incidentId}>{item.incidentId} · {item.eventCount} events</option>)}
+                </select>
+              </label>
             </div>
-            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Canonical local evidence ledger: {localEvidenceStatus} · rejected envelopes: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Up to 500 newest immutable event envelopes are read; delivery state is read separately. Source timestamps, clock domains, and integrity labels are preserved. Events without an explicit Lebanon region declaration remain unassigned. Snapshot composition remains in-memory only; no operational eligibility.</p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-center text-[9px] font-mono">
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-white">{twinWorkspace.temporal_evidence.event_count ?? 0}</div><div className="text-slate-500">LOCAL SQLITE EVENTS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-emerald-300">{twinWorkspace.temporal_evidence.lebanon_declared_event_count ?? 0}</div><div className="text-slate-500">LEBANON-DECLARED</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{unknownClockEvents}</div><div className="text-slate-500">UNKNOWN / NON-UTC CLOCKS</div></div>
+            </div>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Incident events are read through bounded, cursor-checked pages. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
+            <div className="mt-2 max-h-28 space-y-1 overflow-auto">
+              {ledgerEvents.slice(-5).reverse().map(event => <div key={event.eventId} className="rounded bg-black/20 px-2 py-1 text-[9px] font-mono text-slate-400">{event.eventType} · {event.sourceId || 'SOURCE UNKNOWN'} · {event.evidenceClass} · {event.clockDomain || 'CLOCK UNKNOWN'}</div>)}
+            </div>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
