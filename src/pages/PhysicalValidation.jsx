@@ -300,7 +300,7 @@ export default function PhysicalValidation() {
       const refBearing = Number(referenceBearing);
       const obsBearing = Number(observedBearing);
       if (!knownPointName.trim() || referenceDistance === '' || observedDistance === '' || referenceBearing === '' || observedBearing === '') return;
-      if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0) return;
+      if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0 || refBearing < 0 || refBearing > 360 || obsBearing < 0 || obsBearing > 360) return;
       const rawBearingError = Math.abs(((obsBearing - refBearing + 540) % 360) - 180);
       check = {
         checkId: makeId('known-point'),
