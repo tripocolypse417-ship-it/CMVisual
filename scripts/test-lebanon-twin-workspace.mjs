@@ -81,4 +81,33 @@ assert.throws(() => buildLebanonTwinWorkspace({
   capturedAt: '2026-12-29T12:00:00.000Z',
 }), /SUPPLY_EVENT_ENVELOPES_OR_TEMPORAL_PROJECTION_NOT_BOTH/);
 
+
+const canonicalEnvelope = {
+  schema_version: '1.0.0',
+  event_id: '123e4567-e89b-42d3-a456-426614174000',
+  event_type: 'OBSERVATION',
+  source: { source_id: 'test-device', source_type: 'PHONE', adapter_id: 'test-adapter', adapter_version: '1.0.0' },
+  timing: {
+    observed_clock_domain: 'UTC_UNIX',
+    observed_at: '2026-12-29T11:59:00.000Z',
+    observed_monotonic_ns: null,
+    received_at: '2026-12-29T12:00:00.000Z',
+  },
+  provenance: { evidence_class: 'MEASURED', integrity_state: 'UNASSESSED', collection_method: 'TEST_FIXTURE' },
+  payload: { payload_schema: 'test.observation.v1', data: { twin_region_id: LEBANON_TWIN_REGION_ID } },
+  evidence: { raw_payload_ref: null, raw_payload_sha256: null, retention_class: 'TEST', redaction_applied: false },
+};
+const projectedCanonical = buildLebanonTwinWorkspace({
+  layers: {},
+  eventEnvelopes: [canonicalEnvelope, canonicalEnvelope],
+  capturedAt: '2026-12-29T12:00:00.000Z',
+});
+assert.equal(projectedCanonical.temporal_evidence.event_count, 1);
+assert.equal(projectedCanonical.temporal_evidence.lebanon_declared_event_count, 1);
+assert.equal(projectedCanonical.temporal_evidence.rejected_count, 1);
+assert.equal(projectedCanonical.temporal_evidence.projection.rejected[0].reason, 'DUPLICATE_EVENT_ID');
+assert.equal(projectedCanonical.temporal_evidence.projection.events[0].region_scope, 'LEBANON_DECLARED');
+assert.equal(projectedCanonical.temporal_evidence.projection.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
+assert.equal(projectedCanonical.operational_eligibility, false);
+
 console.log('Lebanon twin workspace composition tests passed.');
