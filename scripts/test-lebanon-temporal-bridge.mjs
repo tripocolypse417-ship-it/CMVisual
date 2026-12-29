@@ -53,6 +53,11 @@ const badGnssLedger = {
   rejected: [],
 };
 assert.equal(buildLebanonEvidenceLedgerProjection(badGnssLedger).events[0].spatial, null);
+const wrongFrameLedger = {
+  events: [{ ...evidenceLedger.events[0], coordinateFrame: 'LOCAL_SENSOR_FRAME' }],
+  rejected: [],
+};
+assert.equal(buildLebanonEvidenceLedgerProjection(wrongFrameLedger).events[0].spatial, null);
 assert.equal(ledgerProjection.events[1].timeline_at, null);
 assert.equal(ledgerProjection.events[1].received_at, null);
 assert.equal(ledgerProjection.operational_eligibility, false);
