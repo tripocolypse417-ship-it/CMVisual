@@ -39,10 +39,9 @@ export default function UniversalMind() {
   const [providerStatuses, setProviderStatuses] = useState([]);
   const [providerStatusLoading, setProviderStatusLoading] = useState(true);
   const [providerStatusError, setProviderStatusError] = useState('');
-  const [invokeProviderId, setInvokeProviderId] = useState('openai');
+  const [invokeProviderIds, setInvokeProviderIds] = useState(['openai', 'anthropic', 'google']);
   const [invokePrompt, setInvokePrompt] = useState('');
-  const [invokeOutput, setInvokeOutput] = useState('');
-  const [invokeError, setInvokeError] = useState('');
+  const [invokeResults, setInvokeResults] = useState([]);
   const [invokeBusy, setInvokeBusy] = useState(false);
   const [attestPublicOnly, setAttestPublicOnly] = useState(false);
 
@@ -63,29 +62,51 @@ export default function UniversalMind() {
     loadProviderStatuses();
   }, [loadProviderStatuses]);
 
-  async function invokeSelectedProvider(event) {
+  async function invokeSelectedProviders(event) {
     event.preventDefault();
-    if (!invokePrompt.trim() || invokeBusy) return;
+    if (!invokePrompt.trim() || invokeBusy || invokeProviderIds.length < 1 || invokeProviderIds.length > 3) return;
     setInvokeBusy(true);
-    setInvokeError('');
-    setInvokeOutput('');
-    try {
-      const response = await base44.functions.invoke('universalMindInvokeProvider', {
-        providerId: invokeProviderId,
-        dataClass: 'public',
-        egressApproval: 'PUBLIC_DATA_ONLY',
-        ownerAttestsPublicOnly: attestPublicOnly,
-        messages: [{ role: 'user', content: invokePrompt.trim() }],
-        maxOutputTokens: 768,
-      });
-      if (!response.data?.output) throw new Error(response.data?.error || 'NO_PROVIDER_OUTPUT');
-      setInvokeOutput(response.data.output);
-    } catch (error) {
-      const detail = error?.response?.data?.error || error?.message || 'PROVIDER_INVOKE_FAILED';
-      setInvokeError(String(detail).slice(0, 240));
-    } finally {
-      setInvokeBusy(false);
-    }
+    setInvokeResults([]);
+    const selected = [...new Set(invokeProviderIds)].slice(0, 3);
+    const prompt = invokePrompt.trim();
+    const results = await Promise.all(selected.map(async providerId => {
+      const startedAt = Date.now();
+      try {
+        const response = await base44.functions.invoke('universalMindInvokeProvider', {
+          providerId,
+          dataClass: 'public',
+          egressApproval: 'PUBLIC_DATA_ONLY',
+          ownerAttestsPublicOnly: attestPublicOnly,
+          messages: [{ role: 'user', content: prompt }],
+          maxOutputTokens: 768,
+        });
+        if (!response.data?.output) throw new Error(response.data?.error || 'NO_PROVIDER_OUTPUT');
+        return {
+          providerId,
+          status: 'RESPONSE_RECEIVED',
+          modelId: response.data.modelId || 'model identifier unavailable',
+          output: response.data.output,
+          latencyMs: Date.now() - startedAt,
+          usage: response.data.usage || null,
+          evidenceClass: 'PROPOSED',
+        };
+      } catch (error) {
+        return {
+          providerId,
+          status: 'UNAVAILABLE_OR_FAILED',
+          error: String(error?.response?.data?.error || error?.message || 'PROVIDER_INVOKE_FAILED').slice(0, 200),
+          latencyMs: Date.now() - startedAt,
+        };
+      }
+    }));
+    setInvokeResults(results);
+    setInvokeBusy(false);
+  }
+
+  function toggleInvokeProvider(providerId) {
+    setInvokeProviderIds(current => current.includes(providerId)
+      ? current.filter(id => id !== providerId)
+      : current.length < 3 ? [...current, providerId] : current);
   }
 
   const loadPersistentMemory = useCallback(async () => {
@@ -213,23 +234,40 @@ export default function UniversalMind() {
             <p className="mt-2 text-[9px] text-amber-200/70">STATUS ONLY · LIVE REQUESTS REQUIRE A CONFIGURED SERVER-SIDE SECRET</p>
           </section>
           <section className="rounded-xl border border-cyan-300/20 bg-[#0b1821] p-3">
-            <div className="mb-2 text-xs font-mono tracking-widest text-cyan-200">PUBLIC-DATA MODEL TEST</div>
-            <p className="mb-3 text-[10px] leading-4 text-slate-500">Send a non-sensitive test prompt to one configured hosted provider. Project, personal, biometric, location, incident, and safety-critical data are blocked by the gateway policy.</p>
-            <form onSubmit={invokeSelectedProvider} className="space-y-2">
-              <label htmlFor="um-provider-select" className="sr-only">AI provider</label>
-              <select id="um-provider-select" value={invokeProviderId} onChange={event => setInvokeProviderId(event.target.value)} className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-200">
-                {PROVIDER_PROFILES.filter(provider => !['meta','microsoft'].includes(provider.id)).map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
-              </select>
+            <div className="mb-2 text-xs font-mono tracking-widest text-cyan-200">MULTI-MODEL REVIEW</div>
+            <p className="mb-3 text-[10px] leading-4 text-slate-500">Run up to three independent hosted models in parallel. Each selected provider receives the same public-only prompt. Every request may incur separate usage charges. Responses are independent proposals, not verified facts or operational guidance.</p>
+            <form onSubmit={invokeSelectedProviders} className="space-y-2">
+              <div className="grid grid-cols-2 gap-1">
+                {PROVIDER_PROFILES.filter(provider => !['meta','microsoft'].includes(provider.id)).map(provider => (
+                  <label key={provider.id} className={`flex items-center gap-2 rounded-md border px-2 py-2 text-[10px] ${invokeProviderIds.includes(provider.id) ? 'border-cyan-300/30 bg-cyan-300/10 text-cyan-100' : 'border-white/5 bg-[#071119] text-slate-400'}`}>
+                    <input type="checkbox" checked={invokeProviderIds.includes(provider.id)} onChange={() => toggleInvokeProvider(provider.id)} disabled={!invokeProviderIds.includes(provider.id) && invokeProviderIds.length >= 3}/>
+                    <span className="truncate">{provider.name}</span>
+                  </label>
+                ))}
+              </div>
+              <div className="text-right text-[9px] text-slate-500">{invokeProviderIds.length}/3 models selected</div>
               <label htmlFor="um-provider-prompt" className="sr-only">Public test prompt</label>
               <textarea id="um-provider-prompt" rows={3} maxLength={8000} value={invokePrompt} onChange={event => setInvokePrompt(event.target.value)} placeholder="Enter a non-sensitive public test prompt…" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
               <label className="flex items-start gap-2 rounded-md border border-amber-300/20 bg-amber-300/5 p-2 text-[10px] leading-4 text-amber-100">
                 <input type="checkbox" checked={attestPublicOnly} onChange={event => setAttestPublicOnly(event.target.checked)} className="mt-0.5"/>
                 I confirm this prompt contains only public information and no WaveRadar project data, personal data, location, biometric, incident, or emergency-response information.
               </label>
-              <button type="submit" disabled={invokeBusy || !invokePrompt.trim() || !attestPublicOnly} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{invokeBusy ? 'CONTACTING PROVIDER…' : 'SEND PUBLIC TEST REQUEST'}</button>
+              <button type="submit" disabled={invokeBusy || !invokePrompt.trim() || !attestPublicOnly || invokeProviderIds.length < 1} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{invokeBusy ? 'RUNNING INDEPENDENT REVIEWS…' : 'RUN SELECTED MODELS IN PARALLEL'}</button>
             </form>
-            {invokeError && <p role="status" className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/5 p-2 text-[10px] text-amber-200">{invokeError}</p>}
-            {invokeOutput && <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-cyan-300/15 bg-[#071119] p-2 text-[11px] leading-5 text-slate-200">{invokeOutput}</div>}
+            {invokeResults.length > 0 && <div className="mt-3 space-y-2">
+              <div className="text-[10px] font-mono tracking-widest text-slate-400">INDEPENDENT RESULTS · NO AUTOMATIC WINNER</div>
+              {invokeResults.map(result => (
+                <div key={result.providerId} className="rounded-md border border-white/10 bg-[#071119] p-2">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-semibold text-slate-200">{PROVIDER_PROFILES.find(provider => provider.id === result.providerId)?.name || result.providerId}</span>
+                    <span className={`text-[9px] font-mono ${result.status === 'RESPONSE_RECEIVED' ? 'text-emerald-300' : 'text-amber-300'}`}>{result.status}</span>
+                  </div>
+                  {result.status === 'RESPONSE_RECEIVED'
+                    ? <><p className="mb-1 text-[9px] text-slate-500">{result.modelId} · {result.latencyMs} ms · PROPOSED / UNVERIFIED</p><div className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-[11px] leading-5 text-slate-200">{result.output}</div></>
+                    : <p className="text-[10px] text-amber-200">{result.error}</p>}
+                </div>
+              ))}
+            </div>}
           </section>
           <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
             <div className="mb-3 flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><MessageSquare size={15}/> CHANNELS</div>
