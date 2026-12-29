@@ -82,6 +82,15 @@ export function evaluateLayerUse(metadata, use, now = Date.now()) {
   if (metadata.rights_state === 'RESTRICTED' || metadata.rights_state === 'UNKNOWN') {
     return { allowed: false, reason: 'RIGHTS_STATE_BLOCKS_USE', permission_field: permissionField };
   }
+  if (metadata.rights_state === 'APPROVED_WITH_CONDITIONS') {
+    if (metadata.conditions_satisfied !== true || metadata.conditions_reviewed_at == null) {
+      return { allowed: false, reason: 'CONDITIONAL_RIGHTS_REVIEW_REQUIRED', permission_field: permissionField };
+    }
+    const conditionsReviewedAt = parseStrictUtcTimestamp(metadata.conditions_reviewed_at);
+    if (conditionsReviewedAt === null || conditionsReviewedAt > now) {
+      return { allowed: false, reason: 'CONDITIONS_REVIEW_TIMESTAMP_INVALID', permission_field: permissionField };
+    }
+  }
   if (metadata[permissionField] !== true) {
     return { allowed: false, reason: 'EXPLICIT_PERMISSION_NOT_GRANTED', permission_field: permissionField };
   }
