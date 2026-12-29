@@ -206,7 +206,7 @@ export default function UniversalMind() {
               {providerStatuses.map(provider => (
                 <div key={provider.id} className="flex items-center justify-between gap-2 rounded-md border border-white/5 bg-[#071119] px-2 py-2">
                   <span className="truncate text-[10px] text-slate-300">{provider.name}</span>
-                  <span className={`shrink-0 text-[9px] font-mono ${provider.credentialConfigured ? 'text-amber-300' : 'text-slate-500'}`}>{provider.credentialConfigured ? 'KEY PRESENT · UNVERIFIED' : 'KEY REQUIRED'}</span>
+                  <span className={`shrink-0 text-[9px] font-mono ${provider.credentialConfigured ? 'text-amber-300' : 'text-slate-500'}`}>{provider.mode === 'local_runtime' ? 'LOCAL RUNTIME REQUIRED' : provider.credentialConfigured ? 'KEY PRESENT · UNVERIFIED' : 'KEY REQUIRED'}</span>
                 </div>
               ))}
             </div>}
