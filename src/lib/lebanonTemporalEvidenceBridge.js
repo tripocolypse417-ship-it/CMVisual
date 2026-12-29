@@ -8,6 +8,11 @@
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 
 const text = value => typeof value === 'string' && value.trim().length > 0;
+const onlyKeys = (value, allowed) => value && typeof value === 'object' && !Array.isArray(value)
+  && Object.keys(value).every(key => allowed.includes(key));
+const RETENTION_CLASSES = new Set([
+  'INCIDENT_EVIDENCE', 'OPERATIONAL_TELEMETRY', 'DIAGNOSTIC', 'RESEARCH', 'EPHEMERAL',
+]);
 // Require an explicit RFC 3339 offset. Date.parse alone accepts ambiguous local
 // timestamps and date-only strings, which can silently shift event chronology.
 const validDate = value => {
@@ -51,15 +56,20 @@ function classifyScope(envelope) {
 
 function validateEnvelopeShape(event) {
   if (!event || typeof event !== 'object' || Array.isArray(event)) return 'EVENT_NOT_OBJECT';
+  if (!onlyKeys(event, ['event_id', 'schema_version', 'event_type', 'incident_id', 'source', 'timing', 'provenance', 'spatial', 'payload', 'evidence', 'quality'])) return 'EVENT_PROPERTIES_INVALID';
   if (event.schema_version !== '1.0.0') return 'UNSUPPORTED_SCHEMA_VERSION';
+  if (event.incident_id !== undefined && event.incident_id !== null && typeof event.incident_id !== 'string') return 'INCIDENT_ID_INVALID';
   if (!uuid(event.event_id)) return 'EVENT_ID_INVALID';
   if (!EVENT_TYPES.has(event.event_type)) return 'EVENT_TYPE_INVALID';
 
   const source = event.source;
+  if (!onlyKeys(source, ['source_id', 'device_id', 'source_type', 'adapter_id', 'adapter_version', 'capability_id', 'authorization_scope_id'])) return 'SOURCE_PROPERTIES_INVALID';
   if (!source || !text(source.source_id) || !text(source.source_type)
     || !text(source.adapter_id) || !text(source.adapter_version)) return 'SOURCE_INVALID';
 
   const timing = event.timing;
+  if (!onlyKeys(timing, ['observed_at', 'observed_monotonic_ns', 'observed_clock_domain', 'received_at', 'clock_uncertainty_ms', 'measurement_age_ms'])) return 'TIMING_PROPERTIES_INVALID';
+  if (!timing || !Object.prototype.hasOwnProperty.call(timing, 'observed_at')) return 'OBSERVED_AT_REQUIRED';
   if (!timing || !CLOCK_DOMAINS.has(timing.observed_clock_domain)) return 'CLOCK_DOMAIN_INVALID';
   if (timing.observed_at !== null && timing.observed_at !== undefined && !validDate(timing.observed_at)) return 'OBSERVED_AT_INVALID';
   if (timing.observed_clock_domain !== 'UTC_UNIX' && timing.observed_at != null) return 'NON_UTC_OBSERVED_AT_PRESENT';
@@ -68,22 +78,38 @@ function validateEnvelopeShape(event) {
   if (!validDate(timing.received_at)) return 'RECEIVED_AT_INVALID';
 
   const provenance = event.provenance;
+  if (!onlyKeys(provenance, ['evidence_class', 'integrity_state', 'collection_method', 'parent_event_ids', 'validation_reference_ids', 'limitations'])) return 'PROVENANCE_PROPERTIES_INVALID';
   if (!provenance || !EVIDENCE_CLASSES.has(provenance.evidence_class)
     || !INTEGRITY_STATES.has(provenance.integrity_state)
     || !text(provenance.collection_method)) return 'PROVENANCE_INVALID';
 
   const payload = event.payload;
+  if (!onlyKeys(payload, ['payload_schema', 'data'])) return 'PAYLOAD_PROPERTIES_INVALID';
   if (!payload || !text(payload.payload_schema)
     || !payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) return 'PAYLOAD_INVALID';
 
   const evidence = event.evidence;
+  if (!onlyKeys(evidence, ['raw_payload_ref', 'raw_payload_sha256', 'content_type', 'byte_length', 'retention_class', 'redaction_applied'])) return 'EVIDENCE_PROPERTIES_INVALID';
   if (!evidence || !('raw_payload_ref' in evidence)
     || !('raw_payload_sha256' in evidence)
-    || !text(evidence.retention_class)
+    || !RETENTION_CLASSES.has(evidence.retention_class)
     || typeof evidence.redaction_applied !== 'boolean') return 'EVIDENCE_INVALID';
   if (evidence.raw_payload_sha256 != null
     && (typeof evidence.raw_payload_sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(evidence.raw_payload_sha256))) return 'PAYLOAD_DIGEST_INVALID';
 
+  if (evidence.byte_length != null && (!Number.isSafeInteger(evidence.byte_length) || evidence.byte_length < 0)) return 'BYTE_LENGTH_INVALID';
+  if (event.spatial != null) {
+    const spatial = event.spatial;
+    if (!onlyKeys(spatial, ['frame_id', 'position', 'orientation_quaternion', 'uncertainty_m', 'pose_status'])) return 'SPATIAL_PROPERTIES_INVALID';
+    if (spatial.pose_status != null && !['AVAILABLE', 'PARTIAL', 'UNAVAILABLE', 'UNKNOWN'].includes(spatial.pose_status)) return 'SPATIAL_STATUS_INVALID';
+    if (spatial.uncertainty_m != null && (typeof spatial.uncertainty_m !== 'number' || spatial.uncertainty_m < 0)) return 'SPATIAL_UNCERTAINTY_INVALID';
+    if (spatial.position != null && (!onlyKeys(spatial.position, ['x', 'y', 'z', 'unit'])
+      || !['m', 'cm', 'mm'].includes(spatial.position.unit)
+      || !['x', 'y', 'z'].every(key => typeof spatial.position[key] === 'number'))) return 'SPATIAL_POSITION_INVALID';
+    if (spatial.orientation_quaternion != null && (!onlyKeys(spatial.orientation_quaternion, ['x', 'y', 'z', 'w'])
+      || !['x', 'y', 'z', 'w'].every(key => typeof spatial.orientation_quaternion[key] === 'number'))) return 'SPATIAL_ORIENTATION_INVALID';
+  }
+  if (event.quality != null && !onlyKeys(event.quality, ['status', 'reason_codes', 'unit', 'calibration_reference', 'sampling_interval_ms'])) return 'QUALITY_PROPERTIES_INVALID';
   return null;
 }
 
