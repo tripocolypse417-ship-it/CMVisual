@@ -322,8 +322,16 @@ export default function LebanonDigitalTwin() {
                 <div className="text-lg font-semibold text-amber-300">{buildingRegistry.counts.quarantined_records.toLocaleString()}</div>
                 <div className="text-[9px] font-mono text-slate-500">QUARANTINED</div>
               </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-cyan-300">{buildingRegistry.counts.transient_authorized_records.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">USE-AUTHORIZED</div>
+              </div>
+              <div className="rounded-lg bg-black/20 p-2">
+                <div className="text-lg font-semibold text-rose-300">{buildingRegistry.counts.rights_blocked_records.toLocaleString()}</div>
+                <div className="text-[9px] font-mono text-slate-500">RIGHTS-BLOCKED</div>
+              </div>
             </div>
-            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Source identities remain separate; no cross-provider building merges. Height, floors, occupancy, entrances and interiors remain unknown. No database writes or offline cache.</p>
+            <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Use authorization is evaluated separately for transient access, persistence, offline caching, derivatives, redistribution and commercial use. Source identities remain separate; no cross-provider building merges. Height, floors, occupancy, entrances and interiors remain unknown. No database writes or offline cache.</p>
           </section>
 
           <section className="rounded-xl border border-white/10 bg-slate-900 p-3">
