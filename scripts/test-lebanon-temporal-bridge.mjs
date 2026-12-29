@@ -35,6 +35,10 @@ assert.ok(Object.isFrozen(accepted.events[0].envelope));
 assert.ok(Object.isFrozen(accepted.events[0].envelope.payload.data));
 assert.throws(() => { accepted.events[0].envelope.payload.data.twin_region_id = 'other-region'; }, TypeError);
 
+const unknownRetention = structuredClone(base);
+unknownRetention.evidence.retention_class = 'UNKNOWN';
+assert.equal(buildLebanonTemporalEvidenceProjection([unknownRetention]).event_count, 1);
+
 const badRetention = structuredClone(base);
 badRetention.evidence.retention_class = 'TEST';
 assert.equal(buildLebanonTemporalEvidenceProjection([badRetention]).rejected[0].reason, 'EVIDENCE_INVALID');
