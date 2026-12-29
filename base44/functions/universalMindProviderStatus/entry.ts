@@ -11,8 +11,8 @@ const PROVIDERS = Object.freeze([
   { id: 'nvidia', name: 'NVIDIA NIM', secret: 'NVIDIA_NIM_API_KEY', mode: 'hosted_api_or_local' },
   { id: 'cohere', name: 'Cohere', secret: 'COHERE_API_KEY', mode: 'hosted_api' },
   { id: 'xai', name: 'xAI', secret: 'XAI_API_KEY', mode: 'hosted_api' },
-  { id: 'meta', name: 'Meta Llama', secret: 'META_LLAMA_API_KEY', mode: 'local_or_hosted_inference' },
-  { id: 'microsoft', name: 'Microsoft Phi', secret: 'MICROSOFT_PHI_API_KEY', mode: 'local_or_hosted_inference' },
+  { id: 'meta', name: 'Meta Llama', secret: null, mode: 'local_runtime' },
+  { id: 'microsoft', name: 'Microsoft Phi', secret: null, mode: 'local_runtime' },
   { id: 'moonshot', name: 'Moonshot Kimi', secret: 'MOONSHOT_API_KEY', mode: 'hosted_api' },
 ]);
 
@@ -31,8 +31,8 @@ export default async function(req) {
       id: provider.id,
       name: provider.name,
       mode: provider.mode,
-      credentialConfigured: Boolean(Deno.env.get(provider.secret)),
-      connectionStatus: Deno.env.get(provider.secret) ? 'CREDENTIAL_PRESENT_NOT_VERIFIED' : 'CREDENTIAL_REQUIRED',
+      credentialConfigured: Boolean(provider.secret && Deno.env.get(provider.secret)),
+      connectionStatus: provider.mode === 'local_runtime' ? 'LOCAL_RUNTIME_REQUIRED' : (Deno.env.get(provider.secret) ? 'CREDENTIAL_PRESENT_NOT_VERIFIED' : 'CREDENTIAL_REQUIRED'),
       liveHealth: 'NOT_TESTED',
       dispatchEnabled: false,
     }));
