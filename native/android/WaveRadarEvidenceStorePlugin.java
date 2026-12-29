@@ -155,7 +155,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           call.reject("EVIDENCE_METADATA_MISMATCH: plaintext index metadata does not match authenticated event payload");
           return;
         }
-        output.put(new JSObject(event));
+        output.put(new JSObject(event.toString()));
       }
     } catch (Exception error) {
       call.reject("Could not read evidence journal: " + error.getMessage());
@@ -306,7 +306,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       }
       result.put("found", true);
       result.put("metadataIntegrity", "MATCHED_TO_ENCRYPTED_SNAPSHOT");
-      result.put("snapshot", new JSObject(snapshot));
+      result.put("snapshot", new JSObject(snapshot.toString()));
       call.resolve(result);
     } catch (Exception error) {
       call.reject("SNAPSHOT_READ_FAILED", error);
