@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MapContainer, TileLayer, GeoJSON, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, GeoJSON, Circle, CircleMarker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {
@@ -16,6 +16,7 @@ import {
   fetchLebanonUsgsOneMeterDemCoverage,
 } from '../lib/lebanonTwin/geo.js';
 import { buildLebanonTwinWorkspace } from '../lib/lebanonTwinWorkspace.js';
+import { isPointWithinGeoJson } from '../lib/lebanonTwin/spatialEvidence.js';
 import { nativeEvidenceStore } from '../lib/nativeEvidenceStore.js';
 import { createEvidenceJournalRepository } from '../lib/evidenceJournalRepository.js';
 
@@ -146,6 +147,21 @@ export default function LebanonDigitalTwin() {
   const ledgerEvents = evidenceLedger?.events ?? [];
   const unknownClockEvents = ledgerEvents.filter(event =>
     event.capturedAt == null || !['UTC', 'UTC_UNIX', 'UNIX_EPOCH_MILLISECONDS'].includes(event.clockDomain)
+  ).length;
+
+  const temporalEvents = twinWorkspace.temporal_evidence.events ?? [];
+  const mappedGnssEvents = useMemo(() => temporalEvents.filter(event =>
+    event.region_scope === 'LEBANON_DECLARED'
+    && event.spatial
+    && isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary)
+  ), [temporalEvents, layers.boundary]);
+  const declaredOutsideBoundaryEvents = temporalEvents.filter(event =>
+    event.region_scope === 'LEBANON_DECLARED'
+    && event.spatial
+    && !isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary)
+  ).length;
+  const unassignedGnssEvents = temporalEvents.filter(event =>
+    event.region_scope === 'UNASSIGNED' && event.spatial
   ).length;
 
   const exportIncidentEvidence = () => {
@@ -319,6 +335,22 @@ export default function LebanonDigitalTwin() {
                 {layers.microsoftBuildings && <GeoJSON data={layers.microsoftBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#fb923c', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#fb923c', fillOpacity: selectedBuilding?.id === feature.id ? 0.55 : 0.28 })} onEachFeature={selectBuildingFeature} />}
                 {layers.osmBuildings && <GeoJSON data={layers.osmBuildings} style={(feature) => ({ color: selectedBuilding?.id === feature.id ? '#ffffff' : '#22d3ee', weight: selectedBuilding?.id === feature.id ? 2 : 0.7, fillColor: '#22d3ee', fillOpacity: selectedBuilding?.id === feature.id ? 0.45 : 0.18 })} onEachFeature={selectBuildingFeature} />}
                 {layers.addresses && <GeoJSON data={layers.addresses} pointToLayer={(_feature, latlng) => L.circleMarker(latlng, { radius: 2, color: '#facc15', weight: 0.7, fillColor: '#facc15', fillOpacity: 0.75 })} onEachFeature={(feature, layer) => layer.on({ click: () => setSelectedAddress(feature) })} />}
+                {mappedGnssEvents.map(event => (
+                  <React.Fragment key={event.event_id}>
+                    <Circle center={[event.spatial.latitude, event.spatial.longitude]} radius={event.spatial.uncertainty_m} pathOptions={{ color: '#38bdf8', fillColor: '#38bdf8', fillOpacity: 0.10, weight: 1 }} />
+                    <CircleMarker center={[event.spatial.latitude, event.spatial.longitude]} radius={5} pathOptions={{ color: '#e0f2fe', fillColor: '#0284c7', fillOpacity: 0.95, weight: 1 }}>
+                      <Popup>
+                        <div className="text-xs">
+                          <strong>GNSS evidence · {event.event_id}</strong>
+                          <div>Device-reported uncertainty: ±{event.spatial.uncertainty_m.toFixed(1)} m</div>
+                          <div>Captured: {event.spatial.observed_at}</div>
+                          <div>Region: operator-declared Lebanon</div>
+                          <div>Not indoor or room-scale ground truth.</div>
+                        </div>
+                      </Popup>
+                    </CircleMarker>
+                  </React.Fragment>
+                ))}
                 {selectedAddress && <FlyToFeature feature={selectedAddress} />}
                 {layers.lidar && <GeoJSON data={layers.lidar} style={{ color: '#f87171', weight: 2, dashArray: '5 4', fillOpacity: 0 }} />}
                 {layers.dem && <GeoJSON data={layers.dem} style={{ color: '#fbbf24', weight: 1.5, dashArray: '2 4', fillOpacity: 0 }} />}
@@ -332,6 +364,7 @@ export default function LebanonDigitalTwin() {
               <span className="text-orange-400">■ MICROSOFT FOOTPRINTS</span>
               <span className="text-cyan-400">■ OSM FOOTPRINTS</span>
               <span className="text-yellow-400">● ADDRESS POINTS</span>
+              <span className="text-sky-300">● OPT-IN GNSS EVIDENCE</span>
               <span className="text-red-400">┄ 3DEP PROJECT INDEX</span>
             </div>
           </div>
@@ -401,6 +434,9 @@ export default function LebanonDigitalTwin() {
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-emerald-300">{twinWorkspace.temporal_evidence.lebanon_declared_event_count ?? 0}</div><div className="text-slate-500">LEBANON-DECLARED</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{twinWorkspace.temporal_evidence.unassigned_event_count ?? 0}</div><div className="text-slate-500">UNASSIGNED EVENTS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{unknownClockEvents}</div><div className="text-slate-500">UNKNOWN / NON-UTC CLOCKS</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-sky-300">{mappedGnssEvents.length}</div><div className="text-slate-500">MAPPED GNSS FIXES</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{unassignedGnssEvents}</div><div className="text-slate-500">GNSS FIXES UNASSIGNED</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{declaredOutsideBoundaryEvents}</div><div className="text-slate-500">DECLARED OUTSIDE BOUNDARY</div></div>
             </div>
             <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Incident events are read through bounded, cursor-checked pages. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
             <div className="mt-2 max-h-28 space-y-1 overflow-auto">
