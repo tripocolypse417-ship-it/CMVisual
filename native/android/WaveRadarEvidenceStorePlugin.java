@@ -445,7 +445,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       || !containsString(metadata.optJSONArray("authorized_uses"), "persistence")
       || !containsString(metadata.optJSONArray("authorized_uses"), "offline")) return "SOURCE_USE_PERMISSION_MISSING";
     if (metadata.optString("license", "").trim().isEmpty()
-      || !metadata.optString("source_id", "").trim().isEmpty() == false
+       || metadata.optString("source_id", "").trim().isEmpty()
       || !metadata.optString("source_url", "").startsWith("https://")
       || !metadata.optString("terms_url", "").startsWith("https://")
       || metadata.optString("rights_review_reference", "").trim().isEmpty()) return "SOURCE_REVIEW_EVIDENCE_INCOMPLETE";
@@ -467,7 +467,8 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     if (snapshot == null || !"waveradar-lebanon-twin-snapshot-v1".equals(snapshot.optString("schema_version", ""))) return "SNAPSHOT_SCHEMA_INVALID";
     if (!"lebanon-mo-us".equals(snapshot.optString("region_id", ""))) return "SNAPSHOT_REGION_INVALID";
     if (snapshot.optString("snapshot_id", "").trim().isEmpty()) return "SNAPSHOT_ID_REQUIRED";
-    if (parseUtcTimestamp(snapshot.optString("captured_at", null)) == null) return "SNAPSHOT_CAPTURE_TIME_INVALID";
+    Long capturedAt = parseUtcTimestamp(snapshot.optString("captured_at", null));
+    if (capturedAt == null || capturedAt > System.currentTimeMillis() + 60000L) return "SNAPSHOT_CAPTURE_TIME_INVALID";
     if (!"EPSG:4326".equals(snapshot.optString("coordinate_reference_system", ""))) return "SNAPSHOT_CRS_INVALID";
     if (!snapshot.optBoolean("persistence_allowed", false) || !snapshot.optBoolean("offline_cache_allowed", false)) return "SNAPSHOT_USE_NOT_AUTHORIZED";
     if (!"NOT_ASSESSED".equals(snapshot.optString("quality_status", "")) || snapshot.optBoolean("operational_eligibility", true)) return "SNAPSHOT_QUALITY_OR_OPERATIONAL_FLAG_INVALID";
@@ -476,6 +477,16 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     JSONArray manifest = snapshot.optJSONArray("source_manifest");
     JSONArray blocked = snapshot.optJSONArray("blocked_layers");
     if (layers == null || layers.length() == 0 || manifest == null || manifest.length() != layers.length() || blocked == null) return "SNAPSHOT_LAYER_MANIFEST_INVALID";
+    for (int i = 0; i < blocked.length(); i++) {
+      JSONObject blockedLayer = blocked.optJSONObject(i);
+      if (blockedLayer == null || blockedLayer.has("features")) return "BLOCKED_LAYER_PAYLOAD_MUST_NOT_BE_PERSISTED";
+    }
+    Object featureCountValue = snapshot.opt("feature_count");
+    if (!(featureCountValue instanceof Number)
+      || !Double.isFinite(((Number) featureCountValue).doubleValue())
+      || Math.rint(((Number) featureCountValue).doubleValue()) != ((Number) featureCountValue).doubleValue()) {
+      return "SNAPSHOT_FEATURE_COUNT_INVALID";
+    }
     long count = 0;
     long now = System.currentTimeMillis();
     java.util.HashSet<String> layerKeys = new java.util.HashSet<>();
@@ -491,8 +502,13 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       if (rightsError != null) return rightsError;
       if (!metadata.optString("source_id", "").equals(manifestEntry.optString("source_id", ""))
         || !metadata.optString("source_url", "").equals(manifestEntry.optString("source_url", ""))
+        || !metadata.optString("license", "").equals(manifestEntry.optString("license", ""))
+        || !metadata.optString("rights_state", "").equals(manifestEntry.optString("rights_state", ""))
         || !metadata.optString("terms_url", "").equals(manifestEntry.optString("terms_url", ""))
-        || !metadata.optString("rights_reviewed_at", "").equals(manifestEntry.optString("rights_reviewed_at", ""))) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
+        || !metadata.optString("rights_reviewed_at", "").equals(manifestEntry.optString("rights_reviewed_at", ""))
+        || metadata.optBoolean("persistence_allowed", false) != manifestEntry.optBoolean("persistence_allowed", false)
+        || metadata.optBoolean("offline_cache_allowed", false) != manifestEntry.optBoolean("offline_cache_allowed", false)
+        || !metadata.optString("rights_review_reference", "").equals(manifestEntry.optString("rights_review_reference", ""))) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
       count += features.length();
     }
     if (snapshot.optInt("feature_count", -1) != count) return "SNAPSHOT_FEATURE_COUNT_MISMATCH";
