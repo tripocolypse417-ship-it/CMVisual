@@ -228,6 +228,26 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
           calibration_status: 'UNVERIFIED',
         }
       : null;
+    const reference = event.payload?.referenceCoordinates;
+    const referenceAccuracy = reference?.accuracyMeters;
+    const controlPoint = event.payload?.comparisonMethod === 'HAVERSINE_WGS84_HORIZONTAL_RESIDUAL'
+      && text(event.payload?.referenceSource)
+      && Number.isFinite(reference?.latitude) && reference.latitude >= -90 && reference.latitude <= 90
+      && Number.isFinite(reference?.longitude) && reference.longitude >= -180 && reference.longitude <= 180
+      && (referenceAccuracy == null || (Number.isFinite(referenceAccuracy) && referenceAccuracy >= 0))
+      ? {
+          latitude: reference.latitude,
+          longitude: reference.longitude,
+          uncertainty_m: referenceAccuracy ?? null,
+          coordinate_reference_system: 'EPSG:4326',
+          source: event.payload.referenceSource,
+          verification_status: 'OPERATOR_SUPPLIED_UNVERIFIED',
+          horizontal_error_m: Number.isFinite(event.payload.horizontalErrorMeters)
+            ? event.payload.horizontalErrorMeters : null,
+          combined_uncertainty_m: Number.isFinite(event.payload.combinedUncertaintyMeters)
+            ? event.payload.combinedUncertaintyMeters : null,
+        }
+      : null;
     return {
       event_id: event.eventId,
       event_type: event.eventType,
@@ -238,6 +258,7 @@ export function buildLebanonEvidenceLedgerProjection(ledger) {
       region_scope: regionScope,
       region_assignment_method: event.payload?.region_assignment_method ?? null,
       spatial,
+      control_point: controlPoint,
       observed_at: observedAt,
       received_at: receivedAt,
       clock_domain: event.clockDomain || 'UNKNOWN',
