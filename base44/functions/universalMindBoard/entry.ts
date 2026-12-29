@@ -43,7 +43,7 @@ export default async function(req) {
       if (typeof message.body !== 'string' || !message.body.trim() || message.body.length > 20000) return errorResponse('BODY_INVALID', 400);
       if (!['project','restricted'].includes(message.sensitivity)) return errorResponse('SENSITIVITY_INVALID', 400);
       const sourceRefs = Array.isArray(message.source_refs) ? message.source_refs : [];
-      if (sourceRefs.length > 20 || sourceRefs.some(ref => typeof ref !== 'string' || ref.length > 500)) return errorResponse('SOURCE_REFS_INVALID', 400);
+      if (sourceRefs.length > 20 || sourceRefs.some(ref => !ref || typeof ref !== 'object' || typeof ref.kind !== 'string' || typeof ref.id !== 'string' || ref.kind.length > 80 || ref.id.length > 500)) return errorResponse('SOURCE_REFS_INVALID', 400);
       const record = await base44.entities.UniversalMindBoardMessage.create({
         message_id: message.message_id,
         protocol: PROTOCOL,
