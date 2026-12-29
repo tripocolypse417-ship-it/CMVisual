@@ -1,4 +1,5 @@
 import { isPolygonGeometry } from './geo.js';
+import { evaluateLayerUse } from './dataRights.js';
 
 const UNKNOWN_BUILDING_ATTRIBUTES = Object.freeze({
   height_m: null,
@@ -95,7 +96,12 @@ export function buildBuildingRegistry(collections, { region = 'Lebanon, Missouri
         retrieved_at: properties.retrieved_at ?? metadata.retrieved_at ?? null,
         license: properties.license ?? metadata.license ?? null,
         rights_state: metadata.rights_state ?? 'UNKNOWN',
-        persistence_allowed: metadata.persistence_allowed === true,
+        rights_decisions: Object.freeze(Object.fromEntries(
+          ['transient', 'persistence', 'offline', 'derivative', 'redistribution', 'commercial']
+            .map((use) => [use, evaluateLayerUse(metadata, use)])
+        )),
+        persistence_allowed: metadata.persistence_allowed === true
+          && evaluateLayerUse(metadata, 'persistence').allowed,
         evidence_class: 'REFERENCE_DATA',
         validation_state: 'UNVERIFIED',
         geometry_version: fingerprint,
