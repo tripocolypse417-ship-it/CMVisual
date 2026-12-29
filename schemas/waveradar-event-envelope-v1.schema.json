@@ -40,6 +40,12 @@
         "null"
       ]
     },
+    "session_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "source": {
       "type": "object",
       "additionalProperties": false,
