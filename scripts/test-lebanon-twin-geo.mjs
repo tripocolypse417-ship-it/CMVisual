@@ -90,12 +90,10 @@ assert.throws(() => buildOverpassBuildingQuery({ south: 1, west: 2, north: 0, ea
 
 const cityBoundaryMock = async (url) => {
   const parsed = new URL(url);
+  if (parsed.searchParams.get('returnIdsOnly') === 'true') return response({ objectIdFieldName: 'FID', objectIds: [1] });
   assert.equal(parsed.searchParams.get('f'), 'geojson');
   assert.equal(parsed.searchParams.get('outSR'), '4326');
-  return response({
-    type: 'FeatureCollection',
-    features: [{ type: 'Feature', id: 1, properties: { NAME: 'Lebanon' }, geometry: square }],
-  });
+  return response({ type: 'FeatureCollection', features: [{ type: 'Feature', id: 1, properties: { FID: 1, NAME: 'Lebanon' }, geometry: square }] });
 };
 const officialBoundary = await fetchLebanonOfficialBoundary({ fetchImpl: cityBoundaryMock, now: () => '2026-12-28T00:00:00.000Z' });
 assert.equal(officialBoundary.features.length, 1);
@@ -158,9 +156,11 @@ await assert.rejects(
   fetchLebanonOsmBuildings({
     fetchImpl: async (url) => {
       if (String(url).includes('/FeatureServer/1/query')) {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('returnIdsOnly') === 'true') return response({ objectIdFieldName: 'FID', objectIds: [1] });
         return response({
           type: 'FeatureCollection',
-          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-92.65, 37.65] }, properties: {} }],
+          features: [{ type: 'Feature', id: 1, properties: { FID: 1 }, geometry: { type: 'Point', coordinates: [-92.65, 37.65] } }],
         });
       }
       blockedOverpassCalls += 1;
@@ -176,7 +176,9 @@ assert.equal(blockedOverpassCalls, 0);
 let addressQueryFields = '';
 await fetchLebanonCityLayer('addresses', {
   fetchImpl: async (url) => {
-    addressQueryFields = new URL(url).searchParams.get('outFields');
+    const parsed = new URL(url);
+    addressQueryFields = parsed.searchParams.get('outFields') || '';
+    if (parsed.searchParams.get('returnIdsOnly') === 'true') return response({ objectIdFieldName: 'OBJECTID', objectIds: [] });
     return response({ type: 'FeatureCollection', features: [] });
   },
 });
@@ -194,15 +196,20 @@ let pageCalls = 0;
 const pagedFetch = async (url) => {
   const parsed = new URL(url);
   assert.equal(parsed.pathname.endsWith('/FeatureServer/0/query'), true);
-  const offset = Number(parsed.searchParams.get('resultOffset'));
   pageCalls += 1;
-  const features = offset === 0 ? [{ id: 1 }, { id: 2 }] : [{ id: 3 }];
-  return response({ type: 'FeatureCollection', features, exceededTransferLimit: offset === 0 });
+  if (parsed.searchParams.get('returnIdsOnly') === 'true') return response({ objectIdFieldName: 'FID', objectIds: [3, 1, 2] });
+  const ids = parsed.searchParams.get('objectIds').split(',');
+  return response({ type: 'FeatureCollection', features: ids.map((id) => ({ id: Number(id), properties: { FID: Number(id) } })) });
 };
 const roads = await fetchLebanonCityLayer('roads', { fetchImpl: pagedFetch, pageSize: 2 });
-assert.equal(pageCalls, 2);
-assert.equal(roads.features.length, 3);
+assert.equal(pageCalls, 3);
+assert.deepEqual(roads.features.map((feature) => feature.id), [1, 2, 3]);
+assert.equal(roads.metadata.selected_object_id_count, 3);
+assert.equal(roads.metadata.object_id_field, 'FID');
+assert.equal(roads.metadata.retrieval_method, 'OBJECT_ID_MANIFEST_BATCHES');
 assert.equal(roads.metadata.rights_state, 'UNRESOLVED');
+await assert.rejects(fetchLebanonCityLayer('roads', { fetchImpl: async (url) => response(new URL(url).searchParams.get('returnIdsOnly') === 'true' ? { objectIdFieldName: 'FID', objectIds: [7, 7] } : { type: 'FeatureCollection', features: [] }) }), /duplicate object IDs/);
+await assert.rejects(fetchLebanonCityLayer('roads', { fetchImpl: async (url) => response(new URL(url).searchParams.get('returnIdsOnly') === 'true' ? { objectIdFieldName: 'FID', objectIds: [7, 8] } : { type: 'FeatureCollection', features: [{ id: 7, properties: { FID: 7 } }] }) }), /object-ID reconciliation failed/);
 
 
 
@@ -274,3 +281,26 @@ assert.equal(demIndex.metadata.layer, '1 Meter DEM');
 await assert.rejects(fetchLebanonUsgsLidarCoverage({ type: 'Point', coordinates: [0, 0] }), /valid Lebanon municipal polygon/);
 
 console.log('Lebanon twin geospatial intake tests passed.');
+
+
+let oversizedGeometryRequests = 0;
+await assert.rejects(
+  fetchLebanonCityLayer('roads', {
+    maxFeatures: 2,
+    fetchImpl: async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('returnIdsOnly') === 'true') {
+        return response({ objectIdFieldName: 'FID', objectIds: [1, 2, 3] });
+      }
+      oversizedGeometryRequests += 1;
+      return response({ type: 'FeatureCollection', features: [] });
+    },
+  }),
+  /object-ID manifest exceeds maxFeatures/
+);
+assert.equal(oversizedGeometryRequests, 0, 'oversized GIS manifests must be rejected before geometry retrieval');
+
+await assert.rejects(
+  fetchLebanonCityLayer('roads', { maxFeatures: 100001, fetchImpl: async () => response({}) }),
+  /maxFeatures must be an integer from 1 to 100000/
+);
