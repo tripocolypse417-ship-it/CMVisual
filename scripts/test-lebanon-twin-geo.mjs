@@ -281,3 +281,26 @@ assert.equal(demIndex.metadata.layer, '1 Meter DEM');
 await assert.rejects(fetchLebanonUsgsLidarCoverage({ type: 'Point', coordinates: [0, 0] }), /valid Lebanon municipal polygon/);
 
 console.log('Lebanon twin geospatial intake tests passed.');
+
+
+let oversizedGeometryRequests = 0;
+await assert.rejects(
+  fetchLebanonCityLayer('roads', {
+    maxFeatures: 2,
+    fetchImpl: async (url) => {
+      const parsed = new URL(url);
+      if (parsed.searchParams.get('returnIdsOnly') === 'true') {
+        return response({ objectIdFieldName: 'FID', objectIds: [1, 2, 3] });
+      }
+      oversizedGeometryRequests += 1;
+      return response({ type: 'FeatureCollection', features: [] });
+    },
+  }),
+  /object-ID manifest exceeds maxFeatures/
+);
+assert.equal(oversizedGeometryRequests, 0, 'oversized GIS manifests must be rejected before geometry retrieval');
+
+await assert.rejects(
+  fetchLebanonCityLayer('roads', { maxFeatures: 100001, fetchImpl: async () => response({}) }),
+  /maxFeatures must be an integer from 1 to 100000/
+);
