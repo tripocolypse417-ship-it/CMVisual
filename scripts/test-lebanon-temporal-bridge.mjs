@@ -77,6 +77,7 @@ const wrongFrameLedger = {
   rejected: [],
 };
 assert.equal(buildLebanonEvidenceLedgerProjection(wrongFrameLedger).events[0].spatial, null);
+assert.equal(buildLebanonEvidenceLedgerProjection(wrongFrameLedger).events[0].control_point, null);
 assert.equal(ledgerProjection.events[1].timeline_at, null);
 assert.equal(ledgerProjection.events[1].received_at, null);
 assert.equal(ledgerProjection.operational_eligibility, false);
