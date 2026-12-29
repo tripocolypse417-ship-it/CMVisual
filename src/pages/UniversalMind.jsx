@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, ClipboardList, Database, MessageSquare, Send, ShieldCheck, WifiOff } from 'lucide-react';
 import { createMessageEnvelope, CHANNELS, MESSAGE_KINDS } from '@/lib/universalMindProtocol';
@@ -28,6 +29,67 @@ export default function UniversalMind() {
   const [kind, setKind] = useState('discussion');
   const [draft, setDraft] = useState('');
   const [storageAvailable, setStorageAvailable] = useState(true);
+  const [memoryItems, setMemoryItems] = useState([]);
+  const [memoryTitle, setMemoryTitle] = useState('');
+  const [memoryContent, setMemoryContent] = useState('');
+  const [memoryType, setMemoryType] = useState('PROJECT_CONTEXT');
+  const [memoryLoading, setMemoryLoading] = useState(true);
+  const [memorySaving, setMemorySaving] = useState(false);
+  const [memoryError, setMemoryError] = useState('');
+
+  const loadPersistentMemory = useCallback(async () => {
+    setMemoryLoading(true);
+    setMemoryError('');
+    try {
+      const response = await base44.functions.invoke('universalMindMemory', { action: 'list', status: 'ACTIVE', limit: 50 });
+      setMemoryItems(Array.isArray(response.data?.items) ? response.data.items : []);
+    } catch {
+      setMemoryError('Persistent memory is not available in this preview yet. The server function must be installed and the app authenticated.');
+    } finally {
+      setMemoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadPersistentMemory();
+  }, [loadPersistentMemory]);
+
+  async function savePersistentMemory(event) {
+    event.preventDefault();
+    if (!memoryTitle.trim() || !memoryContent.trim() || memorySaving) return;
+    setMemorySaving(true);
+    setMemoryError('');
+    try {
+      const response = await base44.functions.invoke('universalMindMemory', {
+        action: 'create',
+        memory: {
+          title: memoryTitle.trim(),
+          content: memoryContent.trim(),
+          memory_type: memoryType,
+          classification: 'INTERNAL',
+          tags: ['owner-workspace'],
+          source_agent: 'owner',
+          provenance: { origin: 'Universal Mind workspace UI', recorded_at: new Date().toISOString() },
+        },
+      });
+      if (response.data?.item) setMemoryItems(current => [response.data.item, ...current]);
+      setMemoryTitle('');
+      setMemoryContent('');
+    } catch {
+      setMemoryError('Memory could not be saved. Confirm the authenticated server function is installed.');
+    } finally {
+      setMemorySaving(false);
+    }
+  }
+
+  async function archivePersistentMemory(id) {
+    try {
+      await base44.functions.invoke('universalMindMemory', { action: 'archive', id });
+      setMemoryItems(current => current.filter(item => item.id !== id));
+    } catch {
+      setMemoryError('Memory could not be archived.');
+    }
+  }
 
   useEffect(() => {
     try {
