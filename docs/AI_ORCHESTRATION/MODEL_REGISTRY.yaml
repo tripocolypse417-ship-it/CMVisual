@@ -1,0 +1,49 @@
+schema_version: 1
+registry_status: draft
+note: Model names are provider families only. Exact deployed model IDs, versions, context limits, tool access, and data-retention terms must be recorded from provider/runtime evidence before execution.
+models:
+  - model_id: openai_primary
+    provider: OpenAI
+    family: ChatGPT
+    version: runtime-reported
+    role: coordination_implementation
+    enabled: false
+    validation_status: NOT_TESTED
+    data_classification_allowed: task_scoped_non_secret
+  - model_id: anthropic_independent
+    provider: Anthropic
+    family: Claude
+    version: runtime-reported
+    role: independent_review_engineering
+    enabled: false
+    validation_status: NOT_TESTED
+    data_classification_allowed: task_scoped_non_secret
+  - model_id: google_specialist
+    provider: Google
+    family: Gemini
+    version: runtime-reported
+    role: specialist_cross_check
+    enabled: false
+    validation_status: NOT_TESTED
+    data_classification_allowed: task_scoped_non_secret
+  - model_id: hermes_specialist
+    provider: user_selected_runtime
+    family: Hermes
+    version: runtime-reported
+    role: specialist_local_agent
+    enabled: false
+    validation_status: NOT_TESTED
+    data_classification_allowed: task_scoped_non_secret
+required_model_record_fields:
+  - provider_model_id
+  - exact_version
+  - capability_snapshot
+  - tool_permissions
+  - data_retention_terms_reference
+  - license_or_terms_reference
+  - evaluation_dataset_digest
+  - evaluation_method
+  - validation_status
+  - enabled_by
+  - enabled_at
+  - rollback_or_disable_method
