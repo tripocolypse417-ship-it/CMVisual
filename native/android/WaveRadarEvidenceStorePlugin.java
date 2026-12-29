@@ -357,8 +357,16 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       result.put("latestSequence", cursor.getLong(1));
       result.put("storage", "ANDROID_APP_PRIVATE_SQLITE");
       Cursor plaintext = db.rawQuery("SELECT COUNT(*) FROM evidence_events WHERE event_json NOT LIKE 'wrenc:v1:%'", null);
+      Cursor plaintextSnapshots = db.rawQuery("SELECT COUNT(*) FROM twin_snapshots WHERE snapshot_json NOT LIKE 'wrenc:v1:%'", null);
       boolean payloadEncrypted = false;
-      try { plaintext.moveToFirst(); payloadEncrypted = plaintext.getLong(0) == 0L; } finally { plaintext.close(); }
+      try {
+        plaintext.moveToFirst();
+        plaintextSnapshots.moveToFirst();
+        payloadEncrypted = plaintext.getLong(0) == 0L && plaintextSnapshots.getLong(0) == 0L;
+      } finally {
+        plaintext.close();
+        plaintextSnapshots.close();
+      }
       result.put("payloadEncryptedAtRest", payloadEncrypted);
       result.put("metadataEncryptedAtRest", false);
       Cursor snapshots = db.rawQuery("SELECT COUNT(*) FROM twin_snapshots", null);
