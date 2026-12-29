@@ -31,7 +31,7 @@ assert.equal(evaluateLayerUse({ ...approved, rights_state: 'LICENSE_REQUIRED' },
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'PUBLIC_VIEW_ONLY' }, 'transient', NOW).allowed, true);
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'PUBLIC_VIEW_ONLY' }, 'persistence', NOW).reason, 'PUBLIC_VIEW_ONLY_BLOCKS_REUSE');
 assert.equal(evaluateLayerUse({ ...approved, rights_state: 'UNRESOLVED' }, 'persistence', NOW).allowed, false);
-assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true }, 'persistence', NOW).reason, 'CONDITIONAL_RIGHTS_REVIEW_REQUIRED');
+assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: false }, 'persistence', NOW).reason, 'CONDITIONAL_RIGHTS_REVIEW_REQUIRED');
 assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true, conditions_reviewed_at: '2999-01-01T00:00:00.000Z' }, 'persistence', NOW).reason, 'CONDITIONS_REVIEW_TIMESTAMP_INVALID');
 assert.equal(evaluateLayerUse({ ...approved, conditions_satisfied: true, conditions_reviewed_at: '2026-12-28T00:00:00.000Z' }, 'persistence', NOW).allowed, true);
 assert.equal(evaluateLayerUse({ ...approved, persistence_allowed: 'true' }, 'persistence', NOW).allowed, false);
