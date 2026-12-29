@@ -97,12 +97,14 @@ const knownPointCheck = {
   recordedAt: '2026-11-17T12:05:00.000Z',
   evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
   calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+  location: gnssFix,
 };
 const knownPointEvent = toKnownPointEvidenceEvent({
   check: knownPointCheck, deviceId: 'device-local-1', sessionId: 'session-4',
   sequence: 3, receivedAt: '2026-11-17T12:05:00.100Z', regionId: 'lebanon-mo-us',
 });
 assert.equal(knownPointEvent.eventType, 'OBSERVATION');
+assert.equal(knownPointEvent.coordinateFrame, 'WGS84');
 assert.equal(knownPointEvent.evidenceClass, 'UNKNOWN');
 assert.equal(knownPointEvent.capturedAt, Date.parse(knownPointCheck.recordedAt));
 assert.equal(knownPointEvent.receivedAt, Date.parse('2026-11-17T12:05:00.100Z'));
