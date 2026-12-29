@@ -156,9 +156,11 @@ await assert.rejects(
   fetchLebanonOsmBuildings({
     fetchImpl: async (url) => {
       if (String(url).includes('/FeatureServer/1/query')) {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('returnIdsOnly') === 'true') return response({ objectIdFieldName: 'FID', objectIds: [1] });
         return response({
           type: 'FeatureCollection',
-          features: [{ type: 'Feature', geometry: { type: 'Point', coordinates: [-92.65, 37.65] }, properties: {} }],
+          features: [{ type: 'Feature', id: 1, properties: { FID: 1 }, geometry: { type: 'Point', coordinates: [-92.65, 37.65] } }],
         });
       }
       blockedOverpassCalls += 1;
