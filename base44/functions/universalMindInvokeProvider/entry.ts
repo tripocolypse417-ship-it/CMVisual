@@ -102,7 +102,7 @@ export default async function(req) {
     const providerId = typeof body.providerId === 'string' ? body.providerId : '';
     const config = PROVIDERS[providerId];
     if (!config) return Response.json({ error: 'PROVIDER_NOT_SUPPORTED_BY_HOSTED_GATEWAY' }, { status: 400, headers: cors });
-    if (body.dataClass !== 'public' || body.egressApproval !== 'PUBLIC_DATA_ONLY') {
+    if (body.dataClass !== 'public' || body.egressApproval !== 'PUBLIC_DATA_ONLY' || body.ownerAttestsPublicOnly !== true) {
       return Response.json({ error: 'EGRESS_BLOCKED_PUBLIC_DATA_ONLY', dispatchEnabled: false }, { status: 403, headers: cors });
     }
     if (!Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 20 ||
