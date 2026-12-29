@@ -1,4 +1,5 @@
 import { buildBuildingRegistry } from './lebanonTwin/buildingRegistry.js';
+import { buildLebanonTemporalEvidenceProjection } from './lebanonTemporalEvidenceBridge.js';
 
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 export const LEBANON_TWIN_WORKSPACE_VERSION = '1.0.0';
@@ -36,6 +37,7 @@ function sourceManifest(layers) {
 export function buildLebanonTwinWorkspace({
   layers = {},
   temporalProjection = null,
+  eventEnvelopes = null,
   capturedAt = new Date().toISOString(),
   snapshotId = null,
 } = {}) {
@@ -46,12 +48,21 @@ export function buildLebanonTwinWorkspace({
   if (!Number.isFinite(captured) || new Date(captured).toISOString() !== capturedAt) {
     throw new TypeError('LEBANON_WORKSPACE_CAPTURE_TIME_MUST_BE_CANONICAL_UTC');
   }
-  if (temporalProjection !== null) {
-    if (!temporalProjection || temporalProjection.region_id !== LEBANON_TWIN_REGION_ID
-      || temporalProjection.projection_type !== 'READ_ONLY_TEMPORAL_EVIDENCE'
-      || temporalProjection.operational_eligibility !== false
-      || !Array.isArray(temporalProjection.events)
-      || !Array.isArray(temporalProjection.rejected)) {
+  if (eventEnvelopes !== null && !Array.isArray(eventEnvelopes)) {
+    throw new TypeError('CANONICAL_EVENT_ENVELOPES_MUST_BE_ARRAY');
+  }
+  if (temporalProjection !== null && eventEnvelopes !== null) {
+    throw new TypeError('SUPPLY_EVENT_ENVELOPES_OR_TEMPORAL_PROJECTION_NOT_BOTH');
+  }
+  const canonicalProjection = eventEnvelopes !== null
+    ? buildLebanonTemporalEvidenceProjection(eventEnvelopes)
+    : temporalProjection;
+  if (canonicalProjection !== null) {
+    if (!canonicalProjection || canonicalProjection.region_id !== LEBANON_TWIN_REGION_ID
+      || canonicalProjection.projection_type !== 'READ_ONLY_TEMPORAL_EVIDENCE'
+      || canonicalProjection.operational_eligibility !== false
+      || !Array.isArray(canonicalProjection.events)
+      || !Array.isArray(canonicalProjection.rejected)) {
       throw new TypeError('TEMPORAL_PROJECTION_NOT_COMPATIBLE_OR_NOT_READ_ONLY');
     }
   }
@@ -104,13 +115,14 @@ export function buildLebanonTwinWorkspace({
     captured_at: capturedAt,
     geographic_snapshot: geographicSnapshot,
     building_registry: buildingRegistry,
-    temporal_evidence: temporalProjection
+    temporal_evidence: canonicalProjection
       ? {
           status: 'READ_ONLY_PROJECTION_ATTACHED',
-          event_count: temporalProjection.event_count,
-          lebanon_declared_event_count: temporalProjection.lebanon_declared_event_count,
-          unassigned_event_count: temporalProjection.unassigned_event_count,
-          projection: temporalProjection,
+          event_count: canonicalProjection.event_count,
+          lebanon_declared_event_count: canonicalProjection.lebanon_declared_event_count,
+          unassigned_event_count: canonicalProjection.unassigned_event_count,
+          rejected_count: canonicalProjection.rejected.length,
+          projection: canonicalProjection,
         }
       : {
           status: 'NOT_CONNECTED',
