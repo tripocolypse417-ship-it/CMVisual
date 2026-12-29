@@ -78,6 +78,7 @@ assert.equal(Object.isFrozen(immutableRegistry.records[0].geometry.coordinates[0
 assert.throws(() => { immutableRegistry.records[0].geometry.coordinates[0][0][0] = 0; }, TypeError);
 
 assert.throws(() => buildBuildingRegistry({}), /must be an array/);
-const missingFeatures = buildBuildingRegistry([{ metadata: { source: 'No features' } }]);\nassert.equal(missingFeatures.quarantined[0].reason, 'SOURCE_METADATA_OR_FEATURES_INVALID');
+const missingFeatures = buildBuildingRegistry([{ metadata: { source: 'No features' } }]);
+assert.equal(missingFeatures.quarantined[0].reason, 'SOURCE_METADATA_OR_FEATURES_INVALID');
 
 console.log('Lebanon building registry tests: PASS');
