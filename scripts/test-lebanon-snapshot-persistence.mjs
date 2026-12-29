@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { buildPersistableLebanonSnapshot } from '../src/lib/lebanonTwin/snapshotPersistence.js';
+import { fetchLebanonUsgsLidarCoverage } from '../src/lib/lebanonTwin/geo.js';
 
 const capturedAt = '2026-12-29T12:00:00.000Z';
 const approvedMetadata = {
@@ -36,6 +37,30 @@ assert.equal(approved.blocked_layers.length, 1);
 assert.equal(JSON.stringify(approved).includes('road-1'), false);
 assert.equal(approved.operational_eligibility, false);
 assert.equal(Object.isFrozen(approved), true);
+
+const boundaryGeometry = {
+  type: 'Polygon',
+  coordinates: [[[-92.67, 37.67], [-92.65, 37.67], [-92.65, 37.69], [-92.67, 37.69], [-92.67, 37.67]]],
+};
+const usgsCoverage = await fetchLebanonUsgsLidarCoverage(boundaryGeometry, {
+  now: () => capturedAt,
+  fetchImpl: async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      type: 'FeatureCollection',
+      features: [{ type: 'Feature', id: 'usgs-coverage-1', properties: {}, geometry: null }],
+    }),
+  }),
+});
+const usgsSnapshot = buildPersistableLebanonSnapshot({
+  layers: { lidar: usgsCoverage },
+  capturedAt,
+  now: Date.parse(capturedAt),
+});
+assert.equal(usgsSnapshot.persistence_allowed, true);
+assert.equal(usgsSnapshot.authorized_layers[0].metadata.source_id, 'usgs:3dep:8');
+assert.equal(usgsSnapshot.authorized_layers[0].metadata.authorized_uses.includes('offline'), true);
 
 const conditional = buildPersistableLebanonSnapshot({
   layers: {
