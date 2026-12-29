@@ -59,6 +59,12 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
           invalid.put(i);
           continue;
         }
+        if (!(event.opt("eventId") instanceof String) || !(event.opt("incidentId") instanceof String)
+          || !validOptionalLong(event, "capturedAt") || !validOptionalLong(event, "receivedAt")
+          || !validOptionalString(event, "clockDomain")) {
+          invalid.put(i);
+          continue;
+        }
         String eventId = event.optString("eventId", "").trim();
         String incidentId = event.optString("incidentId", "").trim();
         if (eventId.isEmpty() || incidentId.isEmpty()) {
@@ -72,19 +78,20 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
         }
         Cursor existing = db.query("evidence_events", new String[]{"event_id", "incident_id", "captured_at", "received_at", "clock_domain", "event_json"}, "event_id = ?", new String[]{eventId}, null, null, null, "1");
         boolean exists = false;
+        boolean priorMetadataValid = false;
         String prior = null;
         try {
           if (existing.moveToFirst()) {
             exists = true;
             prior = decryptPayload(getContext(), existing.getString(5));
-            if (!metadataMatches(event, existing, 0, 1, 2, 3, 4)) collisions.put(eventId);
+            priorMetadataValid = metadataMatches(event, existing, 0, 1, 2, 3, 4);
           }
         } finally {
           existing.close();
         }
         if (exists) {
-          if (encoded.equals(prior) && !collisions.toString().contains(eventId)) duplicates++;
-          else if (!collisions.toString().contains(eventId)) collisions.put(eventId);
+          if (encoded.equals(prior) && priorMetadataValid) duplicates++;
+          else collisions.put(eventId);
           continue;
         }
         android.content.ContentValues values = new android.content.ContentValues();
@@ -220,6 +227,19 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       .build();
     generator.init(spec);
     return generator.generateKey();
+  }
+
+  private static boolean validOptionalLong(JSONObject event, String key) {
+    if (!event.has(key) || event.isNull(key)) return true;
+    Object value = event.opt(key);
+    if (!(value instanceof Number)) return false;
+    double number = ((Number) value).doubleValue();
+    return Double.isFinite(number) && Math.rint(number) == number
+      && number >= Long.MIN_VALUE && number <= Long.MAX_VALUE;
+  }
+
+  private static boolean validOptionalString(JSONObject event, String key) {
+    return !event.has(key) || event.isNull(key) || event.opt(key) instanceof String;
   }
 
   private static boolean metadataMatches(
