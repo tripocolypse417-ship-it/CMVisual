@@ -4,7 +4,7 @@ import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
 import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
-import { toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
+import { toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -89,6 +89,13 @@ export default function PhysicalValidation() {
   };
 
   const sampleInFlight = useRef(false);
+  const evidenceWriteQueue = useRef(Promise.resolve());
+  const appendEvidenceEvent = (event) => {
+    const next = evidenceWriteQueue.current.catch(() => undefined)
+      .then(() => nativeEvidenceStore.append([event]));
+    evidenceWriteQueue.current = next.catch(() => undefined);
+    return next;
+  };
 
   const takeSample = async () => {
     // Native bridge calls can take longer than the 250 ms sample interval.
@@ -120,7 +127,7 @@ export default function PhysicalValidation() {
         regionId: sessionRegionIdRef.current,
       });
       try {
-        const persisted = await nativeEvidenceStore.append([journalEvent]);
+        const persisted = await appendEvidenceEvent(journalEvent);
         if (!persisted.available) setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · BROWSER ONLY');
         else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
           setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
@@ -212,6 +219,28 @@ export default function PhysicalValidation() {
       try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(next)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
       return next;
     });
+    if (!run) {
+      sessionIdRef.current = makeId('validation');
+      sessionRegionIdRef.current = regionAssignment === 'LEBANON_OPERATOR_DECLARED' ? 'lebanon-mo-us' : null;
+      sampleSequenceRef.current = 0;
+    }
+    sampleSequenceRef.current += 1;
+    const journalEvent = toKnownPointEvidenceEvent({
+      check,
+      deviceId,
+      sessionId: sessionIdRef.current,
+      sequence: sampleSequenceRef.current,
+      receivedAt: Date.now(),
+      regionId: sessionRegionIdRef.current,
+    });
+    void appendEvidenceEvent(journalEvent).then((persisted) => {
+      if (!persisted.available) setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · EXPORT REQUIRED');
+      else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
+        setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
+      } else {
+        setNativeJournalStatus('KNOWN-POINT COMPARISON COMMITTED TO LOCAL SQLITE');
+      }
+    }).catch(() => setNativeJournalStatus('KNOWN-POINT JOURNAL WRITE FAILED · EXPORT REQUIRED'));
   };
 
   const saveValidation = async () => {
