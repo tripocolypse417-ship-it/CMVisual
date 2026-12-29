@@ -1,0 +1,69 @@
+schema_version: 1
+registry_status: draft
+policy:
+  default_access: read_only
+  grants_must_be:
+    - task_scoped
+    - least_privilege
+    - time_limited
+    - auditable
+    - revocable
+  secrets_in_prompts_or_repo: prohibited
+  private_memory_sharing: prohibited_without_explicit_user_export
+  merge_deploy_submit_purchase: owner_approval_required
+agents:
+  - agent_id: system_a_chatgpt
+    role: coordinator_architect_implementer
+    provider: OpenAI
+    model_version: runtime-reported
+    authority:
+      - plan
+      - inspect
+      - implement_on_isolated_branch
+      - test
+      - integrate_reviewable_artifacts
+      - maintain_handoffs
+    independent_review_required: true
+  - agent_id: system_b_claude
+    role: independent_engineer_researcher_reviewer
+    provider: Anthropic
+    model_version: runtime-reported
+    authority:
+      - independently_inspect
+      - challenge_assumptions
+      - propose_alternatives
+      - author_tests
+      - review_evidence
+    may_self_approve_own_work: false
+  - agent_id: specialist_gemini
+    role: specialist_research_and_cross_check
+    provider: Google
+    model_version: runtime-reported
+    authority: [task_scoped_research, independent_cross_check]
+  - agent_id: specialist_hermes
+    role: specialist_agent_and_local_execution
+    provider: user_selected_runtime
+    model_version: runtime-reported
+    authority: [task_scoped_execution, reproducibility_review]
+  - agent_id: reserved_slot_05
+    role: reserved
+    provider: unassigned
+    authority: []
+  - agent_id: reserved_slot_06
+    role: reserved
+    provider: unassigned
+    authority: []
+permission_record_schema:
+  required:
+    - grant_id
+    - agent_id
+    - task_id
+    - resources
+    - allowed_actions
+    - denied_actions
+    - granted_by
+    - granted_at
+    - expires_at
+    - revocation_method
+    - audit_reference
+  rule: no permission is active merely because it appears in this registry
