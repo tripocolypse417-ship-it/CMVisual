@@ -4,7 +4,7 @@ import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
 import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
-import { isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
+import { compareWgs84ControlPoint, isFreshGnssFix, normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -29,6 +29,11 @@ export default function PhysicalValidation() {
   const [samples, setSamples] = useState([]);
   const [marks, setMarks] = useState([]);
   const [knownPointName, setKnownPointName] = useState('');
+  const [useCoordinateControlPoint, setUseCoordinateControlPoint] = useState(false);
+  const [referenceLatitude, setReferenceLatitude] = useState('');
+  const [referenceLongitude, setReferenceLongitude] = useState('');
+  const [referenceAccuracy, setReferenceAccuracy] = useState('');
+  const [referenceSource, setReferenceSource] = useState('');
   const [referenceDistance, setReferenceDistance] = useState('');
   const [observedDistance, setObservedDistance] = useState('');
   const [referenceBearing, setReferenceBearing] = useState('');
@@ -244,31 +249,68 @@ export default function PhysicalValidation() {
   };
 
   const recordKnownPointCheck = () => {
-    const refDistance = Number(referenceDistance);
-    const obsDistance = Number(observedDistance);
-    const refBearing = Number(referenceBearing);
-    const obsBearing = Number(observedBearing);
-    if (!knownPointName.trim() || referenceDistance === '' || observedDistance === '' || referenceBearing === '' || observedBearing === '') return;
-    if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0) return;
-    const rawBearingError = Math.abs(((obsBearing - refBearing + 540) % 360) - 180);
-    const check = {
-      checkId: makeId('known-point'),
-      referenceName: knownPointName.trim(),
-      referenceDistanceMeters: refDistance,
-      observedDistanceMeters: obsDistance,
-      absoluteDistanceErrorMeters: Math.abs(obsDistance - refDistance),
-      referenceBearingDegrees: ((refBearing % 360) + 360) % 360,
-      observedBearingDegrees: ((obsBearing % 360) + 360) % 360,
-      absoluteBearingErrorDegrees: rawBearingError,
-      deviceId,
-      recordedAt: new Date().toISOString(),
-      evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
-      calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
-      note: 'Errors compare operator-entered reference and observed values; they do not independently prove sensor accuracy.',
-    };
+    const recordedAt = new Date().toISOString();
+    let check;
+    if (useCoordinateControlPoint) {
+      if (!includeLocation || referenceLatitude === '' || referenceLongitude === '' || !referenceSource.trim()) {
+        setLocationStatus('CONTROL POINT CHECK BLOCKED · GNSS + REFERENCE SOURCE REQUIRED');
+        return;
+      }
+      const comparison = compareWgs84ControlPoint({
+        referenceLatitude: Number(referenceLatitude),
+        referenceLongitude: Number(referenceLongitude),
+        referenceAccuracyMeters: referenceAccuracy === '' ? null : Number(referenceAccuracy),
+        referenceSource,
+        observedFix: locationFixRef.current,
+        now: Date.now(),
+      });
+      if (!comparison) {
+        setLocationStatus('CONTROL POINT CHECK BLOCKED · INVALID REFERENCE OR STALE GNSS FIX');
+        return;
+      }
+      check = {
+        checkId: makeId('known-point'),
+        referenceName: knownPointName.trim(),
+        ...comparison,
+        location: { ...locationFixRef.current },
+        deviceId,
+        recordedAt,
+        evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+        calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+      };
+    } else {
+      const refDistance = Number(referenceDistance);
+      const obsDistance = Number(observedDistance);
+      const refBearing = Number(referenceBearing);
+      const obsBearing = Number(observedBearing);
+      if (!knownPointName.trim() || referenceDistance === '' || observedDistance === '' || referenceBearing === '' || observedBearing === '') return;
+      if (![refDistance, obsDistance, refBearing, obsBearing].every(Number.isFinite) || refDistance < 0 || obsDistance < 0) return;
+      const rawBearingError = Math.abs(((obsBearing - refBearing + 540) % 360) - 180);
+      check = {
+        checkId: makeId('known-point'),
+        referenceName: knownPointName.trim(),
+        referenceDistanceMeters: refDistance,
+        observedDistanceMeters: obsDistance,
+        absoluteDistanceErrorMeters: Math.abs(obsDistance - refDistance),
+        referenceBearingDegrees: ((refBearing % 360) + 360) % 360,
+        observedBearingDegrees: ((obsBearing % 360) + 360) % 360,
+        absoluteBearingErrorDegrees: rawBearingError,
+        deviceId,
+        recordedAt,
+        evidenceClass: 'OPERATOR_ENTERED_KNOWN_POINT_COMPARISON',
+        calibrationStatus: 'UNVERIFIED_REVIEW_REQUIRED',
+        note: 'Errors compare operator-entered reference and observed values; they do not independently prove sensor accuracy.',
+      };
+    }
     setKnownPointChecks(previous => {
       const next = [...previous, check].slice(-100);
-      try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(next)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
+      const localSafeChecks = next.map(item => {
+        const { location, referenceCoordinates, observedCoordinates, ...summary } = item;
+        return location || referenceCoordinates || observedCoordinates
+          ? { ...summary, spatialPayloadStoredInEncryptedJournal: true }
+          : summary;
+      });
+      try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(localSafeChecks)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
       return next;
     });
     if (!run) {
@@ -341,16 +383,16 @@ export default function PhysicalValidation() {
             motionSamples,
             cameraState,
             groundTruthMarkers: marks.length,
-            knownPointChecks,
+            knownPointCheckCount: knownPointChecks.length,
             evidencePolicy: 'Per-field evidenceByField classifications are authoritative; mixed sample envelope is UNKNOWN.',
           }),
           limitations_json: JSON.stringify([
             'Phone/browser sensors are device-dependent.',
             'No through-wall measurement is claimed by this validation run.',
-            'Calibration and physical accuracy remain unverified until ground-truth comparison is performed.',
+            'Calibration and physical accuracy remain unverified until an independent surveyed reference is authenticated and reviewed.',
             'Computed motion magnitude and jerk are DERIVED; moving/still is INFERRED.',
           ]),
-          method_version: 'waveradar-physical-validation-v3',
+          method_version: 'waveradar-physical-validation-v4',
         };
 
         pendingValidationRecord.current = {
