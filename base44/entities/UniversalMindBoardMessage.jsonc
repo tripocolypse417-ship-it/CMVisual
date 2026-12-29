@@ -16,7 +16,6 @@
   "required": ["message_id","protocol","channel","kind","body","sensitivity","actor_id","actor_type","source_refs_json"],
   "rls": {
     "read": { "created_by_id": "{{user.id}}" },
-    "create": { "created_by_id": "{{user.id}}" },
-    "update": { "created_by_id": "{{user.id}}" }
+    "create": { "created_by_id": "{{user.id}}" }
   }
 }
