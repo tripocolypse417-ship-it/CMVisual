@@ -38,6 +38,40 @@ assert.equal(buildLebanonTemporalEvidenceProjection([missingObservedAt]).rejecte
 
 const unknownTopLevel = { ...base, invented_field: true };
 assert.equal(buildLebanonTemporalEvidenceProjection([unknownTopLevel]).rejected[0].reason, 'EVENT_PROPERTIES_INVALID');
+const invalidOptionalSource = structuredClone(base);
+invalidOptionalSource.source.device_id = { spoofed: true };
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidOptionalSource]).rejected[0].reason, 'SOURCE_OPTIONAL_FIELD_INVALID');
+
+const invalidTimingUncertainty = structuredClone(base);
+invalidTimingUncertainty.timing.clock_uncertainty_ms = -1;
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidTimingUncertainty]).rejected[0].reason, 'TIMING_OPTIONAL_FIELD_INVALID');
+
+const duplicateParentIds = structuredClone(base);
+duplicateParentIds.provenance.parent_event_ids = [
+  '123e4567-e89b-42d3-a456-426614174000',
+  '123e4567-e89b-42d3-a456-426614174000',
+];
+assert.equal(buildLebanonTemporalEvidenceProjection([duplicateParentIds]).rejected[0].reason, 'PARENT_EVENT_IDS_INVALID');
+
+const invalidPayloadRef = structuredClone(base);
+invalidPayloadRef.evidence.raw_payload_ref = 42;
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidPayloadRef]).rejected[0].reason, 'RAW_PAYLOAD_REF_INVALID');
+
+const invalidContentType = structuredClone(base);
+invalidContentType.evidence.content_type = false;
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidContentType]).rejected[0].reason, 'CONTENT_TYPE_INVALID');
+
+const invalidQuality = structuredClone(base);
+invalidQuality.quality = { status: 'CERTIFIED' };
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidQuality]).rejected[0].reason, 'QUALITY_STATUS_INVALID');
+
+const invalidQualityReasons = structuredClone(base);
+invalidQualityReasons.quality = { reason_codes: ['DUPLICATE', 'DUPLICATE'] };
+assert.equal(buildLebanonTemporalEvidenceProjection([invalidQualityReasons]).rejected[0].reason, 'QUALITY_REASON_CODES_INVALID');
+
+const nonFinitePosition = structuredClone(base);
+nonFinitePosition.spatial = { position: { x: Infinity, y: 0, z: 0, unit: 'm' } };
+assert.equal(buildLebanonTemporalEvidenceProjection([nonFinitePosition]).rejected[0].reason, 'SPATIAL_POSITION_INVALID');
 
 const duplicate = buildLebanonTemporalEvidenceProjection([base, base]);
 assert.equal(duplicate.event_count, 1);
