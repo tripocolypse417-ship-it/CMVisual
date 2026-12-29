@@ -1,0 +1,178 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Bot, BrainCircuit, CheckCircle2, Circle, ClipboardList, Database, MessageSquare, Plus, Send, ShieldCheck, WifiOff } from 'lucide-react';
+import { createMessageEnvelope, CHANNELS, MESSAGE_KINDS } from '@/lib/universalMindProtocol';
+
+const STORAGE_KEY = 'waveradar-universal-mind-journal-v1';
+const AGENTS = [
+  { id: 'chatgpt-system-a', name: 'ChatGPT', provider: 'OpenAI', role: 'Architecture · coordination', state: 'current-session' },
+  { id: 'claude-system-b', name: 'Claude', provider: 'Anthropic', role: 'Engineering · independent review', state: 'not-connected' },
+  { id: 'gemini-system-c', name: 'Gemini', provider: 'Google', role: 'Research · independent analysis', state: 'not-connected' },
+];
+
+function readJournal() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter(item => item && item.protocol === 'waveradar-universal-mind-v1') : [];
+  } catch {
+    return [];
+  }
+}
+
+export default function UniversalMind() {
+  const [messages, setMessages] = useState(readJournal);
+  const [channel, setChannel] = useState('general');
+  const [kind, setKind] = useState('discussion');
+  const [draft, setDraft] = useState('');
+  const [storageAvailable, setStorageAvailable] = useState(true);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+      setStorageAvailable(true);
+    } catch {
+      setStorageAvailable(false);
+    }
+  }, [messages]);
+
+  const visibleMessages = useMemo(
+    () => messages.filter(message => message.channel === channel).sort((a, b) => a.created_at.localeCompare(b.created_at)),
+    [messages, channel]
+  );
+
+  function postMessage(event) {
+    event.preventDefault();
+    const body = draft.trim();
+    if (!body) return;
+    const id = globalThis.crypto?.randomUUID?.() || `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    try {
+      const message = createMessageEnvelope({
+        message_id: id,
+        actor: { actor_id: 'owner', actor_type: 'human' },
+        channel,
+        kind,
+        created_at: new Date().toISOString(),
+        body,
+        source_refs: [],
+        sensitivity: 'project',
+      });
+      setMessages(current => [...current, message]);
+      setDraft('');
+    } catch (error) {
+      console.error('[Universal Mind] message rejected by protocol', error);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#050b10] text-slate-100">
+      <header className="sticky top-0 z-20 border-b border-cyan-300/15 bg-[#071119]/95 px-4 py-3 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link to="/" aria-label="Back to WIS" className="rounded-lg border border-white/10 p-2 text-slate-300 hover:bg-white/5"><ArrowLeft size={18}/></Link>
+            <div>
+              <div className="flex items-center gap-2 text-xs font-mono tracking-[0.2em] text-cyan-300"><BrainCircuit size={15}/> WAVERADAR · WIS</div>
+              <h1 className="text-lg font-semibold tracking-wide sm:text-xl">UNIVERSAL MIND</h1>
+            </div>
+          </div>
+          <span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-[10px] font-mono tracking-wider text-amber-200">LOCAL BOARD · PROVIDERS NOT CONNECTED</span>
+        </div>
+      </header>
+
+      <div className="mx-auto grid max-w-7xl gap-4 p-3 sm:p-5 lg:grid-cols-[260px_minmax(0,1fr)_280px]">
+        <aside className="space-y-3">
+          <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
+            <div className="mb-3 flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><MessageSquare size={15}/> CHANNELS</div>
+            <nav className="grid grid-cols-2 gap-1.5 lg:grid-cols-1">
+              {CHANNELS.map(item => (
+                <button key={item} onClick={() => setChannel(item)} className={`rounded-lg px-3 py-2 text-left text-xs capitalize transition ${channel === item ? 'border border-cyan-300/30 bg-cyan-300/10 text-cyan-100' : 'border border-transparent text-slate-400 hover:bg-white/5'}`}>
+                  # {item.replaceAll('-', ' ')}
+                </button>
+              ))}
+            </nav>
+          </section>
+          <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><ClipboardList size={15}/> WORK QUEUE</div>
+            <p className="text-xs leading-5 text-slate-400">Task assignment and agent dispatch are not connected yet. This panel will populate from the shared task service after its authenticated API is implemented.</p>
+            <div className="mt-3 rounded-lg border border-dashed border-white/10 p-3 text-center text-[11px] text-slate-500">No live tasks loaded</div>
+          </section>
+        </aside>
+
+        <section className="min-w-0 overflow-hidden rounded-xl border border-cyan-300/15 bg-[#09151e]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+            <div>
+              <div className="text-[10px] font-mono tracking-[0.18em] text-slate-500">SHARED PROJECT JOURNAL</div>
+              <h2 className="mt-1 text-sm font-semibold capitalize text-cyan-100"># {channel.replaceAll('-', ' ')}</h2>
+            </div>
+            <div className="text-[10px] font-mono text-slate-500">{visibleMessages.length} LOCAL ENTRIES</div>
+          </div>
+          <div className="flex min-h-[360px] flex-col gap-3 p-3 sm:p-4">
+            {visibleMessages.length === 0 ? (
+              <div className="m-auto max-w-sm py-12 text-center">
+                <MessageSquare className="mx-auto mb-3 text-slate-600" size={30}/>
+                <p className="text-sm text-slate-300">No messages in this channel yet.</p>
+                <p className="mt-1 text-xs leading-5 text-slate-500">Messages posted here are saved locally in this browser on this device. They are not yet shared with other AI providers or other devices.</p>
+              </div>
+            ) : visibleMessages.map(message => (
+              <article key={message.message_id} className="rounded-lg border border-white/10 bg-[#0d202b] p-3">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-cyan-100"><span className="rounded bg-cyan-300/10 p-1"><Bot size={13}/></span>Owner</div>
+                  <time className="text-[10px] font-mono text-slate-500">{new Date(message.created_at).toLocaleString()}</time>
+                </div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-200">{message.body}</p>
+                <div className="mt-2 flex flex-wrap gap-2 text-[9px] font-mono uppercase tracking-wider text-slate-500"><span>{message.kind.replaceAll('_', ' ')}</span><span>·</span><span>{message.sensitivity}</span></div>
+              </article>
+            ))}
+          </div>
+          <form onSubmit={postMessage} className="border-t border-white/10 bg-black/20 p-3 sm:p-4">
+            <div className="mb-2 flex flex-wrap gap-2">
+              <label className="sr-only" htmlFor="um-kind">Message type</label>
+              <select id="um-kind" value={kind} onChange={event => setKind(event.target.value)} className="rounded-md border border-white/10 bg-[#10212b] px-2 py-1.5 text-xs text-slate-300">
+                {MESSAGE_KINDS.filter(value => !['approval_decision','system_event'].includes(value)).map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}
+              </select>
+              <span className="self-center text-[10px] text-slate-500">Owner-authored · project sensitivity</span>
+            </div>
+            <div className="flex items-end gap-2">
+              <label className="sr-only" htmlFor="um-message">Write a message</label>
+              <textarea id="um-message" value={draft} onChange={event => setDraft(event.target.value)} maxLength={20000} rows={3} placeholder="Add a project message, task, review request, or handoff…" className="min-h-[76px] flex-1 resize-y rounded-lg border border-white/10 bg-[#071119] px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-cyan-300/40"/>
+              <button type="submit" disabled={!draft.trim()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-cyan-300/30 bg-cyan-300/10 px-3 text-xs font-semibold text-cyan-100 disabled:cursor-not-allowed disabled:opacity-40"><Send size={14}/><span className="hidden sm:inline">POST</span></button>
+            </div>
+            {!storageAvailable && <p className="mt-2 text-xs text-amber-300">Browser storage is unavailable or full. New entries may not persist after leaving this page.</p>}
+          </form>
+        </section>
+
+        <aside className="space-y-3">
+          <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
+            <div className="mb-3 flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><Bot size={15}/> AI PARTICIPANTS</div>
+            <div className="space-y-3">
+              {AGENTS.map(agent => (
+                <div key={agent.id} className="flex items-start gap-2">
+                  <div className="mt-0.5 text-slate-500">{agent.state === 'current-session' ? <CheckCircle2 size={15} className="text-cyan-300"/> : <WifiOff size={15}/>}</div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-1"><span className="text-sm font-medium text-slate-200">{agent.name}</span><span className="text-[9px] font-mono uppercase text-slate-500">{agent.state === 'current-session' ? 'Current session' : 'Not connected'}</span></div>
+                    <p className="text-[11px] text-slate-500">{agent.provider} · {agent.role}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-5 text-slate-500">Provider adapters require authenticated, user-authorized connections. No agent-to-agent messages are simulated here.</p>
+          </section>
+          <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
+            <div className="mb-2 flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><ShieldCheck size={15}/> GOVERNANCE</div>
+            <ul className="space-y-2 text-[11px] leading-5 text-slate-400">
+              <li>• Owner approval remains mandatory for merge, deploy, submit, purchase, deletion, and protected-rule changes.</li>
+              <li>• AI agreement is not validation.</li>
+              <li>• Evidence and test labels remain explicit.</li>
+              <li>• Secrets must never be posted to this board.</li>
+            </ul>
+          </section>
+          <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
+            <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><Database size={15}/> STORAGE STATUS</div>
+            <p className="mt-2 text-xs text-slate-400">{storageAvailable ? 'Browser-local journal available on this device.' : 'Browser storage unavailable.'}</p>
+            <p className="mt-1 text-[10px] leading-4 text-amber-200/80">NOT YET A SHARED SERVER JOURNAL · NOT BACKED UP · DO NOT USE FOR INCIDENT-CRITICAL DATA</p>
+          </section>
+        </aside>
+      </div>
+      <footer className="mx-auto max-w-7xl px-4 pb-6 text-[10px] font-mono tracking-wider text-slate-600">WIS / UNIVERSAL MIND · V1 INTERFACE FOUNDATION · NO EXTERNAL PROVIDERS CONNECTED</footer>
+    </main>
+  );
+}
