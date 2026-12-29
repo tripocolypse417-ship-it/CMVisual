@@ -21,7 +21,11 @@
     "test:lebanon-data-rights": "node scripts/test-lebanon-data-rights.mjs",
     "test:lebanon-building-registry": "node scripts/test-lebanon-building-registry.mjs",
     "test:lebanon-twin-workspace": "node scripts/test-lebanon-twin-workspace.mjs",
-    "test:lebanon-temporal-bridge": "node scripts/test-lebanon-temporal-bridge.mjs"
+    "test:lebanon-temporal-bridge": "node scripts/test-lebanon-temporal-bridge.mjs",
+    "test:native-evidence-store": "node scripts/test-native-evidence-store.mjs",
+    "test:evidence-ledger": "node scripts/test-evidence-ledger.mjs",
+    "test:evidence-journal-repository": "node scripts/test-evidence-journal-repository.mjs",
+    "test:physical-validation-journal": "node scripts/test-physical-validation-journal.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
