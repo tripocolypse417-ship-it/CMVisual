@@ -35,6 +35,25 @@ export function createEvidenceStoreClient(plugin) {
       if (!plugin?.listIncidents) return { available: false, incidents: [], reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
       return { available: true, ...await plugin.listIncidents() };
     },
+    async storeSnapshot(snapshot) {
+      if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)
+        || snapshot.persistence_allowed !== true || snapshot.offline_cache_allowed !== true) {
+        throw new TypeError('snapshot must be an explicitly rights-authorized persistence candidate');
+      }
+      if (!plugin?.storeTwinSnapshot) return { available: false, inserted: 0, reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
+      return { available: true, ...await plugin.storeTwinSnapshot({ snapshot }) };
+    },
+    async readSnapshot(snapshotId) {
+      if (typeof snapshotId !== 'string' || !snapshotId.trim()) throw new TypeError('snapshotId is required');
+      if (!plugin?.readTwinSnapshot) return { available: false, found: false, reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
+      return { available: true, ...await plugin.readTwinSnapshot({ snapshotId }) };
+    },
+    async listSnapshots({ regionId = 'lebanon-mo-us', limit = 20 } = {}) {
+      if (typeof regionId !== 'string' || !regionId.trim()) throw new TypeError('regionId is required');
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 50) throw new TypeError('limit must be between 1 and 50');
+      if (!plugin?.listTwinSnapshots) return { available: false, snapshots: [], reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
+      return { available: true, ...await plugin.listTwinSnapshots({ regionId, limit }) };
+    },
     async status() {
       if (!plugin?.getStatus) return { available: false, storage: 'UNAVAILABLE' };
       return { available: true, ...await plugin.getStatus() };
