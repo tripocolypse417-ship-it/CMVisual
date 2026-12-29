@@ -39,6 +39,11 @@ export default function UniversalMind() {
   const [providerStatuses, setProviderStatuses] = useState([]);
   const [providerStatusLoading, setProviderStatusLoading] = useState(true);
   const [providerStatusError, setProviderStatusError] = useState('');
+  const [invokeProviderId, setInvokeProviderId] = useState('openai');
+  const [invokePrompt, setInvokePrompt] = useState('');
+  const [invokeOutput, setInvokeOutput] = useState('');
+  const [invokeError, setInvokeError] = useState('');
+  const [invokeBusy, setInvokeBusy] = useState(false);
 
   const loadProviderStatuses = useCallback(async () => {
     setProviderStatusLoading(true);
@@ -56,6 +61,30 @@ export default function UniversalMind() {
   useEffect(() => {
     loadProviderStatuses();
   }, [loadProviderStatuses]);
+
+  async function invokeSelectedProvider(event) {
+    event.preventDefault();
+    if (!invokePrompt.trim() || invokeBusy) return;
+    setInvokeBusy(true);
+    setInvokeError('');
+    setInvokeOutput('');
+    try {
+      const response = await base44.functions.invoke('universalMindInvokeProvider', {
+        providerId: invokeProviderId,
+        dataClass: 'public',
+        egressApproval: 'PUBLIC_DATA_ONLY',
+        messages: [{ role: 'user', content: invokePrompt.trim() }],
+        maxOutputTokens: 768,
+      });
+      if (!response.data?.output) throw new Error(response.data?.error || 'NO_PROVIDER_OUTPUT');
+      setInvokeOutput(response.data.output);
+    } catch (error) {
+      const detail = error?.response?.data?.error || error?.message || 'PROVIDER_INVOKE_FAILED';
+      setInvokeError(String(detail).slice(0, 240));
+    } finally {
+      setInvokeBusy(false);
+    }
+  }
 
   const loadPersistentMemory = useCallback(async () => {
     setMemoryLoading(true);
@@ -170,7 +199,7 @@ export default function UniversalMind() {
               <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-slate-200"><WifiOff size={15}/> AI PROVIDER CONNECTIONS</div>
               <button type="button" onClick={loadProviderStatuses} className="text-[10px] text-cyan-200 hover:text-white">CHECK</button>
             </div>
-            <p className="mb-3 text-[10px] leading-4 text-slate-500">13 provider slots. Status checks only confirm server-secret presence; they do not authenticate or dispatch prompts. Credentials never appear in this browser panel.</p>
+            <p className="mb-3 text-[10px] leading-4 text-slate-500">13 provider slots. Status checks confirm server-secret presence only. Credentials never appear in this browser panel.</p>
             {providerStatusLoading ? <p className="text-[10px] text-slate-500">Checking server configuration…</p> : providerStatusError ? <p role="status" className="text-[10px] text-amber-300">{providerStatusError}</p> : <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
               {providerStatuses.map(provider => (
                 <div key={provider.id} className="flex items-center justify-between gap-2 rounded-md border border-white/5 bg-[#071119] px-2 py-2">
@@ -179,7 +208,22 @@ export default function UniversalMind() {
                 </div>
               ))}
             </div>}
-            <p className="mt-2 text-[9px] text-amber-200/70">DISPATCH DISABLED · NO PROVIDER AUTHENTICATION PERFORMED · LIVE CONNECTIONS REQUIRE SERVER-SIDE SECRETS</p>
+            <p className="mt-2 text-[9px] text-amber-200/70">STATUS ONLY · LIVE REQUESTS REQUIRE A CONFIGURED SERVER-SIDE SECRET</p>
+          </section>
+          <section className="rounded-xl border border-cyan-300/20 bg-[#0b1821] p-3">
+            <div className="mb-2 text-xs font-mono tracking-widest text-cyan-200">PUBLIC-DATA MODEL TEST</div>
+            <p className="mb-3 text-[10px] leading-4 text-slate-500">Send a non-sensitive test prompt to one configured hosted provider. Project, personal, biometric, location, incident, and safety-critical data are blocked by the gateway policy.</p>
+            <form onSubmit={invokeSelectedProvider} className="space-y-2">
+              <label htmlFor="um-provider-select" className="sr-only">AI provider</label>
+              <select id="um-provider-select" value={invokeProviderId} onChange={event => setInvokeProviderId(event.target.value)} className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-200">
+                {PROVIDER_PROFILES.filter(provider => !['meta','microsoft'].includes(provider.id)).map(provider => <option key={provider.id} value={provider.id}>{provider.name}</option>)}
+              </select>
+              <label htmlFor="um-provider-prompt" className="sr-only">Public test prompt</label>
+              <textarea id="um-provider-prompt" rows={3} maxLength={8000} value={invokePrompt} onChange={event => setInvokePrompt(event.target.value)} placeholder="Enter a non-sensitive public test prompt…" className="w-full rounded-md border border-white/10 bg-[#071119] px-2 py-2 text-xs text-slate-100 placeholder:text-slate-600"/>
+              <button type="submit" disabled={invokeBusy || !invokePrompt.trim()} className="w-full rounded-md border border-cyan-300/30 bg-cyan-300/10 px-3 py-2 text-[10px] font-semibold text-cyan-100 disabled:opacity-40">{invokeBusy ? 'CONTACTING PROVIDER…' : 'SEND PUBLIC TEST REQUEST'}</button>
+            </form>
+            {invokeError && <p role="status" className="mt-2 rounded-md border border-amber-300/20 bg-amber-300/5 p-2 text-[10px] text-amber-200">{invokeError}</p>}
+            {invokeOutput && <div className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-cyan-300/15 bg-[#071119] p-2 text-[11px] leading-5 text-slate-200">{invokeOutput}</div>}
           </section>
           <section className="rounded-xl border border-cyan-300/15 bg-[#0b1821] p-3">
             <div className="mb-3 flex items-center gap-2 text-xs font-mono tracking-widest text-cyan-200"><MessageSquare size={15}/> CHANNELS</div>
