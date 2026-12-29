@@ -1,5 +1,19 @@
 import assert from 'node:assert/strict';
-import { toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
+import { normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '../src/lib/physicalValidationJournal.js';
+
+const gnssFix = normalizeGnssFix({
+  timestamp: Date.parse('2026-12-29T12:00:00.000Z'),
+  coords: { latitude: 37.68, longitude: -92.66, accuracy: 8.5, altitude: 250, altitudeAccuracy: 4, heading: 90, speed: 1.2 },
+});
+assert.equal(gnssFix.latitude, 37.68);
+assert.equal(gnssFix.longitude, -92.66);
+assert.equal(gnssFix.accuracy_m, 8.5);
+assert.equal(gnssFix.clock_domain, 'UTC_UNIX');
+assert.equal(gnssFix.calibration_status, 'UNVERIFIED');
+assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 91, longitude: 0, accuracy: 5 } }), null);
+assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 0, longitude: 181, accuracy: 5 } }), null);
+assert.equal(normalizeGnssFix({ timestamp: Date.now(), coords: { latitude: 0, longitude: 0, accuracy: -1 } }), null);
+assert.equal(normalizeGnssFix({ timestamp: null, coords: { latitude: 0, longitude: 0, accuracy: 5 } }), null);
 
 const sample = {
   capturedAt: '2026-11-17T12:00:00.250Z',
@@ -20,6 +34,7 @@ assert.equal(event.capturedAt, Date.parse(sample.capturedAt));
 assert.equal(event.receivedAt, Date.parse('2026-11-17T12:00:00.300Z'));
 assert.notEqual(event.capturedAt, event.receivedAt);
 assert.equal(event.clockDomain, 'UNIX_EPOCH_MILLISECONDS');
+assert.equal(event.coordinateFrame, null);
 assert.equal(event.payload.evidenceByField.motionAxes.evidenceClass, 'MEASURED');
 assert.equal(event.payload.evidenceByField.motionMagnitude.evidenceClass, 'DERIVED');
 assert.equal(event.payload.evidenceByField.moving.evidenceClass, 'INFERRED');
@@ -42,6 +57,13 @@ assert.equal(unknownTime.capturedAt, null);
 assert.equal(unknownTime.receivedAt, null);
 assert.throws(() => toPhysicalValidationEvidenceEvent({ sample, deviceId: '', sessionId: 's', sequence: 1 }), /deviceId/);
 assert.throws(() => toPhysicalValidationEvidenceEvent({ sample, deviceId: 'd', sessionId: 's', sequence: 0 }), /positive integer/);
+const gnssSampleEvent = toPhysicalValidationEvidenceEvent({
+  sample: { capturedAt: '2026-12-29T12:00:00.000Z', location: gnssFix },
+  deviceId: 'device-local-1', sessionId: 'gnss-session', sequence: 1,
+});
+assert.equal(gnssSampleEvent.coordinateFrame, 'WGS84');
+assert.equal(gnssSampleEvent.payload.location.accuracy_m, 8.5);
+
 const knownPointCheck = {
   checkId: 'known-point-1',
   referenceName: 'Survey mark A',
