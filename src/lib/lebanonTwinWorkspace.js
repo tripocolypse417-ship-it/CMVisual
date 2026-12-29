@@ -1,4 +1,5 @@
 import { buildBuildingRegistry } from './lebanonTwin/buildingRegistry.js';
+import { createEvidenceLedger } from './evidenceLedger.js';
 import { buildLebanonTemporalEvidenceProjection, buildLebanonEvidenceLedgerProjection } from './lebanonTemporalEvidenceBridge.js';
 
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
@@ -58,9 +59,17 @@ export function buildLebanonTwinWorkspace({
   const canonicalProjection = eventEnvelopes !== null
     ? buildLebanonTemporalEvidenceProjection(eventEnvelopes)
     : null;
-  const ledgerProjection = evidenceLedger !== null
-    ? buildLebanonEvidenceLedgerProjection(evidenceLedger)
-    : null;
+  let ledgerProjection = null;
+  if (evidenceLedger !== null) {
+    if (!evidenceLedger || !Array.isArray(evidenceLedger.events) || !Array.isArray(evidenceLedger.rejected)) {
+      throw new TypeError('VALID_EVIDENCE_LEDGER_REQUIRED');
+    }
+    const normalizedLedger = createEvidenceLedger(evidenceLedger.events);
+    ledgerProjection = buildLebanonEvidenceLedgerProjection({
+      ...normalizedLedger,
+      rejected: [...evidenceLedger.rejected, ...normalizedLedger.rejected],
+    });
+  }
   if (canonicalProjection !== null) {
     if (!canonicalProjection || canonicalProjection.region_id !== LEBANON_TWIN_REGION_ID
       || canonicalProjection.projection_type !== 'READ_ONLY_TEMPORAL_EVIDENCE'
