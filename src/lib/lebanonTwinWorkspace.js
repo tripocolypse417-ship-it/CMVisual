@@ -151,6 +151,7 @@ export function buildLebanonTwinWorkspace({
       'Building registry identities remain source-scoped and are not deduplicated across providers.',
       'No building interiors, occupancy, live sensors, hazards, or predictions are created by this workspace.',
       'Temporal evidence is a read-only projection; source clocks, integrity labels, and unknowns are preserved, not independently validated here.',
+      'Operator-declared region context is provenance metadata, not GPS-derived location or independent geographic ground truth.',
       'No persistence, offline caching, or operational use is authorized by this composition.',
     ],
   });
