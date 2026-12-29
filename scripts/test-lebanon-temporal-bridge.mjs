@@ -10,7 +10,7 @@ const evidenceLedger = {
       receivedAt: Date.parse('2026-12-29T12:00:00.000Z'),
       clockDomain: 'UNIX_EPOCH_MILLISECONDS', evidenceClass: 'MEASURED',
       integrityState: 'UNASSESSED', sourceEventIds: [],
-      payload: { twin_region_id: 'lebanon-mo-us' },
+      payload: { twin_region_id: 'lebanon-mo-us', region_assignment_method: 'OPERATOR_DECLARED' },
     },
     {
       eventId: 'sqlite-event-2', eventType: 'OBSERVATION', incidentId: 'incident-1',
@@ -28,6 +28,7 @@ assert.equal(ledgerProjection.event_count, 2);
 assert.equal(ledgerProjection.lebanon_declared_event_count, 1);
 assert.equal(ledgerProjection.unassigned_event_count, 1);
 assert.equal(ledgerProjection.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
+assert.equal(ledgerProjection.events[0].region_assignment_method, 'OPERATOR_DECLARED');
 assert.equal(ledgerProjection.events[1].timeline_at, null);
 assert.equal(ledgerProjection.events[1].received_at, null);
 assert.equal(ledgerProjection.operational_eligibility, false);
