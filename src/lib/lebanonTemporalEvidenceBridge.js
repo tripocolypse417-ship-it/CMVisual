@@ -8,7 +8,24 @@
 export const LEBANON_TWIN_REGION_ID = 'lebanon-mo-us';
 
 const text = value => typeof value === 'string' && value.trim().length > 0;
-const validDate = value => text(value) && Number.isFinite(Date.parse(value));
+// Require an explicit RFC 3339 offset. Date.parse alone accepts ambiguous local
+// timestamps and date-only strings, which can silently shift event chronology.
+const validDate = value => {
+  if (!text(value)) return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-]\d{2}:\d{2})$/i.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, zone] = match;
+  const year = Number(yearText), month = Number(monthText), day = Number(dayText);
+  const hour = Number(hourText), minute = Number(minuteText), second = Number(secondText);
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  if (calendar.getUTCFullYear() !== year || calendar.getUTCMonth() !== month - 1
+    || calendar.getUTCDate() !== day || hour > 23 || minute > 59 || second > 59) return false;
+  if (zone.toUpperCase() !== 'Z') {
+    const [, offsetHour, offsetMinute] = /[+-](\d{2}):(\d{2})/.exec(zone);
+    if (Number(offsetHour) > 23 || Number(offsetMinute) > 59) return false;
+  }
+  return Number.isFinite(Date.parse(value));
+};
 const uuid = value => typeof value === 'string'
   && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 const clone = value => structuredClone(value);
