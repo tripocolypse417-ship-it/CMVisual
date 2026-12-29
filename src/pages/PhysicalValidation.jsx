@@ -4,7 +4,7 @@ import { getStableDeviceId, getDeviceIdentityStatus } from '@/lib/deviceIdentity
 import { base44 } from '@/api/base44Client';
 import { getNativeSensorSnapshot, getNativeSensorCapabilities } from '@/lib/nativeSensors';
 import { nativeEvidenceStore } from '@/lib/nativeEvidenceStore';
-import { toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
+import { normalizeGnssFix, toKnownPointEvidenceEvent, toPhysicalValidationEvidenceEvent } from '@/lib/physicalValidationJournal';
 import { buildPhysicalValidationSample } from '@/lib/physicalValidationEvidence';
 import {
   enqueuePhysicalValidationRecord,
@@ -83,27 +83,13 @@ export default function PhysicalValidation() {
     setLocationStatus('REQUESTING_PERMISSION');
     locationWatchRef.current = navigator.geolocation.watchPosition(
       position => {
-        const coords = position.coords;
-        if (!Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)
-          || !Number.isFinite(coords.accuracy) || coords.accuracy < 0) {
+        const fix = normalizeGnssFix(position);
+        if (!fix) {
           setLocationStatus('INVALID_GNSS_FIX');
           return;
         }
-        locationFixRef.current = {
-          latitude: coords.latitude,
-          longitude: coords.longitude,
-          accuracy_m: coords.accuracy,
-          altitude_m: Number.isFinite(coords.altitude) ? coords.altitude : null,
-          altitude_accuracy_m: Number.isFinite(coords.altitudeAccuracy) ? coords.altitudeAccuracy : null,
-          heading_deg: Number.isFinite(coords.heading) ? coords.heading : null,
-          speed_mps: Number.isFinite(coords.speed) ? coords.speed : null,
-          captured_at: new Date(position.timestamp).toISOString(),
-          clock_domain: 'UTC_UNIX',
-          source: 'BROWSER_GEOLOCATION',
-          evidence_class: 'MEASURED',
-          calibration_status: 'UNVERIFIED',
-        };
-        setLocationStatus(`GNSS FIX · ±${coords.accuracy.toFixed(1)} m`);
+        locationFixRef.current = fix;
+        setLocationStatus(`GNSS FIX · ±${fix.accuracy_m.toFixed(1)} m`);
       },
       error => {
         const status = error?.code === 1 ? 'PERMISSION_DENIED'
