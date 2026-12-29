@@ -145,6 +145,20 @@ export default function PhysicalValidation() {
     return next;
   };
 
+  const updateKnownPointLocalStorageStatus = (checkId, status) => {
+    try {
+      const stored = JSON.parse(localStorage.getItem('waveradar:known-point-checks:v1') || '[]');
+      const next = Array.isArray(stored)
+        ? stored.map(item => item?.checkId === checkId
+          ? { ...item, spatialPayloadStoredInEncryptedJournal: status }
+          : item)
+        : [];
+      localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(next));
+    } catch (error) {
+      console.warn('[WaveRadar] known-point local status update failed', error);
+    }
+  };
+
   const takeSample = async () => {
     // Native bridge calls can take longer than the 250 ms sample interval.
     // Never allow overlapping reads to reorder or inflate the capture.
@@ -307,7 +321,7 @@ export default function PhysicalValidation() {
       const localSafeChecks = next.map(item => {
         const { location, referenceCoordinates, observedCoordinates, ...summary } = item;
         return location || referenceCoordinates || observedCoordinates
-          ? { ...summary, spatialPayloadStoredInEncryptedJournal: true }
+          ? { ...summary, spatialPayloadStoredInEncryptedJournal: 'WRITE_PENDING' }
           : summary;
       });
       try { localStorage.setItem('waveradar:known-point-checks:v1', JSON.stringify(localSafeChecks)); } catch (error) { console.warn('[WaveRadar] known-point local save failed', error); }
@@ -328,13 +342,21 @@ export default function PhysicalValidation() {
       regionId: sessionRegionIdRef.current,
     });
     void appendEvidenceEvent(journalEvent).then((persisted) => {
-      if (!persisted.available) setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · EXPORT REQUIRED');
+      if (!persisted.available) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'NOT_COMMITTED');
+        setNativeJournalStatus('NATIVE SQLITE UNAVAILABLE · EXPORT REQUIRED');
+      }
       else if ((persisted.collisions?.length ?? 0) > 0 || (persisted.invalidIndexes?.length ?? 0) > 0) {
+        updateKnownPointLocalStorageStatus(check.checkId, 'CONFLICT');
         setNativeJournalStatus('LOCAL JOURNAL CONFLICT · REVIEW REQUIRED');
       } else {
+        updateKnownPointLocalStorageStatus(check.checkId, 'COMMITTED');
         setNativeJournalStatus('KNOWN-POINT COMPARISON COMMITTED TO LOCAL SQLITE');
       }
-    }).catch(() => setNativeJournalStatus('KNOWN-POINT JOURNAL WRITE FAILED · EXPORT REQUIRED'));
+    }).catch(() => {
+      updateKnownPointLocalStorageStatus(check.checkId, 'WRITE_FAILED');
+      setNativeJournalStatus('KNOWN-POINT JOURNAL WRITE FAILED · EXPORT REQUIRED');
+    });
   };
 
   const saveValidation = async () => {
