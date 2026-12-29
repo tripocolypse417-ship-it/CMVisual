@@ -24,7 +24,7 @@ assert.equal(evaluateRoutingPolicy(task, [{ ...hosted, health: 'degraded' }]).al
 assert.equal(evaluateRoutingPolicy(task, [{ ...hosted, providerId: 'made-up' }]).allowed, false);
 assert.equal(evaluateRoutingPolicy({ ...task, requiredCapabilities: [] }, [local]).status, 'BLOCKED');
 
-const projectTask = { ...task, dataClass: 'project', egressPolicy: 'approved_project' };
+const projectTask = { ...task, dataClass: 'project', egressPolicy: 'approved_project', egressApprovalRef: 'approval/project-123' };
 assert.equal(evaluateRoutingPolicy(projectTask, [hosted]).allowed, true);
 assert.equal(evaluateRoutingPolicy({ ...projectTask, egressPolicy: 'owner_only' }, [hosted]).allowed, false);
 const restrictedTask = { ...task, dataClass: 'restricted', egressPolicy: 'owner_only' };
