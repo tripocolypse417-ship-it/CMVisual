@@ -35,3 +35,5 @@ jobs:
         run: node scripts/test-lebanon-building-registry.mjs
       - name: Run unified Lebanon twin workspace tests
         run: node scripts/test-lebanon-twin-workspace.mjs
+      - name: Run canonical temporal envelope contract tests
+        run: node scripts/test-lebanon-temporal-bridge.mjs
