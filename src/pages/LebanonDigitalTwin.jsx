@@ -131,7 +131,7 @@ export default function LebanonDigitalTwin() {
       setSavedSnapshots(snapshots);
       setSnapshotStatus(`SAVED SNAPSHOTS: ${snapshots.length} · INDEX METADATA UNVERIFIED UNTIL READ`);
     }).catch(() => {
-      if (active) setSnapshotStatus('SNAPSHOT_LIST_FAILED');
+      if (active) setSnapshotStatus('NATIVE_SNAPSHOT_STORE_UNAVAILABLE');
     });
     return () => { active = false; };
   }, []);
@@ -518,7 +518,7 @@ export default function LebanonDigitalTwin() {
               {persistableSnapshot.blocked_layers.map(layer => <div key={layer.layer_key} className="text-[10px] text-amber-200/80">{layer.layer_key} · BLOCKED · {layer.persistence_reason} / {layer.offline_reason}</div>)}
               {!persistableSnapshot.authorized_layers.length && <div className="text-[10px] text-slate-500">No currently loaded source has explicit, reviewed permission for both persistence and offline caching.</div>}
             </div>
-            <button type="button" onClick={saveAuthorizedSnapshot} disabled={!persistableSnapshot.persistence_allowed || snapshotSaving || snapshotStatus === 'NATIVE_SNAPSHOT_STORE_UNAVAILABLE'} className="w-full rounded border border-emerald-300/30 px-3 py-2 text-[10px] font-mono text-emerald-200 disabled:opacity-30">
+            <button type="button" onClick={saveAuthorizedSnapshot} disabled={!persistableSnapshot.persistence_allowed || snapshotSaving || snapshotStatus === 'NATIVE_SNAPSHOT_STORE_UNAVAILABLE' || snapshotStatus === 'CHECKING_SNAPSHOT_STORE'} className="w-full rounded border border-emerald-300/30 px-3 py-2 text-[10px] font-mono text-emerald-200 disabled:opacity-30">
               {snapshotSaving ? 'SAVING…' : 'SAVE AUTHORIZED SNAPSHOT TO ENCRYPTED SQLITE'}
             </button>
             <div className="text-[9px] text-slate-500">{snapshotStatus}. Saved snapshot data is not a full offline map: current USGS layers are coverage-index footprints, not DEM rasters or LiDAR point clouds; the basemap and rights-blocked layers are not stored.</div>
