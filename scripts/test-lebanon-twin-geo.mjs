@@ -11,6 +11,7 @@ import {
   fetchLebanonUsgsOneMeterDemCoverage,
   isPolygonGeometry,
   pointInPolygonGeometry,
+  polygonIntersectsPolygonGeometry,
 } from '../src/lib/lebanonTwin/geo.js';
 
 const square = {
@@ -24,6 +25,47 @@ assert.equal(isPolygonGeometry({ type: 'Point', coordinates: [-92.65, 37.65] }),
 assert.deepEqual(boundsOfGeometry(square), { west: -92.7, south: 37.6, east: -92.6, north: 37.7 });
 assert.equal(pointInPolygonGeometry([-92.65, 37.65], square), true);
 assert.equal(pointInPolygonGeometry([-92.8, 37.65], square), false);
+const partiallyInsideFootprint = {
+  type: 'Polygon',
+  coordinates: [[[-92.64, 37.64], [-92.50, 37.64], [-92.50, 37.65], [-92.64, 37.65], [-92.64, 37.64]]],
+};
+assert.equal(pointInPolygonGeometry([-92.57, 37.645], square), false, 'footprint centroid is outside the city');
+assert.equal(polygonIntersectsPolygonGeometry(partiallyInsideFootprint, square), true,
+  'partially intersecting footprints must not be dropped because their centroid is outside');
+assert.equal(polygonIntersectsPolygonGeometry(
+  { type: 'Polygon', coordinates: [[[-92.85,37.64],[-92.84,37.64],[-92.84,37.65],[-92.85,37.65],[-92.85,37.64]]] },
+  square
+), false, 'disjoint footprints must remain excluded');
+
+const cityWithHole = {
+  type: 'Polygon',
+  coordinates: [
+    square.coordinates[0],
+    [[-92.68,37.62],[-92.62,37.62],[-92.62,37.68],[-92.68,37.68],[-92.68,37.62]],
+  ],
+};
+const footprintInsideHole = {
+  type: 'Polygon',
+  coordinates: [[[-92.67,37.63],[-92.63,37.63],[-92.63,37.67],[-92.67,37.67],[-92.67,37.63]]],
+};
+assert.equal(polygonIntersectsPolygonGeometry(footprintInsideHole, cityWithHole), false,
+  'a footprint entirely inside a municipal polygon hole must not be included');
+
+const cityMultiPolygon = {
+  type: 'MultiPolygon',
+  coordinates: [
+    [[[-92.7,37.6],[-92.68,37.6],[-92.68,37.62],[-92.7,37.62],[-92.7,37.6]]],
+    [[[-92.6,37.6],[-92.58,37.6],[-92.58,37.62],[-92.6,37.62],[-92.6,37.6]]],
+  ],
+};
+const footprintAtSecondPart = {
+  type: 'Polygon',
+  coordinates: [[[-92.595,37.605],[-92.585,37.605],[-92.585,37.615],[-92.595,37.615],[-92.595,37.605]]],
+};
+assert.equal(polygonIntersectsPolygonGeometry(footprintAtSecondPart, cityMultiPolygon), true,
+  'MultiPolygon components must all participate in intersection checks');
+
+
 assert.deepEqual(centroidOfRing(square.coordinates[0]).map((v) => Number(v.toFixed(4))), [-92.65, 37.65]);
 assert.match(buildOverpassBuildingQuery(boundsOfGeometry(square)), /way\["building"\]/);
 assert.throws(() => buildOverpassBuildingQuery({ south: 1, west: 2, north: 0, east: 3 }), /Valid south/);
@@ -63,6 +105,19 @@ const mockFetch = async (url, options = {}) => {
         { lon: -92.66, lat: 37.65 },
         { lon: -92.66, lat: 37.64 },
       ],
+    }, {
+      type: 'way',
+      id: 987655,
+      version: 1,
+      timestamp: '2026-12-01T00:00:00Z',
+      tags: { building: 'yes', name: 'Partially inside city' },
+      geometry: [
+        { lon: -92.64, lat: 37.64 },
+        { lon: -92.50, lat: 37.64 },
+        { lon: -92.50, lat: 37.65 },
+        { lon: -92.64, lat: 37.65 },
+        { lon: -92.64, lat: 37.64 },
+      ],
     }],
   });
 };
@@ -73,7 +128,8 @@ const imported = await fetchLebanonOsmBuildings({
 });
 assert.equal(overpassCalls, 1);
 assert.equal(imported.metadata.boundary_source_id, 'city:COL_RoadsWardsBoundry/1:1');
-assert.equal(imported.features.length, 1);
+assert.equal(imported.features.length, 2, 'partially intersecting OSM building footprints are retained');
+assert.equal(imported.features[1].id, 'osm:way/987655');
 assert.equal(imported.features[0].properties.validation_state, 'UNVERIFIED');
 assert.equal(imported.features[0].properties.license, 'ODbL-1.0');
 assert.equal(imported.metadata.persistence_allowed, false);
@@ -150,18 +206,22 @@ const microsoft = await fetchLebanonMicrosoftBuildingFootprints({
         type: 'FeatureCollection',
         features: ids.map((id) => id === 102
           ? footprint(-92.85,37.64,-92.84,37.65,id)
-          : footprint(-92.66,37.64,-92.65,37.65,id)),
+          : id === 104
+            ? footprint(-92.64,37.64,-92.50,37.65,id)
+            : footprint(-92.66,37.64,-92.65,37.65,id)),
       });
     }
     const parsed = new URL(url);
     assert.equal(parsed.pathname.endsWith('/MSBFP2/FeatureServer/0/query'), true);
     assert.equal(parsed.searchParams.get('returnIdsOnly'), 'true');
-    return response({ objectIds: [101, 102, 103] });
+    return response({ objectIds: [101, 102, 103, 104] });
   },
 });
 assert.equal(microsoftPages, 2);
-assert.equal(microsoft.metadata.selected_object_id_count, 3);
-assert.equal(microsoft.features.length, 2);
+assert.equal(microsoft.metadata.selected_object_id_count, 4);
+assert.equal(microsoft.features.length, 3, 'partially intersecting Microsoft footprints are retained');
+assert.equal(microsoft.features[2].id, 'microsoft:USBuildingFootprints:104');
+assert.equal(microsoft.features[2].properties.spatial_filter, 'POLYGON_INTERSECTION_WITH_OFFICIAL_CITY_BOUNDARY');
 assert.equal(microsoft.features[0].id, 'microsoft:USBuildingFootprints:101');
 assert.equal(microsoft.features[0].properties.license, 'ODbL-1.0');
 assert.equal(microsoft.features[0].properties.height, null);
