@@ -95,7 +95,8 @@ const remoteMetrics = buildRemoteValidationMetrics({
 });
 assert.equal(remoteMetrics.dataTransferPolicy, 'SUMMARY_ONLY; RAW_SENSOR_GNSS_AND_CONTROL_POINT_COORDINATES_EXCLUDED');
 assert.equal(remoteMetrics.operatorMarkers, 2);
-assert.equal(remoteMetrics.groundTruthMarkers, undefined);
+assert.equal(remoteMetrics.groundTruthMarkers, 0);
+assert.equal(remoteMetrics.groundTruthMarkerStatus, 'NONE_INDEPENDENTLY_VALIDATED');
 assert.equal(JSON.stringify(remoteMetrics).includes('latitude'), false);
 assert.equal(JSON.stringify(remoteMetrics).includes('longitude'), false);
 assert.equal(JSON.stringify(remoteMetrics).includes('BROWSER_GEOLOCATION'), false);
