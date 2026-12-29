@@ -1,5 +1,38 @@
 import assert from 'node:assert/strict';
-import { buildLebanonTemporalEvidenceProjection } from '../src/lib/lebanonTemporalEvidenceBridge.js';
+import { buildLebanonEvidenceLedgerProjection, buildLebanonTemporalEvidenceProjection } from '../src/lib/lebanonTemporalEvidenceBridge.js';
+
+const evidenceLedger = {
+  events: [
+    {
+      eventId: 'sqlite-event-1', eventType: 'OBSERVATION', incidentId: 'incident-1',
+      sourceId: 'android-device-1', sequence: 1,
+      capturedAt: Date.parse('2026-12-29T11:59:00.000Z'),
+      receivedAt: Date.parse('2026-12-29T12:00:00.000Z'),
+      clockDomain: 'UNIX_EPOCH_MILLISECONDS', evidenceClass: 'MEASURED',
+      integrityState: 'UNASSESSED', sourceEventIds: [],
+      payload: { twin_region_id: 'lebanon-mo-us' },
+    },
+    {
+      eventId: 'sqlite-event-2', eventType: 'OBSERVATION', incidentId: 'incident-1',
+      sourceId: 'android-device-1', sequence: 2,
+      capturedAt: 123456, receivedAt: null,
+      clockDomain: 'DEVICE_MONOTONIC', evidenceClass: 'UNKNOWN',
+      integrityState: 'UNASSESSED', sourceEventIds: [],
+      payload: {},
+    },
+  ],
+  rejected: [],
+};
+const ledgerProjection = buildLebanonEvidenceLedgerProjection(evidenceLedger);
+assert.equal(ledgerProjection.event_count, 2);
+assert.equal(ledgerProjection.lebanon_declared_event_count, 1);
+assert.equal(ledgerProjection.unassigned_event_count, 1);
+assert.equal(ledgerProjection.events[0].timeline_at, '2026-12-29T11:59:00.000Z');
+assert.equal(ledgerProjection.events[1].timeline_at, null);
+assert.equal(ledgerProjection.events[1].received_at, null);
+assert.equal(ledgerProjection.operational_eligibility, false);
+assert.ok(Object.isFrozen(ledgerProjection.events));
+assert.ok(Object.isFrozen(ledgerProjection.events[0].payload));
 
 const base = {
   schema_version: '1.0.0',
