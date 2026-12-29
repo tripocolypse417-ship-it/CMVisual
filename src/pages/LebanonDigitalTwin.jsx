@@ -156,11 +156,13 @@ export default function LebanonDigitalTwin() {
     && event.spatial.uncertainty_m <= 1000
     && isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary)
   ), [temporalEvents, layers.boundary]);
-  const declaredOutsideBoundaryEvents = temporalEvents.filter(event =>
-    event.region_scope === 'LEBANON_DECLARED'
-    && event.spatial
-    && !isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary)
-  ).length;
+  const declaredOutsideBoundaryEvents = layers.boundary
+    ? temporalEvents.filter(event =>
+        event.region_scope === 'LEBANON_DECLARED'
+        && event.spatial
+        && !isPointWithinGeoJson(event.spatial.longitude, event.spatial.latitude, layers.boundary)
+      ).length
+    : null;
   const unassignedGnssEvents = temporalEvents.filter(event =>
     event.region_scope === 'UNASSIGNED' && event.spatial
   ).length;
@@ -440,7 +442,7 @@ export default function LebanonDigitalTwin() {
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-yellow-300">{unknownClockEvents}</div><div className="text-slate-500">UNKNOWN / NON-UTC CLOCKS</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-sky-300">{mappedGnssEvents.length}</div><div className="text-slate-500">MAPPED GNSS FIXES</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-amber-300">{unassignedGnssEvents}</div><div className="text-slate-500">GNSS FIXES UNASSIGNED</div></div>
-              <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{declaredOutsideBoundaryEvents}</div><div className="text-slate-500">DECLARED OUTSIDE BOUNDARY</div></div>
+              <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{declaredOutsideBoundaryEvents ?? '—'}</div><div className="text-slate-500">DECLARED OUTSIDE BOUNDARY</div></div>
               <div className="rounded bg-black/20 p-2"><div className="text-sm text-rose-300">{lowAccuracyGnssEvents}</div><div className="text-slate-500">GNSS ACCURACY OVER 1 KM</div></div>
             </div>
             <p className="mt-2 text-[9px] leading-relaxed text-slate-500">Encrypted native SQLite journal: {evidenceStatus} · rejected ledger events: {twinWorkspace.temporal_evidence.rejected_count ?? 0}. Incident events are read through bounded, cursor-checked pages. Original capture/receipt times, clock domains, provenance and unknowns remain distinct. Events without an explicit Lebanon region declaration remain unassigned. Geographic snapshot is in-memory only; no operational eligibility.</p>
