@@ -40,14 +40,15 @@ Provider entries are capability metadata, not proof of product access, API avail
 ## Target architecture
 
 1. **Provider registry:** versioned capability metadata, model family, modality, deployment mode, license notes, and provider status.
-2. **Adapter contract:** provider-neutral request/response schema, explicit timeouts, retries, cancellation, token/cost accounting, and structured errors.
-3. **Credential boundary:** server-side secret manager only; never browser localStorage, source control, client bundles, messages, or logs. Provider linking requires explicit owner setup.
-4. **Policy router:** route only to explicitly enabled, authenticated, healthy adapters with required capabilities. Respect data sensitivity, jurisdiction, retention, and egress policy.
-5. **Task and memory fabric:** integrate with the existing Agent Fabric and Unified Knowledge Orchestrator. Do not create duplicate project memory or an unbounded autonomous loop.
-6. **Evidence ledger:** preserve source references, prompt/version metadata, model/version, timestamps, evaluation set, reviewer, evidence class, and result digest.
-7. **Evaluation harness:** repeatable capability benchmarks, adversarial tests, regression tests, cost/latency measurements, and independent review.
-8. **Local inference:** isolate self-hosted runtimes behind the same adapter contract; support constrained operation and offline queues without implying equivalent model quality.
-9. **Operations:** health monitoring, circuit breakers, provider outage handling, rate limits, audit logs, backup/restore, and explicit kill switches.
+2. **Adapter contract:** provider-neutral request/response schema in `src/lib/universalMindAdapterContract.js`; explicit future transport requirements include timeouts, retries, cancellation, token/cost accounting, and structured errors.
+3. **Routing policy:** default-deny eligibility in `src/lib/universalMindRoutingPolicy.js`; requires an authenticated, enabled, healthy adapter and exact capability match. Restricted/safety-critical data is local-only. Project data sent to hosted providers requires a traceable approval reference. Eligibility never authorizes dispatch.
+4. **Credential boundary:** server-side secret manager only; never browser localStorage, source control, client bundles, messages, or logs. Provider linking requires explicit owner setup.
+5. **Policy router:** route only to explicitly enabled, authenticated, healthy adapters with required capabilities. Respect data sensitivity, jurisdiction, retention, and egress policy.
+6. **Task and memory fabric:** integrate with the existing Agent Fabric and Unified Knowledge Orchestrator. Do not create duplicate project memory or an unbounded autonomous loop.
+7. **Evidence ledger:** preserve source references, prompt/version metadata, model/version, timestamps, evaluation set, reviewer, evidence class, and result digest.
+8. **Evaluation harness:** repeatable capability benchmarks, adversarial tests, regression tests, cost/latency measurements, and independent review.
+9. **Local inference:** isolate self-hosted runtimes behind the same adapter contract; support constrained operation and offline queues without implying equivalent model quality.
+10. **Operations:** health monitoring, circuit breakers, provider outage handling, rate limits, audit logs, backup/restore, and explicit kill switches.
 
 ## Capability acquisition lifecycle
 
@@ -130,4 +131,4 @@ A missing gate, missing evidence reference, failed test, or stale benchmark mean
 
 ## Current status
 
-The provider registry and deterministic tests are staged as a development increment. Live adapters, shared server journal, durable memory integration, task dispatch, offline synchronization, independent validation, and deployment remain unfinished until implemented and tested.
+The provider registry, provider portfolio UI, adapter contract, default-deny routing policy, benchmark validator, and deterministic contract tests are staged as a development increment. Tests have not yet been executed in a CI or local project environment. Live adapters, shared server journal, durable memory integration, task dispatch, offline synchronization, independent validation, and deployment remain unfinished until implemented and tested.
