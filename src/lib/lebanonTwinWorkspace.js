@@ -31,8 +31,8 @@ function sourceManifest(layers) {
  *
  * This function is an in-memory composition boundary only. It performs no
  * persistence, caching, event ingestion, prediction, or operational promotion.
- * The temporal projection must be produced by the canonical temporal bridge;
- * raw events are deliberately not accepted here.
+ * Canonical v1 event envelopes are projected by the temporal bridge;
+ * callers may also supply a previously validated read-only projection.
  */
 export function buildLebanonTwinWorkspace({
   layers = {},
