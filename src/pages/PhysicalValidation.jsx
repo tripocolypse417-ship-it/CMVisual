@@ -504,7 +504,10 @@ export default function PhysicalValidation() {
     }).catch(() => setNativeJournalStatus('NATIVE JOURNAL STATUS UNKNOWN'));
 
   return () => {
-      stopLocationWatch();
+      if (locationWatchRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(locationWatchRef.current);
+      }
+      locationWatchRef.current = null;
       clearInterval(timer.current);
       clearInterval(sampler.current);
     };
