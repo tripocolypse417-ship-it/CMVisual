@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const registry = await readFile(new URL('../src/lib/universalMindProviderRegistry.js', import.meta.url), 'utf8');
+const gateway = await readFile(new URL('../base44/functions/universalMindInvokeProvider/entry.ts', import.meta.url), 'utf8');
+const ids = [...registry.matchAll(/id: '([a-z]+)'/g)].map(x => x[1]);
+const gatewayIds = [...gateway.matchAll(/^  ([a-z]+): \{/gm)].map(x => x[1]);
+assert.equal(ids.length, 13);
+assert.deepEqual(gatewayIds, ['openai','anthropic','google','perplexity','deepseek','qwen','mistral','nvidia','cohere','xai','moonshot']);
+assert.ok(gateway.includes('base44.auth.me()'));
+assert.ok(gateway.includes("body.dataClass !== 'public'"));
+assert.ok(gateway.includes("body.egressApproval !== 'PUBLIC_DATA_ONLY'"));
+assert.ok(gateway.includes('raw.length > 24000'));
+assert.ok(gateway.includes('AbortController'));
+assert.ok(gateway.includes('setTimeout(() => controller.abort(), 30000)'));
+assert.ok(gateway.includes('Deno.env.get(config.secret)'));
+assert.equal(gateway.includes('asServiceRole'), false);
+assert.equal(gateway.includes('console.log'), false);
+assert.equal(gateway.includes('Deno.env.toObject'), false);
+console.log('Universal Mind provider gateway security contract: PASS');
