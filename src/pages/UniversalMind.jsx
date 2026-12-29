@@ -264,8 +264,8 @@ export default function UniversalMind() {
           </section>
           <section className="rounded-xl border border-white/10 bg-[#0b1821] p-3">
             <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-slate-300"><Database size={15}/> STORAGE STATUS</div>
-            <p className="mt-2 text-xs text-slate-400">{storageAvailable ? 'Browser-local journal available on this device.' : 'Browser storage unavailable.'}</p>
-            <p className="mt-1 text-[10px] leading-4 text-amber-200/80">NOT YET A SHARED SERVER JOURNAL · NOT BACKED UP · DO NOT USE FOR INCIDENT-CRITICAL DATA</p>
+            <p className="mt-2 text-xs text-slate-400">{storageAvailable ? 'Browser-local discussion journal available on this device.' : 'Browser storage unavailable.'}</p>
+            <p className="mt-1 text-[10px] leading-4 text-amber-200/80">DISCUSSION BOARD IS LOCAL; SERVER MEMORY IS OWNER-PRIVATE; NO PROVIDER DISPATCH; NOT FOR INCIDENT-CRITICAL DATA</p>
           </section>
         </aside>
       </div>
