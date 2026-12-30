@@ -536,15 +536,9 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
       String rightsError = validateRightsMetadata(metadata, now);
       if (rightsError != null) return rightsError;
-      if (!metadata.optString("source_id", "").equals(manifestEntry.optString("source_id", ""))
-        || !metadata.optString("source_url", "").equals(manifestEntry.optString("source_url", ""))
-        || !metadata.optString("license", "").equals(manifestEntry.optString("license", ""))
-        || !metadata.optString("rights_state", "").equals(manifestEntry.optString("rights_state", ""))
-        || !metadata.optString("terms_url", "").equals(manifestEntry.optString("terms_url", ""))
-        || !metadata.optString("rights_reviewed_at", "").equals(manifestEntry.optString("rights_reviewed_at", ""))
-        || metadata.optBoolean("persistence_allowed", false) != manifestEntry.optBoolean("persistence_allowed", false)
-        || metadata.optBoolean("offline_cache_allowed", false) != manifestEntry.optBoolean("offline_cache_allowed", false)
-        || !metadata.optString("rights_review_reference", "").equals(manifestEntry.optString("rights_review_reference", ""))) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
+      // Compare the complete source-rights manifest entry, not a hand-picked subset.
+      // The JS boundary emits a detached copy in the same canonical property order.
+      if (!metadata.toString().equals(manifestEntry.toString())) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
       count += features.length();
     }
     if (snapshot.optInt("feature_count", -1) != count) return "SNAPSHOT_FEATURE_COUNT_MISMATCH";
