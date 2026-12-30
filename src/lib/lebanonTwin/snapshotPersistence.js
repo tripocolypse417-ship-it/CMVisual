@@ -20,7 +20,7 @@ function isJsonSafe(value, seen = new WeakSet()) {
   if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return false;
   seen.add(value);
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(descriptors);
+  const keys = Reflect.ownKeys(descriptors).filter(key => !(Array.isArray(value) && key === 'length'));
   const valid = keys.every(key => typeof key === 'string'
     && Object.prototype.hasOwnProperty.call(descriptors[key], 'value')
     && descriptors[key].enumerable
