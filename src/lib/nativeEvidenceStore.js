@@ -44,7 +44,19 @@ export function createEvidenceStoreClient(plugin) {
         throw error;
       }
       if (!plugin?.storeTwinSnapshot) return { available: false, inserted: 0, reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
-      return { available: true, ...await plugin.storeTwinSnapshot({ snapshot }) };
+      let snapshotPayload;
+      try {
+        snapshotPayload = structuredClone(snapshot);
+      } catch {
+        throw new TypeError('snapshot could not be detached for safe native transfer');
+      }
+      const detachedValidation = validatePersistableLebanonSnapshot(snapshotPayload);
+      if (!detachedValidation.allowed) {
+        const error = new TypeError('detached snapshot rejected before native transfer: ' + detachedValidation.reason);
+        error.code = detachedValidation.reason;
+        throw error;
+      }
+      return { available: true, ...await plugin.storeTwinSnapshot({ snapshot: snapshotPayload }) };
     },
     async readSnapshot(snapshotId) {
       if (typeof snapshotId !== 'string' || !snapshotId.trim()) throw new TypeError('snapshotId is required');
