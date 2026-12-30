@@ -387,6 +387,15 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     }
   }
 
+  private static final String KEY_STATE_PREFS = "waveradar_evidence_key_state";
+  private static final String KEY_INITIALIZED_MARKER = "payload_key_initialized";
+
+  private static void persistKeyInitialized(Context context) {
+    boolean saved = context.getSharedPreferences(KEY_STATE_PREFS, Context.MODE_PRIVATE)
+      .edit().putBoolean(KEY_INITIALIZED_MARKER, true).commit();
+    if (!saved) throw new IllegalStateException("Could not persist evidence-key lifecycle marker");
+  }
+
   private static SecretKey getExistingKey(Context context) throws Exception {
     KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
     keyStore.load(null);
@@ -397,16 +406,23 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     if (key == null) {
       throw new IllegalStateException("Evidence encryption key is unavailable; encrypted evidence is preserved");
     }
+    persistKeyInitialized(context);
     return key;
   }
 
-  private static SecretKey getOrCreateKey(Context context) throws Exception {
+  private static synchronized SecretKey getOrCreateKey(Context context) throws Exception {
     KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
     keyStore.load(null);
     if (keyStore.containsAlias(KEY_ALIAS)) {
       SecretKey key = (SecretKey) keyStore.getKey(KEY_ALIAS, null);
       if (key == null) throw new IllegalStateException("Existing evidence encryption key is unavailable; refusing to replace it");
+      persistKeyInitialized(context);
       return key;
+    }
+    boolean wasInitialized = context.getSharedPreferences(KEY_STATE_PREFS, Context.MODE_PRIVATE)
+      .getBoolean(KEY_INITIALIZED_MARKER, false);
+    if (wasInitialized) {
+      throw new IllegalStateException("Evidence encryption key was previously initialized but is now missing; refusing to generate a replacement");
     }
     KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
     KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
@@ -417,7 +433,9 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       .setRandomizedEncryptionRequired(true)
       .build();
     generator.init(spec);
-    return generator.generateKey();
+    SecretKey created = generator.generateKey();
+    persistKeyInitialized(context);
+    return created;
   }
 
   private static boolean metadataMatchesSnapshot(
