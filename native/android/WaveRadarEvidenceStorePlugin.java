@@ -536,9 +536,9 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
       String rightsError = validateRightsMetadata(metadata, now);
       if (rightsError != null) return rightsError;
-      // Compare the complete source-rights manifest entry, not a hand-picked subset.
-      // The JS boundary emits a detached copy in the same canonical property order.
-      if (!metadata.toString().equals(manifestEntry.toString())) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
+      // JSONObject.similar performs a recursive JSON comparison without depending
+      // on object-key serialization order. Keep the entire rights record bound.
+      if (!metadata.similar(manifestEntry)) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
       count += features.length();
     }
     if (snapshot.optInt("feature_count", -1) != count) return "SNAPSHOT_FEATURE_COUNT_MISMATCH";
