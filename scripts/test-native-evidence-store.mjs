@@ -52,7 +52,7 @@ assert.deepEqual(calls[2], ['storeSnapshot', { snapshot }]);
 const forgedFlags = { snapshot_id: 'forged', persistence_allowed: true, offline_cache_allowed: true };
 await assert.rejects(() => store.storeSnapshot(forgedFlags), /SNAPSHOT_SCHEMA_INVALID/);
 const alteredManifest = structuredClone(snapshot);
-alteredManifest.source_manifest[0].license = 'Different license';
+alteredManifest.source_manifest[0] = { ...alteredManifest.source_manifest[0], license: 'Different license' };
 await assert.rejects(() => store.storeSnapshot(alteredManifest), /SNAPSHOT_SOURCE_MANIFEST_MISMATCH/);
 const alteredCount = structuredClone(snapshot);
 alteredCount.feature_count = 99;
