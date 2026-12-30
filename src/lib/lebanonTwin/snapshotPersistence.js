@@ -11,6 +11,24 @@ function deepFreeze(value, seen = new WeakSet()) {
 }
 
 
+function isJsonSafe(value, seen = new WeakSet()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  if (Object.getOwnPropertySymbols(value).length) return false;
+  const prototype = Object.getPrototypeOf(value);
+  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return false;
+  seen.add(value);
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  const keys = Reflect.ownKeys(descriptors);
+  const valid = keys.every(key => typeof key === 'string'
+    && Object.prototype.hasOwnProperty.call(descriptors[key], 'value')
+    && descriptors[key].enumerable
+    && isJsonSafe(descriptors[key].value, seen));
+  seen.delete(value);
+  return valid;
+}
+
 function stableJson(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
   if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
@@ -24,6 +42,9 @@ function stableJson(value) {
 export function validatePersistableLebanonSnapshot(snapshot, now = Date.now()) {
   const deny = reason => ({ allowed: false, reason });
   if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return deny('SNAPSHOT_NOT_OBJECT');
+  try { if (!isJsonSafe(snapshot)) return deny('SNAPSHOT_NOT_JSON_SAFE'); } catch { return deny('SNAPSHOT_NOT_JSON_SAFE'); }
+  const allowedTopLevel = ['schema_version', 'snapshot_id', 'region_id', 'captured_at', 'coordinate_reference_system', 'feature_count', 'authorized_layers', 'source_manifest', 'blocked_layers', 'persistence_allowed', 'offline_cache_allowed', 'quality_status', 'operational_eligibility', 'storage_policy', 'limitations'];
+  if (Object.keys(snapshot).some(key => !allowedTopLevel.includes(key))) return deny('SNAPSHOT_PROPERTIES_INVALID');
   if (snapshot.schema_version !== LEBANON_TWIN_SNAPSHOT_SCHEMA) return deny('SNAPSHOT_SCHEMA_INVALID');
   if (snapshot.region_id !== LEBANON_TWIN_REGION_ID) return deny('SNAPSHOT_REGION_INVALID');
   if (typeof snapshot.snapshot_id !== 'string' || !snapshot.snapshot_id.trim()) return deny('SNAPSHOT_ID_REQUIRED');
@@ -41,8 +62,10 @@ export function validatePersistableLebanonSnapshot(snapshot, now = Date.now()) {
     || !Array.isArray(snapshot.blocked_layers)) return deny('SNAPSHOT_LAYER_MANIFEST_INVALID');
 
   for (const blocked of snapshot.blocked_layers) {
+    const allowedBlockedKeys = ['layer_key', 'source_name', 'rights_state', 'feature_count', 'persistence_reason', 'offline_reason'];
     if (!blocked || typeof blocked !== 'object' || Array.isArray(blocked)
-      || Object.hasOwn(blocked, 'features') || Object.hasOwn(blocked, 'geometry')) {
+      || Object.hasOwn(blocked, 'features') || Object.hasOwn(blocked, 'geometry')
+      || Object.keys(blocked).some(key => !allowedBlockedKeys.includes(key))) {
       return deny('BLOCKED_LAYER_PAYLOAD_MUST_NOT_BE_PERSISTED');
     }
   }
@@ -53,6 +76,7 @@ export function validatePersistableLebanonSnapshot(snapshot, now = Date.now()) {
     const layer = snapshot.authorized_layers[index];
     const manifest = snapshot.source_manifest[index];
     if (!layer || typeof layer !== 'object' || Array.isArray(layer)
+      || Object.keys(layer).some(key => !['layer_key', 'metadata', 'features'].includes(key))
       || typeof layer.layer_key !== 'string' || !layer.layer_key.trim() || layerKeys.has(layer.layer_key)
       || !Array.isArray(layer.features) || layer.features.length === 0
       || !layer.metadata || typeof layer.metadata !== 'object' || Array.isArray(layer.metadata)
@@ -82,8 +106,7 @@ export function validatePersistableLebanonSnapshot(snapshot, now = Date.now()) {
     }
     if (stableJson(metadata) !== stableJson(manifest)) return deny('SNAPSHOT_SOURCE_MANIFEST_MISMATCH');
     try {
-      const encoded = JSON.stringify(layer.features);
-      if (encoded === undefined) return deny('SNAPSHOT_FEATURES_NOT_JSON_SAFE');
+      JSON.stringify(layer.features);
       featureCount += layer.features.length;
     } catch {
       return deny('SNAPSHOT_FEATURES_NOT_JSON_SAFE');
