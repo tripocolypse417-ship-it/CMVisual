@@ -387,11 +387,26 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     }
   }
 
+  private static SecretKey getExistingKey(Context context) throws Exception {
+    KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
+    keyStore.load(null);
+    if (!keyStore.containsAlias(KEY_ALIAS)) {
+      throw new IllegalStateException("Evidence encryption key is missing; encrypted evidence is preserved and key recreation is blocked");
+    }
+    SecretKey key = (SecretKey) keyStore.getKey(KEY_ALIAS, null);
+    if (key == null) {
+      throw new IllegalStateException("Evidence encryption key is unavailable; encrypted evidence is preserved");
+    }
+    return key;
+  }
+
   private static SecretKey getOrCreateKey(Context context) throws Exception {
     KeyStore keyStore = KeyStore.getInstance("AndroidKeyStore");
     keyStore.load(null);
     if (keyStore.containsAlias(KEY_ALIAS)) {
-      return (SecretKey) keyStore.getKey(KEY_ALIAS, null);
+      SecretKey key = (SecretKey) keyStore.getKey(KEY_ALIAS, null);
+      if (key == null) throw new IllegalStateException("Existing evidence encryption key is unavailable; refusing to replace it");
+      return key;
     }
     KeyGenerator generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
     KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
@@ -599,7 +614,7 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
     byte[] iv = java.util.Arrays.copyOfRange(combined, 0, 12);
     byte[] ciphertext = java.util.Arrays.copyOfRange(combined, 12, combined.length);
     Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-    cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(context), new GCMParameterSpec(128, iv));
+    cipher.init(Cipher.DECRYPT_MODE, getExistingKey(context), new GCMParameterSpec(128, iv));
     return new String(cipher.doFinal(ciphertext), java.nio.charset.StandardCharsets.UTF_8);
   }
 
