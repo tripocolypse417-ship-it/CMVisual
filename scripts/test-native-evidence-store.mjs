@@ -57,6 +57,9 @@ await assert.rejects(() => store.storeSnapshot(alteredManifest), /SNAPSHOT_SOURC
 const alteredCount = structuredClone(snapshot);
 alteredCount.feature_count = 99;
 await assert.rejects(() => store.storeSnapshot(alteredCount), /SNAPSHOT_FEATURE_COUNT_MISMATCH/);
+const nonJsonPayload = structuredClone(snapshot);
+nonJsonPayload.authorized_layers[0].features[0].properties.invalid = undefined;
+await assert.rejects(() => store.storeSnapshot(nonJsonPayload), /SNAPSHOT_NOT_JSON_SAFE/);
 assert.equal((await store.readSnapshot('lebanon-snapshot-1')).found, true);
 assert.deepEqual(calls[3], ['readSnapshot', { snapshotId: 'lebanon-snapshot-1' }]);
 await store.listSnapshots({ regionId: 'lebanon-mo-us', limit: 10 });
