@@ -10,6 +10,91 @@ function deepFreeze(value, seen = new WeakSet()) {
   return Object.freeze(value);
 }
 
+
+function stableJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return '[' + value.map(stableJson).join(',') + ']';
+  return '{' + Object.keys(value).sort().map(key => JSON.stringify(key) + ':' + stableJson(value[key])).join(',') + '}';
+}
+
+/**
+ * Revalidate the complete snapshot at the storage boundary.
+ * Boolean authorization flags alone are never accepted as proof of rights.
+ */
+export function validatePersistableLebanonSnapshot(snapshot, now = Date.now()) {
+  const deny = reason => ({ allowed: false, reason });
+  if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)) return deny('SNAPSHOT_NOT_OBJECT');
+  if (snapshot.schema_version !== LEBANON_TWIN_SNAPSHOT_SCHEMA) return deny('SNAPSHOT_SCHEMA_INVALID');
+  if (snapshot.region_id !== LEBANON_TWIN_REGION_ID) return deny('SNAPSHOT_REGION_INVALID');
+  if (typeof snapshot.snapshot_id !== 'string' || !snapshot.snapshot_id.trim()) return deny('SNAPSHOT_ID_REQUIRED');
+  if (typeof snapshot.captured_at !== 'string') return deny('SNAPSHOT_CAPTURE_TIME_INVALID');
+  const captured = Date.parse(snapshot.captured_at);
+  if (!Number.isFinite(captured) || new Date(captured).toISOString() !== snapshot.captured_at || captured > now + 60000) {
+    return deny('SNAPSHOT_CAPTURE_TIME_INVALID');
+  }
+  if (snapshot.coordinate_reference_system !== 'EPSG:4326') return deny('SNAPSHOT_CRS_INVALID');
+  if (snapshot.persistence_allowed !== true || snapshot.offline_cache_allowed !== true) return deny('SNAPSHOT_USE_NOT_AUTHORIZED');
+  if (snapshot.quality_status !== 'NOT_ASSESSED' || snapshot.operational_eligibility !== false
+    || snapshot.storage_policy !== 'ENCRYPTED_ANDROID_SQLITE_APP_PRIVATE') return deny('SNAPSHOT_SAFETY_FLAGS_INVALID');
+  if (!Array.isArray(snapshot.authorized_layers) || snapshot.authorized_layers.length === 0
+    || !Array.isArray(snapshot.source_manifest) || snapshot.source_manifest.length !== snapshot.authorized_layers.length
+    || !Array.isArray(snapshot.blocked_layers)) return deny('SNAPSHOT_LAYER_MANIFEST_INVALID');
+
+  for (const blocked of snapshot.blocked_layers) {
+    if (!blocked || typeof blocked !== 'object' || Array.isArray(blocked)
+      || Object.hasOwn(blocked, 'features') || Object.hasOwn(blocked, 'geometry')) {
+      return deny('BLOCKED_LAYER_PAYLOAD_MUST_NOT_BE_PERSISTED');
+    }
+  }
+
+  const layerKeys = new Set();
+  let featureCount = 0;
+  for (let index = 0; index < snapshot.authorized_layers.length; index += 1) {
+    const layer = snapshot.authorized_layers[index];
+    const manifest = snapshot.source_manifest[index];
+    if (!layer || typeof layer !== 'object' || Array.isArray(layer)
+      || typeof layer.layer_key !== 'string' || !layer.layer_key.trim() || layerKeys.has(layer.layer_key)
+      || !Array.isArray(layer.features) || layer.features.length === 0
+      || !layer.metadata || typeof layer.metadata !== 'object' || Array.isArray(layer.metadata)
+      || !manifest || typeof manifest !== 'object' || Array.isArray(manifest)) {
+      return deny('SNAPSHOT_LAYER_INVALID');
+    }
+    layerKeys.add(layer.layer_key);
+    const metadata = layer.metadata;
+    const sourceUrl = (() => {
+      try {
+        const parsed = new URL(metadata.source_url);
+        return parsed.protocol === 'https:' && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+      } catch { return false; }
+    })();
+    if (typeof metadata.source_id !== 'string' || !metadata.source_id.trim() || !sourceUrl
+      || typeof metadata.rights_review_reference !== 'string' || !metadata.rights_review_reference.trim()) {
+      return deny('SNAPSHOT_SOURCE_PROVENANCE_INCOMPLETE');
+    }
+    const persistence = evaluateLayerUse(metadata, 'persistence', now);
+    const offline = evaluateLayerUse(metadata, 'offline', now);
+    if (!persistence.allowed) return deny('SNAPSHOT_PERSISTENCE_RIGHTS_' + persistence.reason);
+    if (!offline.allowed) return deny('SNAPSHOT_OFFLINE_RIGHTS_' + offline.reason);
+    if (metadata.authorized_use !== 'persistence' || metadata.offline_cache_authorized !== true
+      || !Array.isArray(metadata.authorized_uses)
+      || !metadata.authorized_uses.includes('persistence') || !metadata.authorized_uses.includes('offline')) {
+      return deny('SNAPSHOT_AUTHORIZED_USE_ATTESTATION_MISSING');
+    }
+    if (stableJson(metadata) !== stableJson(manifest)) return deny('SNAPSHOT_SOURCE_MANIFEST_MISMATCH');
+    try {
+      const encoded = JSON.stringify(layer.features);
+      if (encoded === undefined) return deny('SNAPSHOT_FEATURES_NOT_JSON_SAFE');
+      featureCount += layer.features.length;
+    } catch {
+      return deny('SNAPSHOT_FEATURES_NOT_JSON_SAFE');
+    }
+  }
+  if (!Number.isSafeInteger(snapshot.feature_count) || snapshot.feature_count !== featureCount || featureCount < 1) {
+    return deny('SNAPSHOT_FEATURE_COUNT_MISMATCH');
+  }
+  return { allowed: true, reason: 'SNAPSHOT_RIGHTS_AND_INTEGRITY_CONTRACT_VALIDATED' };
+}
+
 /** Check current redistribution permission before creating a plaintext snapshot export. */
 export function canExportLebanonSnapshot(snapshot, now = Date.now()) {
   if (!snapshot || snapshot.region_id !== LEBANON_TWIN_REGION_ID
