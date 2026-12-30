@@ -34,6 +34,8 @@ assert.equal(approved.authorized_layers.length, 1);
 assert.equal(approved.authorized_layers[0].layer_key, 'usgsDem');
 assert.equal(approved.authorized_layers[0].metadata.authorized_use, 'persistence');
 assert.equal(approved.authorized_layers[0].metadata.offline_cache_authorized, true);
+assert.notEqual(approved.source_manifest[0], approved.authorized_layers[0].metadata);
+assert.deepEqual(approved.source_manifest[0], approved.authorized_layers[0].metadata);
 assert.equal(approved.blocked_layers.length, 1);
 assert.equal(JSON.stringify(approved).includes('road-1'), false);
 assert.equal(approved.operational_eligibility, false);
