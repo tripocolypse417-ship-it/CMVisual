@@ -1,3 +1,4 @@
+import { validatePersistableLebanonSnapshot } from './lebanonTwin/snapshotPersistence.js';
 import { registerPlugin } from '@capacitor/core';
 
 export const WaveRadarEvidenceStore = registerPlugin('WaveRadarEvidenceStore');
@@ -36,12 +37,26 @@ export function createEvidenceStoreClient(plugin) {
       return { available: true, ...await plugin.listIncidents() };
     },
     async storeSnapshot(snapshot) {
-      if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot)
-        || snapshot.persistence_allowed !== true || snapshot.offline_cache_allowed !== true) {
-        throw new TypeError('snapshot must be an explicitly rights-authorized persistence candidate');
+      const validation = validatePersistableLebanonSnapshot(snapshot);
+      if (!validation.allowed) {
+        const error = new TypeError('snapshot rejected at storage boundary: ' + validation.reason);
+        error.code = validation.reason;
+        throw error;
       }
       if (!plugin?.storeTwinSnapshot) return { available: false, inserted: 0, reason: 'NATIVE_EVIDENCE_STORE_UNAVAILABLE' };
-      return { available: true, ...await plugin.storeTwinSnapshot({ snapshot }) };
+      let snapshotPayload;
+      try {
+        snapshotPayload = structuredClone(snapshot);
+      } catch {
+        throw new TypeError('snapshot could not be detached for safe native transfer');
+      }
+      const detachedValidation = validatePersistableLebanonSnapshot(snapshotPayload);
+      if (!detachedValidation.allowed) {
+        const error = new TypeError('detached snapshot rejected before native transfer: ' + detachedValidation.reason);
+        error.code = detachedValidation.reason;
+        throw error;
+      }
+      return { available: true, ...await plugin.storeTwinSnapshot({ snapshot: snapshotPayload }) };
     },
     async readSnapshot(snapshotId) {
       if (typeof snapshotId !== 'string' || !snapshotId.trim()) throw new TypeError('snapshotId is required');
