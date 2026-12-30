@@ -205,7 +205,8 @@ export function buildPersistableLebanonSnapshot({
 
   const featureCount = authorizedLayers.reduce((sum, layer) => sum + layer.features.length, 0);
   const allowed = authorizedLayers.length > 0 && featureCount > 0;
-  const sourceManifest = authorizedLayers.map(layer => layer.metadata);
+  // Keep the audit manifest detached from the feature-bearing layer object.
+  const sourceManifest = authorizedLayers.map(layer => deepFreeze(structuredClone(layer.metadata)));
   return deepFreeze({
     schema_version: LEBANON_TWIN_SNAPSHOT_SCHEMA,
     snapshot_id: snapshotId || 'lebanon-mo-' + capturedAt.replace(/[^0-9]/g, '').slice(0, 17),
