@@ -16,13 +16,14 @@ function isJsonSafe(value, seen = new WeakSet()) {
   if (typeof value === 'number') return Number.isFinite(value);
   if (typeof value !== 'object' || seen.has(value)) return false;
   if (Object.getOwnPropertySymbols(value).length) return false;
+  const isArray = Array.isArray(value);
   const prototype = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && prototype !== Object.prototype && prototype !== null) return false;
-  seen.add(value);
+  if (!isArray && prototype !== Object.prototype && prototype !== null) return false;
+  const keys = Object.keys(value);
+  if (isArray && (keys.length !== value.length || keys.some((key, index) => key !== String(index)))) return false;
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  const keys = Reflect.ownKeys(descriptors).filter(key => !(Array.isArray(value) && key === 'length'));
-  const valid = keys.every(key => typeof key === 'string'
-    && Object.prototype.hasOwnProperty.call(descriptors[key], 'value')
+  seen.add(value);
+  const valid = keys.every(key => Object.prototype.hasOwnProperty.call(descriptors[key], 'value')
     && descriptors[key].enumerable
     && isJsonSafe(descriptors[key].value, seen));
   seen.delete(value);
