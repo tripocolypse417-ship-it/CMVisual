@@ -71,4 +71,29 @@ assert.throws(() => createPortableEvent({
   aggregateType: 'task', aggregateId: 't',
 }), /EVENT_TIMESTAMP_INVALID/);
 
+
+const nestedInput = { metadata: { tags: ['alpha'] } };
+const deepEvent = createPortableEvent({
+  eventId: ' evt-deep ', eventType: ' task.updated ', actorPrincipalId: 'owner-1',
+  occurredAt: '2026-12-31T12:00:00Z', aggregateType: 'task', aggregateId: 'task-2',
+  payload: nestedInput, evidenceRefs: [' evidence-1 '],
+});
+nestedInput.metadata.tags.push('mutated-after-event');
+assert.deepEqual(deepEvent.payload.metadata.tags, ['alpha']);
+assert.ok(Object.isFrozen(deepEvent.payload.metadata));
+assert.ok(Object.isFrozen(deepEvent.payload.metadata.tags));
+assert.equal(deepEvent.eventId, 'evt-deep');
+assert.deepEqual(deepEvent.evidenceRefs, ['evidence-1']);
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a',
+  occurredAt: '2026-12-31T12:00:00Z', aggregateType: 'task', aggregateId: 't',
+  evidenceRefs: [42],
+}), /EVENT_EVIDENCE_REFS_INVALID/);
+const cyclicPayload = {}; cyclicPayload.self = cyclicPayload;
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a',
+  occurredAt: '2026-12-31T12:00:00Z', aggregateType: 'task', aggregateId: 't',
+  payload: cyclicPayload,
+}), /acyclic_JSON_DATA/);
+
 console.log('Universal Mind portable policy core tests: PASS');
