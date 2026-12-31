@@ -26,7 +26,8 @@
     "test:universal-mind-memory": "node scripts/test-universal-mind-memory-policy.mjs",
     "test:universal-mind-provider-status": "node scripts/test-universal-mind-provider-status.mjs",
     "test:universal-mind-provider-gateway": "node scripts/test-universal-mind-provider-gateway.mjs",
-    "test:universal-mind-collaboration": "node scripts/test-universal-mind-collaboration.mjs"
+    "test:universal-mind-collaboration": "node scripts/test-universal-mind-collaboration.mjs",
+    "test:universal-mind-portable-core": "node scripts/test-universal-mind-portable-core.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
