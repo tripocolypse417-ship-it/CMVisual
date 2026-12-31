@@ -38,6 +38,16 @@ export function evaluateRoutingPolicy(task, adapters = []) {
     if (!profile || !adapterId || !text(adapter?.endpointId)) {
       rejected.push({ adapterId, reason: 'UNKNOWN_PROVIDER_OR_INVALID_ADAPTER' }); continue;
     }
+    // R007: a model artifact change invalidates its prior qualification.
+    // Missing digests never qualify a model; they remain draft-only.
+    const qualification = adapter.qualification && typeof adapter.qualification === 'object'
+      ? adapter.qualification
+      : null;
+    const currentDigest = text(adapter.modelDigest) ? adapter.modelDigest : null;
+    const qualifiedDigest = text(qualification?.modelDigest) ? qualification.modelDigest : null;
+    if (qualification && qualifiedDigest && currentDigest && qualifiedDigest !== currentDigest) {
+      rejected.push({ adapterId, reason: 'REQUIRE_REQUALIFICATION', ruleId: 'R007' }); continue;
+    }
     if (adapter.enabled !== true || adapter.authenticated !== true || adapter.health !== 'healthy') {
       rejected.push({ adapterId, reason: 'NOT_AUTHENTICATED_ENABLED_AND_HEALTHY' }); continue;
     }
