@@ -1,0 +1,23 @@
+{
+  "name": "ModelEvaluationRecord",
+  "type": "object",
+  "description": "Append-only evaluation evidence. Each record is bound to an exact model artifact and dataset digest; never overwrite when either changes.",
+  "properties": {
+    "model_id": { "type": "string" },
+    "model_digest": { "type": "string" },
+    "dataset_id": { "type": "string" },
+    "dataset_version": { "type": "string" },
+    "dataset_digest": { "type": "string" },
+    "run_id": { "type": "string" },
+    "evaluator_version": { "type": "string" },
+    "success_count": { "type": "integer", "minimum": 0 },
+    "trial_count": { "type": "integer", "minimum": 1 },
+    "wilson_95_lower_bound": { "type": "number", "minimum": 0, "maximum": 1 },
+    "phase_out_threshold": { "type": "number", "minimum": 0, "maximum": 1 },
+    "qualification_status": { "type": "string", "enum": ["BLOCKED", "PROVISIONAL", "QUALIFIED_FOR_PHASE_OUT", "REQUALIFICATION_REQUIRED"] },
+    "independent_review_status": { "type": "string", "enum": ["PENDING", "PASS", "FAIL"] },
+    "independent_reviewer_ref": { "type": "string" },
+    "created_at": { "type": "string" }
+  },
+  "required": ["model_id", "model_digest", "dataset_id", "dataset_version", "dataset_digest", "run_id", "evaluator_version", "success_count", "trial_count", "qualification_status", "independent_review_status", "created_at"]
+}
