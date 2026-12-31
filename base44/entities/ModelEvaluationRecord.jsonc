@@ -19,5 +19,9 @@
     "independent_reviewer_ref": { "type": "string" },
     "created_at": { "type": "string" }
   },
-  "required": ["model_id", "model_digest", "dataset_id", "dataset_version", "dataset_digest", "run_id", "evaluator_version", "success_count", "trial_count", "qualification_status", "independent_review_status", "created_at"]
+  "required": ["model_id", "model_digest", "dataset_id", "dataset_version", "dataset_digest", "run_id", "evaluator_version", "success_count", "trial_count", "qualification_status", "independent_review_status", "created_at"],
+  "rls": {
+    "read": { "created_by_id": "{{user.id}}" },
+    "create": { "created_by_id": "{{user.id}}" }
+  }
 }
