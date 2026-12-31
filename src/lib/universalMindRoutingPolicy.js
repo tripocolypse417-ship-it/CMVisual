@@ -3,6 +3,7 @@
  * Pure policy only: no network calls, secrets, provider SDKs, or dispatch.
  */
 import { getProviderProfile } from './universalMindProviderRegistry.js';
+import { getModelOutputDisposition } from './universalMindQualification.js';
 
 export const ROUTING_POLICY_VERSION = 'waveradar-routing-policy-v1';
 export const DATA_CLASSES = Object.freeze(['public', 'project', 'restricted', 'safety_critical']);
@@ -74,6 +75,7 @@ export function evaluateRoutingPolicy(task, adapters = []) {
       endpointId: adapter.endpointId,
       executionBoundary: adapter.executionBoundary,
       modelId: text(adapter.modelId) ? adapter.modelId : null,
+      ...getModelOutputDisposition({ modelDigest: adapter.modelDigest, qualification }),
     }));
   }
 
