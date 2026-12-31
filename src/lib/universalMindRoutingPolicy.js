@@ -46,7 +46,7 @@ export function evaluateRoutingPolicy(task, adapters = []) {
       : null;
     const currentDigest = text(adapter.modelDigest) ? adapter.modelDigest : null;
     const qualifiedDigest = text(qualification?.modelDigest) ? qualification.modelDigest : null;
-    if (qualification && qualifiedDigest && currentDigest && qualifiedDigest !== currentDigest) {
+    if (qualification && (!qualifiedDigest || !currentDigest || qualifiedDigest !== currentDigest)) {
       rejected.push({ adapterId, reason: 'REQUIRE_REQUALIFICATION', ruleId: 'R007' }); continue;
     }
     if (adapter.enabled !== true || adapter.authenticated !== true || adapter.health !== 'healthy') {
