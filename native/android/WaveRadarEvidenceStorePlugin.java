@@ -536,13 +536,46 @@ public class WaveRadarEvidenceStorePlugin extends Plugin {
       if (layerKey.trim().isEmpty() || !layerKeys.add(layerKey)) return "SNAPSHOT_LAYER_KEY_INVALID";
       String rightsError = validateRightsMetadata(metadata, now);
       if (rightsError != null) return rightsError;
-      // JSONObject.similar performs a recursive JSON comparison without depending
-      // on object-key serialization order. Keep the entire rights record bound.
-      if (!metadata.similar(manifestEntry)) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
+      // Compare the complete rights record recursively without relying on
+      // JSONObject.similar(), which is not available in Android's org.json API.
+      if (!jsonValuesEqual(metadata, manifestEntry)) return "SNAPSHOT_SOURCE_MANIFEST_MISMATCH";
       count += features.length();
     }
     if (snapshot.optInt("feature_count", -1) != count) return "SNAPSHOT_FEATURE_COUNT_MISMATCH";
     return null;
+  }
+
+  private static boolean jsonValuesEqual(Object left, Object right) {
+    if (left instanceof JSONObject && right instanceof JSONObject) {
+      JSONObject a = (JSONObject) left;
+      JSONObject b = (JSONObject) right;
+      if (a.length() != b.length()) return false;
+      java.util.Iterator<String> keys = a.keys();
+      while (keys.hasNext()) {
+        String key = keys.next();
+        if (!b.has(key) || !jsonValuesEqual(a.opt(key), b.opt(key))) return false;
+      }
+      return true;
+    }
+    if (left instanceof JSONArray && right instanceof JSONArray) {
+      JSONArray a = (JSONArray) left;
+      JSONArray b = (JSONArray) right;
+      if (a.length() != b.length()) return false;
+      for (int i = 0; i < a.length(); i++) {
+        if (!jsonValuesEqual(a.opt(i), b.opt(i))) return false;
+      }
+      return true;
+    }
+    if (left == JSONObject.NULL || right == JSONObject.NULL) return left == right;
+    if (left instanceof Number && right instanceof Number) {
+      try {
+        return new java.math.BigDecimal(left.toString())
+          .compareTo(new java.math.BigDecimal(right.toString())) == 0;
+      } catch (NumberFormatException ignored) {
+        return false;
+      }
+    }
+    return left != null && right != null && left.equals(right);
   }
 
   private static boolean validOptionalLong(JSONObject event, String key) {
