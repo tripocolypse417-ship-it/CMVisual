@@ -161,7 +161,40 @@ export function evaluateProviderPhaseOut({ successes, trials, phaseOutThreshold 
   });
 }
 
-/** Minimal append-only event envelope; persistence and signatures are adapters. */
+/** Clone JSON-compatible data and freeze every nested object/array. */
+function cloneAndFreezeJson(value, seen = new WeakSet()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return value;
+  if (typeof value === 'number' && Number.isFinite(value)) return value;
+  if (typeof value !== 'object' || seen.has(value)) {
+    throw new TypeError('EVENT_PAYLOAD_MUST_BE acyclic_JSON_DATA');
+  }
+  seen.add(value);
+  let copy;
+  if (Array.isArray(value)) {
+    copy = value.map(item => cloneAndFreezeJson(item, seen));
+  } else {
+    const prototype = Object.getPrototypeOf(value);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new TypeError('EVENT_PAYLOAD_OBJECT_TYPE_INVALID');
+    }
+    copy = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (['__proto__', 'prototype', 'constructor'].includes(key)) {
+        throw new TypeError('EVENT_PAYLOAD_KEY_INVALID');
+      }
+      Object.defineProperty(copy, key, {
+        value: cloneAndFreezeJson(item, seen),
+        enumerable: true,
+        writable: false,
+        configurable: false,
+      });
+    }
+  }
+  seen.delete(value);
+  return Object.freeze(copy);
+}
+
+/** Minimal append-only event envelope; persistence, signatures and chain checks are adapters. */
 export function createPortableEvent(event) {
   if (!isObject(event)) throw new TypeError('EVENT_MUST_BE_OBJECT');
   const required = ['eventId', 'eventType', 'actorPrincipalId', 'occurredAt', 'aggregateType', 'aggregateId'];
@@ -172,16 +205,22 @@ export function createPortableEvent(event) {
   if (event.previousEventId != null && !nonEmpty(event.previousEventId)) {
     throw new TypeError('PREVIOUS_EVENT_ID_INVALID');
   }
+  const evidenceRefs = event.evidenceRefs ?? [];
+  if (!Array.isArray(evidenceRefs) || evidenceRefs.some(ref => !nonEmpty(ref))) {
+    throw new TypeError('EVENT_EVIDENCE_REFS_INVALID');
+  }
+  const payload = event.payload ?? {};
+  if (!isObject(payload)) throw new TypeError('EVENT_PAYLOAD_MUST_BE_OBJECT');
   return Object.freeze({
     protocol: PORTABLE_CORE_VERSION,
-    eventId: event.eventId,
-    eventType: event.eventType,
-    actorPrincipalId: event.actorPrincipalId,
+    eventId: event.eventId.trim(),
+    eventType: event.eventType.trim(),
+    actorPrincipalId: event.actorPrincipalId.trim(),
     occurredAt: new Date(event.occurredAt).toISOString(),
-    aggregateType: event.aggregateType,
-    aggregateId: event.aggregateId,
-    previousEventId: event.previousEventId ?? null,
-    payload: isObject(event.payload) ? Object.freeze({ ...event.payload }) : Object.freeze({}),
-    evidenceRefs: Object.freeze(Array.isArray(event.evidenceRefs) ? [...event.evidenceRefs] : []),
+    aggregateType: event.aggregateType.trim(),
+    aggregateId: event.aggregateId.trim(),
+    previousEventId: event.previousEventId?.trim() ?? null,
+    payload: cloneAndFreezeJson(payload),
+    evidenceRefs: Object.freeze(evidenceRefs.map(ref => ref.trim())),
   });
 }
