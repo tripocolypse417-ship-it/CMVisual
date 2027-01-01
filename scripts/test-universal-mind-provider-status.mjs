@@ -5,12 +5,15 @@ const source = await readFile(new URL('../base44/functions/universalMindProvider
 const registry = await readFile(new URL('../src/lib/universalMindProviderRegistry.js', import.meta.url), 'utf8');
 const ids = [...registry.matchAll(/id: '([a-z]+)'/g)].map(match => match[1]);
 const configured = [...source.matchAll(/id: '([a-z]+)', name:/g)].map(match => match[1]);
-assert.equal(ids.length, 13);
+assert.equal(ids.length, 14);
 assert.deepEqual(configured, ids);
 assert.ok(source.includes('base44.auth.me()'));
+assert.ok(source.includes("id: 'openai', name: 'OpenAI API'"));
+assert.ok(source.includes("id: 'ollama', name: 'Ollama local runtime', secret: null, mode: 'local_runtime'"));
 assert.ok(source.includes('Deno.env.get(provider.secret)'));
 assert.ok(source.includes('dispatchEnabled: false'));
 assert.ok(source.includes('liveHealth: \'NOT_TESTED\''));
+assert.ok(source.includes("'LOCAL_RUNTIME_REQUIRED'"));
 assert.equal(source.includes('asServiceRole'), false);
 assert.equal(source.includes('console.log'), false);
 assert.equal(source.includes('secretValue'), false);
