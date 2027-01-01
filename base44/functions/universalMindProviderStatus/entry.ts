@@ -1,12 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const PROVIDERS = Object.freeze([
+  { id: 'openai', name: 'OpenAI API', secret: 'OPENAI_API_KEY', mode: 'hosted_api' },
   { id: 'openai', name: 'OpenAI', secret: 'OPENAI_API_KEY', mode: 'hosted_api' },
   { id: 'anthropic', name: 'Anthropic', secret: 'ANTHROPIC_API_KEY', mode: 'hosted_api' },
   { id: 'google', name: 'Google Gemini', secret: 'GOOGLE_AI_API_KEY', mode: 'hosted_api' },
   { id: 'perplexity', name: 'Perplexity', secret: 'PERPLEXITY_API_KEY', mode: 'hosted_api' },
   { id: 'deepseek', name: 'DeepSeek', secret: 'DEEPSEEK_API_KEY', mode: 'hosted_api' },
   { id: 'qwen', name: 'Qwen', secret: 'QWEN_API_KEY', mode: 'hosted_api_or_local' },
+  { id: 'ollama', name: 'Ollama local runtime', secret: null, mode: 'local_runtime' },
   { id: 'mistral', name: 'Mistral AI', secret: 'MISTRAL_API_KEY', mode: 'hosted_api_or_local' },
   { id: 'nvidia', name: 'NVIDIA NIM', secret: 'NVIDIA_NIM_API_KEY', mode: 'hosted_api_or_local' },
   { id: 'cohere', name: 'Cohere', secret: 'COHERE_API_KEY', mode: 'hosted_api' },
