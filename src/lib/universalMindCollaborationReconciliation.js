@@ -60,6 +60,11 @@ export function reconcileCollaborationResults({ plan, primaryResult, reviewerRes
       reviewerAssignments.length < 1) {
     return blocked('PLAN_ASSIGNMENTS_INVALID', ['PRIMARY_OR_REVIEWER_ASSIGNMENT_COUNT_INVALID']);
   }
+  const assignmentIds = plan.assignments.map(item => item?.assignmentId);
+  if (assignmentIds.some(id => !isText(id)) || new Set(assignmentIds).size !== assignmentIds.length ||
+      plan.assignments.some(item => !isText(item?.providerId) || !isText(item?.adapterId))) {
+    return blocked('PLAN_ASSIGNMENTS_INVALID', ['ASSIGNMENT_IDENTITIES_INVALID']);
+  }
   const providerIds = plan.assignments.map(item => item?.providerId);
   if (providerIds.some(id => !isText(id)) || new Set(providerIds).size !== providerIds.length) {
     return blocked('PLAN_PROVIDER_INDEPENDENCE_INVALID', ['PROVIDER_ASSIGNMENTS_NOT_INDEPENDENT']);
@@ -77,6 +82,10 @@ export function reconcileCollaborationResults({ plan, primaryResult, reviewerRes
     byAssignment.set(result.assignmentId, result);
   }
 
+  const expectedAssignmentIds = new Set(reviewerAssignments.map(item => item.assignmentId));
+  if ([...byAssignment.keys()].some(id => !expectedAssignmentIds.has(id))) {
+    return blocked('REVIEW_RESULT_UNASSIGNED', ['UNKNOWN_REVIEW_ASSIGNMENT_ID']);
+  }
   const missing = [];
   const accepted = [];
   const errors = [];
@@ -135,6 +144,9 @@ export function reconcileCollaborationResults({ plan, primaryResult, reviewerRes
     challengedAssignments: Object.freeze(challenged.map(item => item.assignmentId)),
     inconclusiveAssignments: Object.freeze(inconclusive.map(item => item.assignmentId)),
     requiresHumanReview: true,
+    providerDiversityVerified: true,
+    independenceScope: 'PROVIDER_IDENTITY_ONLY',
+    modelLineageIndependenceVerified: false,
     dispatchAuthorized: false,
     operationalEligible: false,
     modelQualified: false,
