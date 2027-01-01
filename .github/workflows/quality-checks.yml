@@ -36,6 +36,9 @@ jobs:
           npm run test:delivery-receipt-contract
           npm run test:local-evidence-delivery
 
+      - name: Test fail-closed local evidence archive export
+        run: npm run test:local-evidence-export
+
       - name: Test capability knowledge graph
         run: npm run test:capability-knowledge-graph
 
