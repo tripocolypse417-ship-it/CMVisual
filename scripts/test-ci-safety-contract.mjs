@@ -16,7 +16,7 @@ const lock = JSON.parse(lockText);
 assert.equal(pkg.name, 'waveradar-cmvisual');
 assert.equal(lock.name, pkg.name);
 assert.equal(lock.packages?.['']?.name, pkg.name);
-assert.ok(pkg.scripts['test:all'].includes('test-ci-safety-contract'));
+assert.ok(pkg.scripts['test:all'].includes('test:ci-safety-contract'));
 assert.ok(pkg.scripts['test:all'].includes('test-offline-event-journal'));
 assert.ok(pkg.scripts['test:all'].includes('audit:runtime'));
 assert.equal(pkg.scripts['audit:runtime'], 'node scripts/audit-operational-runtime.mjs');
