@@ -30,6 +30,10 @@ assert.equal(plan.dispatchAuthorized, false);
 assert.equal(plan.requiresOwnerDispatchApproval, true);
 assert.equal(plan.operationalEligible, false);
 assert.equal(new Set(plan.assignments.map(item => item.providerId)).size, 3);
+// Regression: the planner consumes capabilities from the routing candidate.
+assert.equal(plan.assignments[1].role, 'INDEPENDENT_REVIEW');
+assert.equal(plan.assignments[1].providerId, 'anthropic');
+
 
 const sameProviderOnly = createCollaborationPlan({
   task, adapters: [adapter('openai', 'gpt-a'), adapter('openai', 'gpt-b')],
