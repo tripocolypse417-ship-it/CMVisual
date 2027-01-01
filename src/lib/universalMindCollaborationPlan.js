@@ -112,6 +112,8 @@ export function createCollaborationPlan({
     taskId: task.taskId,
     assignments: Object.freeze(assignments),
     independentReviewerCount: reviewers.length,
+    independenceScope: 'PROVIDER_IDENTITY_ONLY',
+    modelLineageIndependenceVerified: false,
     rejected: routing.rejected || Object.freeze([]),
     dispatchAuthorized: false,
     requiresOwnerDispatchApproval: true,
