@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';\nimport { PROVIDER_PROFILES } from '../src/lib/universalMindProviderRegistry.js';
+import { readFile } from 'node:fs/promises';
+import { PROVIDER_PROFILES } from '../src/lib/universalMindProviderRegistry.js';
 
-const registry = await readFile(new URL('../src/lib/universalMindProviderRegistry.js', import.meta.url), 'utf8');
 const gateway = await readFile(new URL('../base44/functions/universalMindInvokeProvider/entry.ts', import.meta.url), 'utf8');
 const ids = PROVIDER_PROFILES.map(profile => profile.id);
 const gatewayIds = [...gateway.matchAll(/^  ([a-z]+): \{/gm)].map(x => x[1]);
-// Registry inventory includes hosted and local-runtime candidates; only hosted IDs below are dispatchable.
-assert.equal(ids.length, 14);
+// Registry inventory may grow; uniqueness and local/hosted separation are the invariants.
+assert.equal(new Set(ids).size, ids.length, 'Provider IDs must be unique');
+assert.ok(ids.includes('ollama'), 'Ollama must be registered');
+assert.equal(gatewayIds.includes('ollama'), false, 'Local Ollama must never enter hosted dispatch');
 assert.deepEqual(gatewayIds, ['openai','anthropic','google','perplexity','deepseek','qwen','mistral','nvidia','cohere','xai','moonshot']);
 assert.ok(gateway.includes('base44.auth.me()'));
 assert.ok(gateway.includes('UNIVERSAL_MIND_OWNER_USER_ID'));
