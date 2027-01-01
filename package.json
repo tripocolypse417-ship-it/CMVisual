@@ -19,7 +19,8 @@
     "test:capability-knowledge-graph": "node scripts/test-capability-knowledge-graph.mjs",
     "test:event-envelope": "node scripts/test-event-envelope.mjs",
     "test:delivery-receipt-contract": "node scripts/test-delivery-receipt-contract.mjs",
-    "test:local-evidence-delivery": "node scripts/test-local-evidence-delivery.mjs"
+    "test:local-evidence-delivery": "node scripts/test-local-evidence-delivery.mjs",
+    "test:local-evidence-export": "node scripts/test-local-evidence-export.mjs"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.52",
