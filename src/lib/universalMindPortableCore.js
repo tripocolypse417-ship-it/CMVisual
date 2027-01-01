@@ -181,7 +181,19 @@ function cloneAndFreezeJson(value, path = 'payload', ancestors = new Set()) {
   ancestors.add(value);
   let clone;
   if (Array.isArray(value)) {
-    clone = value.map((item, index) => cloneAndFreezeJson(item, `${path}[${index}]`, ancestors));
+    const keys = Reflect.ownKeys(value);
+    if (keys.some(key => typeof key !== 'string' ||
+        (key !== 'length' && (!/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)))) {
+      throw new TypeError('EVENT_' + path.toUpperCase() + '_ARRAY_PROPERTY_INVALID');
+    }
+    clone = [];
+    for (let index = 0; index < value.length; index += 1) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      if (!descriptor || !Object.prototype.hasOwnProperty.call(descriptor, 'value') || !descriptor.enumerable) {
+        throw new TypeError('EVENT_' + path.toUpperCase() + '_ARRAY_ITEM_INVALID');
+      }
+      clone.push(cloneAndFreezeJson(descriptor.value, `${path}[${index}]`, ancestors));
+    }
   } else {
     clone = {};
     for (const key of Reflect.ownKeys(value)) {
