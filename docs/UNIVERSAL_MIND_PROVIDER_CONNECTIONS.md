@@ -33,7 +33,7 @@ Meta Llama and Microsoft Phi are represented in the provider registry but are no
 
 ## Anthropic / Claude adapter details
 - Uses the Anthropic Messages API at `https://api.anthropic.com/v1/messages`.
-- Default model is the pinned model ID `claude-sonnet-4-6`; changing it requires a new qualification record and model-digest capture under Provider Registry V3.1.
+- Default model is the pinned model ID `claude-sonnet-5-6`; changing it requires a new qualification record and model-digest capture under Provider Registry V3.1. The model ID was checked against Anthropic's current model documentation on 2026-12-31.
 - Sends `anthropic-version: 2026-10-21` and the API key in `x-api-key`.
 - For organization-scoped Developer API keys, configure the optional server secret `ANTHROPIC_WORKSPACE_ID`; workspace-scoped keys can omit it.
 - The adapter extracts text blocks and preserves the returned model ID and usage metadata. This remains a code-level contract until a real authenticated request and health check pass.
