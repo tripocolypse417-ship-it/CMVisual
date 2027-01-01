@@ -7,7 +7,11 @@ on:
     branches: [ main ]
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: waveradar-android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   android-debug:
@@ -32,28 +36,10 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Audit canonical data contract
-        run: npm run audit:data
-
-      - name: Test malformed array boundaries
-        run: npm run test:array-boundaries
-
-      - name: Test physical-validation queue safety
-        run: npm run test:physical-validation-queue
-
-      - name: Test physical-validation evidence provenance
-        run: npm run test:physical-validation-evidence
-
-      - name: Test native sensor registration lifecycle
-        run: npm run test:native-sensor-lifecycle
-
-      - name: Test capability intelligence normalization
-        run: npm run test:capability-intelligence
-
-      - name: Test capability knowledge graph
-        run: npm run test:capability-knowledge-graph
+      - name: Run complete evidence, safety, and regression suite
+        run: npm run test:all
 
       - name: Build web application
         run: npm run build
@@ -116,19 +102,9 @@ jobs:
           name: WaveRadar-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+          retention-days: 7
 
-      - name: Publish GitHub release (requires release-write permission)
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="waveradar-build-${{ github.run_number }}"
-          gh release create "$TAG" android/app/build/outputs/apk/debug/app-debug.apk \
-            --repo "${{ github.repository }}" \
-            --target "${{ github.sha }}" \
-            --title "WaveRadar Android Build ${{ github.run_number }}" \
-            --notes "Phone-downloadable WaveRadar debug APK from commit ${{ github.sha }}."
+      # Debug APKs remain workflow artifacts; releases require a separate owner-controlled action.
 
       - name: Build side-by-side validation APK
         working-directory: android
