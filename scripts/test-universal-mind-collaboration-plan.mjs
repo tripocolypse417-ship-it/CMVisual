@@ -33,6 +33,10 @@ assert.equal(new Set(plan.assignments.map(item => item.providerId)).size, 3);
 // Regression: the planner consumes capabilities from the routing candidate.
 assert.equal(plan.assignments[1].role, 'INDEPENDENT_REVIEW');
 assert.equal(plan.assignments[1].providerId, 'anthropic');
+assert.equal(plan.independenceScope, 'PROVIDER_IDENTITY_ONLY');
+assert.equal(plan.modelLineageIndependenceVerified, false);
+const reordered = createCollaborationPlan({ task, adapters: [...adapters].reverse(), primaryProviderId: 'openai' });
+assert.deepEqual(reordered.assignments.map(item => item.providerId), plan.assignments.map(item => item.providerId));
 
 
 const sameProviderOnly = createCollaborationPlan({
