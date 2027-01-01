@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const PROVIDERS = Object.freeze({
   openai: { secret: 'OPENAI_API_KEY', endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4.1-mini', protocol: 'openai' },
-  anthropic: { secret: 'ANTHROPIC_API_KEY', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-3-5-haiku-latest', protocol: 'anthropic' },
+  anthropic: { secret: 'ANTHROPIC_API_KEY', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-sonnet-4-6', protocol: 'anthropic' },
   google: { secret: 'GOOGLE_AI_API_KEY', endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.5-flash', protocol: 'google' },
   perplexity: { secret: 'PERPLEXITY_API_KEY', endpoint: 'https://api.perplexity.ai/chat/completions', model: 'sonar', protocol: 'openai' },
   deepseek: { secret: 'DEEPSEEK_API_KEY', endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', protocol: 'openai' },
@@ -45,10 +45,12 @@ async function invokeHosted(config, key, messages, maxTokens, signal) {
   let headers = { 'content-type': 'application/json', authorization: `Bearer ${key}` };
   let body;
   if (config.protocol === 'anthropic') {
-    headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' };
+    headers = { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2026-10-21' };
     const system = messages.filter(m => m.role === 'system').map(m => m.content).join('\n');
     body = { model: config.model, max_tokens: maxTokens, messages: normalizeMessages(messages.filter(m => m.role !== 'system')) };
     if (system) body.system = system;
+    const workspaceId = Deno.env.get('ANTHROPIC_WORKSPACE_ID');
+    if (workspaceId) headers['anthropic-workspace-id'] = workspaceId;
   } else if (config.protocol === 'google') {
     url = `${config.endpoint}/${config.model}:generateContent`;
     headers = { 'content-type': 'application/json', 'x-goog-api-key': key };
