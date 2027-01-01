@@ -20,8 +20,8 @@ For the current repository-wide integration plan and verified status boundaries,
 
 Requirements: Node.js 22, Java 21 for Android builds, and Android SDK/Gradle tooling for local APK packaging.
 
-    npm install
-    npm run audit:data
+    npm ci
+    npm run test:all
     npm run build
     npm run dev
 
