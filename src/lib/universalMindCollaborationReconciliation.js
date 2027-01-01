@@ -32,16 +32,20 @@ function validateResult(result, assignment, taskId, reviewer) {
   if (!isSha256(result.modelDigest)) errors.push('MODEL_DIGEST_MISSING_OR_INVALID');
   if (!isSha256(result.resultDigest)) errors.push('RESULT_DIGEST_MISSING_OR_INVALID');
   if (!isText(result.modelId)) errors.push('MODEL_ID_REQUIRED');
-  if (!Array.isArray(result.evidenceRefs) ||
+  if (!Array.isArray(result.evidenceRefs) || result.evidenceRefs.length === 0 ||
       result.evidenceRefs.some(ref => !ref || typeof ref !== 'object' ||
         !isText(ref.kind) || !isText(ref.id))) errors.push('EVIDENCE_REFS_INVALID');
   if (reviewer && !['CONCUR', 'CHALLENGE', 'INCONCLUSIVE'].includes(result.verdict)) {
     errors.push('REVIEW_VERDICT_INVALID');
   }
   if (reviewer && !Array.isArray(result.findings)) errors.push('REVIEW_FINDINGS_REQUIRED');
+  if (reviewer && result.verdict === 'CHALLENGE' && Array.isArray(result.findings) && result.findings.length === 0) {
+    errors.push('CHALLENGE_REQUIRES_EVIDENCED_FINDINGS');
+  }
+  const severities = ['critical', 'high', 'medium', 'low', 'informational'];
   if (reviewer && Array.isArray(result.findings) && result.findings.some(finding =>
-    !finding || typeof finding !== 'object' || !isText(finding.severity) ||
-    !isText(finding.description) || !Array.isArray(finding.evidenceRefs) ||
+    !finding || typeof finding !== 'object' || !severities.includes(finding.severity) ||
+    !isText(finding.description) || !Array.isArray(finding.evidenceRefs) || finding.evidenceRefs.length === 0 ||
     finding.evidenceRefs.some(ref => !ref || !isText(ref.kind) || !isText(ref.id))
   )) errors.push('REVIEW_FINDING_INVALID');
   return errors;
