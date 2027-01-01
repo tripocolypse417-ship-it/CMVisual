@@ -20,6 +20,7 @@ await assert.rejects(()=>invokeProviderAdapter(adapter,request),/OWNER_POLICY_GA
 assert.throws(()=>createLocalOllamaAdapter({modelId,expectedDigest:digest,baseUrl:'http://example.com:11434'},{fetchImpl:fake.fetchImpl}),/OLLAMA_ENDPOINT_MUST_BE_LOOPBACK_HTTP/);
 const malformed=createLocalOllamaAdapter({modelId,expectedDigest:digest},{fetchImpl:fakeFetch({generated:''}).fetchImpl});
 await assert.rejects(()=>malformed.invoke(request),/OLLAMA_GENERATION_RESPONSE_INVALID/);
+await assert.rejects(()=>adapter.invoke({...request,messages:[{role:'user',content:'x'.repeat(32001)}]}),/OLLAMA_PROMPT_TOO_LARGE/);
 const failed=createLocalOllamaAdapter({modelId,expectedDigest:digest},{fetchImpl:fakeFetch({fail:true}).fetchImpl});
 await assert.rejects(()=>failed.invoke(request),/OLLAMA_HTTP_ERROR/);
 console.log('Universal Mind local Ollama adapter tests: PASS');
