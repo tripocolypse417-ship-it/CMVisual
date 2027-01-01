@@ -9,10 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: waveradar-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -23,13 +27,34 @@ jobs:
           node-version: 22
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
-      - name: Audit canonical data contract
-        run: npm run audit:data
+      - name: Inventory dependency advisories
+        run: npm audit --json > npm-audit.json || true
 
-      - name: Test capability knowledge graph
-        run: npm run test:capability-knowledge-graph
+      - name: Inventory production dependency advisories
+        run: npm audit --omit=dev --json > npm-audit-production.json || true
+
+      - name: Summarize dependency advisories
+        run: |
+          node scripts/report-dependency-audit.mjs
+          node scripts/report-dependency-audit.mjs npm-audit-production.json npm-audit-production-summary.json
+
+      - name: Preserve dependency audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveradar-dependency-audit
+          path: |
+            npm-audit.json
+            npm-audit-summary.json
+            npm-audit-production.json
+            npm-audit-production-summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Run complete evidence, safety, and regression suite
+        run: npm run test:all
 
       - name: Check JavaScript and JSX lint
         run: npm run lint

@@ -11,8 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: waveradar-cloud-checks
-  cancel-in-progress: false
+  group: waveradar-offline-checks-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
@@ -20,27 +20,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Data contract audit
-        run: npm run audit:data
-      - name: Physical validation queue tests
-        run: npm run test:physical-validation-queue
-      - name: Physical validation evidence tests
-        run: npm run test:physical-validation-evidence
-      - name: Native sensor lifecycle tests
-        run: npm run test:native-sensor-lifecycle
-      - name: Capability intelligence tests
-        run: npm run test:capability-intelligence
-      - name: Capability knowledge graph tests
-        run: npm run test:capability-knowledge-graph
-      - name: Offline event journal integrity tests
-        run: node scripts/test-offline-event-journal.mjs
+      - name: Complete evidence, safety, and regression suite
+        run: npm run test:all
+      - name: Lint
+        run: npm run lint
       - name: Production web build
         run: npm run build
       - name: Preserve build for review
