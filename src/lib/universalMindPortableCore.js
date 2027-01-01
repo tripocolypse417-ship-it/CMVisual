@@ -183,7 +183,7 @@ function cloneAndFreezeJson(value, path = 'payload', ancestors = new Set()) {
   if (Array.isArray(value)) {
     const keys = Reflect.ownKeys(value);
     if (keys.some(key => typeof key !== 'string' ||
-        (key !== 'length' && (!/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length)))) {
+        (key !== 'length' && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= value.length)))) {
       throw new TypeError('EVENT_' + path.toUpperCase() + '_ARRAY_PROPERTY_INVALID');
     }
     clone = [];
