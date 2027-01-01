@@ -63,6 +63,7 @@ export function evaluateRoutingPolicy(task, adapters = []) {
       adapterId,
       endpointId: adapter.endpointId,
       executionBoundary: adapter.executionBoundary,
+      capabilities: Object.freeze([...adapter.capabilities]),
       modelId: text(adapter.modelId) ? adapter.modelId : null,
     }));
   }
