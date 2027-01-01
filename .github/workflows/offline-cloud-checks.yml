@@ -14,10 +14,6 @@ concurrency:
   group: waveradar-offline-checks-${{ github.ref }}
   cancel-in-progress: true
 
-concurrency:
-  group: waveradar-cloud-checks
-  cancel-in-progress: false
-
 jobs:
   verify:
     name: Evidence-safe build and contract checks
