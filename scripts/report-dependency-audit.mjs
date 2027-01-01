@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 
-const input = 'npm-audit.json';
-const output = 'npm-audit-summary.json';
+const input = process.argv[2] || 'npm-audit.json';
+const output = process.argv[3] || 'npm-audit-summary.json';
 if (!fs.existsSync(input)) {
   throw new Error('npm audit report was not produced');
 }
@@ -41,7 +41,7 @@ const stepSummary = process.env.GITHUB_STEP_SUMMARY;
 if (stepSummary) {
   const counts = summary.counts;
   fs.appendFileSync(stepSummary, [
-    '## Dependency vulnerability inventory',
+    `## Dependency vulnerability inventory: ${input}`,
     '',
     `- Critical: ${counts.critical || 0}`,
     `- High: ${counts.high || 0}`,
