@@ -2,7 +2,7 @@
 
 WaveRadar is an early-stage, evidence-first spatial-awareness prototype. This repository contains the React/Vite application and Capacitor Android build workflow used to create phone-installable debug APKs.
 
-## Current status — 2026-10-30
+## Historical baseline snapshot — 2026-10-30 (not live status)
 
 - **Android CI:** Build 234 succeeded on the research-validation-institute branch and produced a WaveRadar-debug-apk artifact. It is a debug APK, not a production-signed release. The old runner-generated debug signing key was not preserved, so this artifact is not guaranteed to update an APK already installed on a phone. See docs/android/DEBUG_SIGNING_AND_UPDATE.md and PR #33 for persistent-key support.
 - **Android device verification:** Installation and update behavior on the target Moto G Play have not yet been verified. Do not uninstall an installed copy until local-only data has been backed up or confirmed server-side.
@@ -11,8 +11,10 @@ WaveRadar is an early-stage, evidence-first spatial-awareness prototype. This re
 - **Initial research protocols:** The Validation Lab contains two draft protocols: KIT Wi-Fi BFI/CSI human-presence feasibility and a fresh Android Native Sensor baseline for the Moto G Play 2024. No testers, reviewers, or assignments have been registered yet.
 - **Independent Research & Validation Institute:** The program charter and implementation plan are in docs/research-validation-institute/CHARTER_AND_IMPLEMENTATION_PLAN.md.
 - **Backend portability is unfinished:** This repository still uses Base44 SDK integrations for authentication, entities, and backend functions. The hosted WaveRadar Core APIs are not yet a full replacement for those dependencies.
-- **Physical validation remains pending:** On 2026-10-30, WaveRadar Core diagnostics reported 4,021 observations, zero integrity-verified observations, eight registered devices, and zero validated devices. These historical observations remain preserved but are not validation proof. A new physical baseline must use new sessions and independent ground truth.
+- **Physical validation historical baseline:** On 2026-10-30, WaveRadar Core diagnostics reported 4,021 observations, zero integrity-verified observations, eight registered devices, and zero validated devices. These historical observations remain preserved but are not validation proof. These counts are not a current live status report. A new physical baseline must use new sessions and independent ground truth.
 - **No through-wall or life-safety claims:** Do not describe the current phone-only workflow as validated through-wall sensing, radar, or an operational life-safety system. Any such capability requires compatible external sensing hardware and independent ground-truth testing.
+
+For the current repository-wide integration plan and verified status boundaries, see [Project-Wide Overhaul Execution Baseline](docs/PROJECT_WIDE_OVERHAUL_EXECUTION_BASELINE.md).
 
 ## Run locally
 
