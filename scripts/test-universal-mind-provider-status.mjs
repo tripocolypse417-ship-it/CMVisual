@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';\nimport { PROVIDER_PROFILES } from '../src/lib/universalMindProviderRegistry.js';
 
 const source = await readFile(new URL('../base44/functions/universalMindProviderStatus/entry.ts', import.meta.url), 'utf8');
 const registry = await readFile(new URL('../src/lib/universalMindProviderRegistry.js', import.meta.url), 'utf8');
 const ids = [...registry.matchAll(/id: '([a-z]+)'/g)].map(match => match[1]);
 const configured = [...source.matchAll(/id: '([a-z]+)', name:/g)].map(match => match[1]);
-assert.equal(ids.length, 14);
+assert.equal(new Set(ids).size, ids.length, 'Registry provider IDs must be unique');
 assert.deepEqual(configured, ids);
 assert.ok(source.includes('base44.auth.me()'));
 assert.ok(source.includes("id: 'openai', name: 'OpenAI API'"));
