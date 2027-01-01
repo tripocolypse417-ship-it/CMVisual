@@ -103,5 +103,20 @@ assert.throws(() => createPortableEvent({
     enumerable: true, get() { throw new Error('getter must not execute'); },
   }),
 }), /EVENT_PAYLOAD_ACCESSOR_INVALID/);
+const accessorArray = [];
+Object.defineProperty(accessorArray, '0', {
+  enumerable: true, get() { throw new Error('array getter must not execute'); },
+});
+accessorArray.length = 1;
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', payload: { values: accessorArray },
+}), /EVENT_PAYLOAD\.VALUES_ARRAY_ITEM_INVALID/);
+const sparseArray = [];
+sparseArray.length = 1;
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', payload: { values: sparseArray },
+}), /EVENT_PAYLOAD\.VALUES_ARRAY_ITEM_INVALID/);
 
 console.log('Universal Mind portable policy core tests: PASS');
