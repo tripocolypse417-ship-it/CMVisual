@@ -2,7 +2,6 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const PROVIDERS = Object.freeze([
   { id: 'openai', name: 'OpenAI API', secret: 'OPENAI_API_KEY', mode: 'hosted_api' },
-  { id: 'openai', name: 'OpenAI', secret: 'OPENAI_API_KEY', mode: 'hosted_api' },
   { id: 'anthropic', name: 'Anthropic', secret: 'ANTHROPIC_API_KEY', mode: 'hosted_api' },
   { id: 'google', name: 'Google Gemini', secret: 'GOOGLE_AI_API_KEY', mode: 'hosted_api' },
   { id: 'perplexity', name: 'Perplexity', secret: 'PERPLEXITY_API_KEY', mode: 'hosted_api' },
