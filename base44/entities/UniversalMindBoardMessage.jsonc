@@ -1,0 +1,21 @@
+{
+  "name": "UniversalMindBoardMessage",
+  "type": "object",
+  "description": "Owner-private server-backed Universal Mind journal messages shared across the owner's authenticated devices. Not an operational incident evidence store.",
+  "properties": {
+    "message_id": { "type": "string", "maxLength": 100 },
+    "protocol": { "type": "string", "maxLength": 80 },
+    "channel": { "type": "string", "enum": ["general","architecture","engineering","research","code-review","evidence","decisions","tasks","approvals","handoffs"] },
+    "kind": { "type": "string", "enum": ["discussion","task","task_result","review","evidence","decision","approval_request","approval_decision","handoff","system_event"] },
+    "body": { "type": "string", "maxLength": 20000 },
+    "sensitivity": { "type": "string", "enum": ["project","restricted"] },
+    "actor_id": { "type": "string", "maxLength": 128 },
+    "actor_type": { "type": "string", "enum": ["human","agent","system"] },
+    "source_refs_json": { "type": "string", "maxLength": 4000 }
+  },
+  "required": ["message_id","protocol","channel","kind","body","sensitivity","actor_id","actor_type","source_refs_json"],
+  "rls": {
+    "read": { "created_by_id": "{{user.id}}" },
+    "create": { "created_by_id": "{{user.id}}" }
+  }
+}
