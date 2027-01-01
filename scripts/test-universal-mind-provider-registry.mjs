@@ -11,6 +11,8 @@ assert.ok(PROVIDER_PROFILES.length >= 10);
 assert.equal(getProviderProfile('anthropic').status, 'not_connected');
 assert.equal(getProviderProfile('google').status, 'not_connected');
 assert.equal(getProviderProfile('qwen').status, 'candidate_local');
+assert.equal(getProviderProfile('ollama').status, 'candidate_local');
+assert.ok(getProviderProfile('ollama').deployment.includes('local_runtime'));
 assert.equal(getProviderProfile('unknown'), null);
 
 // No provider is routable merely because it appears in the registry.
