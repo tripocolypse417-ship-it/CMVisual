@@ -46,16 +46,28 @@ assert.equal(complete.modelQualified, false);
 assert.equal(complete.dispatchAuthorized, false);
 
 const challenge = reconcileCollaborationResults({
-  plan, primaryResult: primary, reviewerResults: [review(claude, 'CHALLENGE'), review(gemini)],
+  plan, primaryResult: primary, reviewerResults: [{ ...review(claude, 'CHALLENGE'), findings: [{ severity: 'high', description: 'Missing source verification.', evidenceRefs: [{ kind: 'source', id: 'source-42' }] }] }, review(gemini)],
 });
 assert.equal(challenge.status, 'DISAGREEMENT_REQUIRES_HUMAN_REVIEW');
 assert.deepEqual(challenge.challengedAssignments, [claude.assignmentId]);
+
+const unsupportedChallenge = reconcileCollaborationResults({
+  plan, primaryResult: primary, reviewerResults: [review(claude, 'CHALLENGE'), review(gemini)],
+});
+assert.equal(unsupportedChallenge.status, 'BLOCKED');
+assert.ok(unsupportedChallenge.errors.includes('CHALLENGE_REQUIRES_EVIDENCED_FINDINGS'));
 
 const missing = reconcileCollaborationResults({
   plan, primaryResult: primary, reviewerResults: [review(claude)],
 });
 assert.equal(missing.status, 'INCOMPLETE');
 assert.deepEqual(missing.missingAssignments, [gemini.assignmentId]);
+
+const noSourceRefs = reconcileCollaborationResults({
+  plan, primaryResult: { ...primary, evidenceRefs: [] },
+  reviewerResults: [review(claude), review(gemini)],
+});
+assert.equal(noSourceRefs.status, 'BLOCKED');
 
 const digestMissing = reconcileCollaborationResults({
   plan, primaryResult: { ...primary, modelDigest: null },
