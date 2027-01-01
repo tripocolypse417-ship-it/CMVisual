@@ -40,6 +40,8 @@ assert.equal(complete.status, 'READY_FOR_HUMAN_REVIEW');
 assert.equal(complete.acceptedResultCount, 3);
 assert.equal(complete.requiresHumanReview, true);
 assert.equal(complete.semanticTruthEstablished, false);
+assert.equal(complete.independenceScope, 'PROVIDER_IDENTITY_ONLY');
+assert.equal(complete.modelLineageIndependenceVerified, false);
 assert.equal(complete.modelQualified, false);
 assert.equal(complete.dispatchAuthorized, false);
 
@@ -72,6 +74,13 @@ const duplicate = reconcileCollaborationResults({
   plan, primaryResult: primary, reviewerResults: [review(claude), review(claude)],
 });
 assert.equal(duplicate.status, 'BLOCKED');
+
+const unassigned = reconcileCollaborationResults({
+  plan, primaryResult: primary,
+  reviewerResults: [review(claude), review(gemini), { ...review(gemini), assignmentId: 'not-in-plan' }],
+});
+assert.equal(unassigned.status, 'BLOCKED');
+assert.equal(unassigned.reason, 'REVIEW_RESULT_UNASSIGNED');
 
 const unsafePlan = reconcileCollaborationResults({
   plan: { ...plan, dispatchAuthorized: true }, primaryResult: primary,
