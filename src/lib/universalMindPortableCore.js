@@ -47,6 +47,9 @@ export function createOwnerBoundary(ownerPrincipalId) {
           resource.kind === 'billing') {
         return Object.freeze({ allowed: false, reason: 'OWNER_PRIVATE_RESOURCE' });
       }
+      if (!isObject(resource) || !nonEmpty(resource.id) || !nonEmpty(resource.workspaceId)) {
+        return Object.freeze({ allowed: false, reason: 'RESOURCE_SCOPE_REQUIRED' });
+      }
       const grants = Array.isArray(principal.grants) ? principal.grants : [];
       const grant = grants.find(item => isObject(item) &&
         item.action === action &&
