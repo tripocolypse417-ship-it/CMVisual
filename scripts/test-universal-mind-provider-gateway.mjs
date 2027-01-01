@@ -25,7 +25,7 @@ assert.ok(gateway.includes('Deno.env.get(config.secret)'));
 assert.equal(gateway.includes('asServiceRole'), false);
 assert.equal(gateway.includes('console.log'), false);
 assert.equal(gateway.includes('Deno.env.toObject'), false);
-assert.ok(gateway.includes("model: 'claude-sonnet-4-6'"));
+assert.ok(gateway.includes("model: 'claude-sonnet-5-6'"));
 assert.ok(gateway.includes("'anthropic-version': '2026-10-21'"));
 assert.ok(gateway.includes("Deno.env.get('ANTHROPIC_WORKSPACE_ID')"));
 assert.ok(gateway.includes("headers['anthropic-workspace-id'] = workspaceId"));
