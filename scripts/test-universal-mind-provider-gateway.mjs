@@ -5,7 +5,8 @@ const registry = await readFile(new URL('../src/lib/universalMindProviderRegistr
 const gateway = await readFile(new URL('../base44/functions/universalMindInvokeProvider/entry.ts', import.meta.url), 'utf8');
 const ids = [...registry.matchAll(/id: '([a-z]+)'/g)].map(x => x[1]);
 const gatewayIds = [...gateway.matchAll(/^  ([a-z]+): \{/gm)].map(x => x[1]);
-assert.equal(ids.length, 13);
+// Registry inventory includes hosted and local-runtime candidates; only hosted IDs below are dispatchable.
+assert.equal(ids.length, 14);
 assert.deepEqual(gatewayIds, ['openai','anthropic','google','perplexity','deepseek','qwen','mistral','nvidia','cohere','xai','moonshot']);
 assert.ok(gateway.includes('base44.auth.me()'));
 assert.ok(gateway.includes('UNIVERSAL_MIND_OWNER_USER_ID'));
