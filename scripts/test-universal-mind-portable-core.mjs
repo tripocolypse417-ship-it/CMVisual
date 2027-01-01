@@ -14,6 +14,12 @@ const boundary = createOwnerBoundary('owner-subject-001');
 assert.equal(boundary.authorize({ id: 'owner-subject-001' }, 'anything').allowed, true);
 assert.equal(boundary.authorize({ id: 'collaborator' }, 'read', { id: 'doc-1' }).allowed, false);
 assert.equal(boundary.authorize({ id: 'collaborator', grants: [{
+  action: 'read', approved: true,
+}] }, 'read', {}).reason, 'RESOURCE_SCOPE_REQUIRED');
+assert.equal(boundary.authorize({ id: 'collaborator', grants: [{
+  action: 'read', resourceId: '', workspaceId: '', approved: true,
+}] }, 'read', { id: 'doc-1', workspaceId: 'w1' }).allowed, false);
+assert.equal(boundary.authorize({ id: 'collaborator', grants: [{
   action: 'read', resourceId: 'doc-1', workspaceId: 'w1', approved: true,
 }] }, 'read', { id: 'doc-1', workspaceId: 'w1' }).allowed, true);
 assert.equal(boundary.authorize({ id: 'collaborator', grants: [{
