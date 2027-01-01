@@ -31,7 +31,9 @@ function promptOf(messages){
  const prompt=messages.map(m=>{
   if(!m||!['system','user','assistant'].includes(m.role)||typeof m.content!=='string'||!m.content.trim())throw new TypeError('OLLAMA_MESSAGE_INVALID');
   return m.role.toUpperCase()+': '+m.content.trim();
- }).join('\n\n');
+ }).join('\\n\\n');
+ if(prompt.length>MAX_PROMPT_CHARS)throw new RangeError('OLLAMA_PROMPT_TOO_LARGE');
+ return prompt;
 }
 export function createLocalOllamaAdapter(config,deps={}){
  const c=configOf(config),fetchImpl=deps.fetchImpl||globalThis.fetch;
