@@ -104,6 +104,27 @@ The project must optimize for an end-to-end, evidence-backed workflow rather tha
 
 A gate is PASS only when its acceptance evidence is attached to the exact commit, configuration, device, and test envelope. Otherwise use BLOCKED, FAIL, NOT TESTED, or NOT APPLICABLE.
 
+## Dependency security findings — 2027-01-01
+
+The first lockfile-backed `npm audit` inventory found **12 affected package entries: 5 high, 7 moderate, 0 critical**. The `npm audit --omit=dev` production dependency graph returned the same counts. The full machine-readable reports are retained as the `waveradar-dependency-audit` CI artifact for 14 days.
+
+| Package | Locked version | Severity | Dependency |
+|---|---:|---|---|
+| `engine.io-client` | 6.6.8 | High | Transitive |
+| `react-router` | 6.30.6 | High | Transitive |
+| `tar` | 7.5.24 | High | Transitive |
+| `ws` | 8.21.3 | High | Transitive |
+| `zod` | 3.25.76 | High | Direct |
+| `@isaacs/nonrecursive-glob-match` | 1.1.0 | Moderate | Transitive |
+| `glob` | 14.0.9 | Moderate | Transitive |
+| `minimatch` | 3.1.5 | Moderate | Transitive |
+| `quill` | 1.3.7 | Moderate | Transitive |
+| `react-quill` | 2.0.0 | Moderate | Direct |
+| `react-router-dom` | 6.30.6 | Moderate | Direct |
+| `rimraf` | 6.1.4 | Moderate | Transitive |
+
+The npm audit output identifies major-version migration paths for some direct dependencies (notably Zod 3 to 4 and React Router 6 to 7). Do not apply `npm audit fix --force` as a blanket operation. Remediate in controlled slices: map actual runtime use, upgrade compatible transitive patches first, isolate major migrations, run the complete regression suite and Android build, and inspect behavior/security-sensitive routing and schema validation. No dependency upgrade is claimed in this tranche.
+
 ## Current explicit blockers
 
 - Base44 remains in the application dependency graph; do not claim vendor independence.
