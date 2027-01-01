@@ -25,15 +25,23 @@ Meta Llama and Microsoft Phi are represented in the provider registry but are no
 - The browser never receives provider credentials.
 - The gateway accepts only requests explicitly labeled `dataClass: public` and `egressApproval: PUBLIC_DATA_ONLY`.
 - Requests marked project, restricted, or safety-critical are rejected.
-- Requests are bounded to 24 KB, 20 messages, 8 KB per message, 2,048 output tokens, and a 30-second timeout.
+- Requests are bounded to 24 KB, 20 messages, 8 KB per message, 1,024 output tokens, and a 30-second timeout.
 - No provider request is made by the status endpoint.
 - No prompts or credentials are written to application logs by this function.
 - A user-provided public classification is an explicit owner attestation, not automatic data-loss prevention. Do not enter private, WaveRadar project, personal, biometric, location, incident, or emergency-response information in the public test console.
 - Provider outputs are untrusted suggestions. They are not evidence, ground truth, or operational instructions.
 
+## Anthropic / Claude adapter details
+- Uses the Anthropic Messages API at `https://api.anthropic.com/v1/messages`.
+- Default model is the pinned model ID `claude-sonnet-4-6`; changing it requires a new qualification record and model-digest capture under Provider Registry V3.1.
+- Sends `anthropic-version: 2026-10-21` and the API key in `x-api-key`.
+- For organization-scoped Developer API keys, configure the optional server secret `ANTHROPIC_WORKSPACE_ID`; workspace-scoped keys can omit it.
+- The adapter extracts text blocks and preserves the returned model ID and usage metadata. This remains a code-level contract until a real authenticated request and health check pass.
+
 ## Required server secrets
 - `OPENAI_API_KEY`
 - `ANTHROPIC_API_KEY`
+- `ANTHROPIC_WORKSPACE_ID` (optional; required for organization-scoped Developer API keys)
 - `GOOGLE_AI_API_KEY`
 - `PERPLEXITY_API_KEY`
 - `DEEPSEEK_API_KEY`
