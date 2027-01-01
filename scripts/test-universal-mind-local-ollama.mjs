@@ -3,9 +3,10 @@ import {createLocalOllamaAdapter} from '../src/lib/localOllamaProvider.js';
 import {invokeProviderAdapter,UNIVERSAL_MIND_ADAPTER_PROTOCOL} from '../src/lib/universalMindAdapterContract.js';
 const digest='a8b0c51577010a279d933d14c2a8ab4b268079d44c5c8830c0a93900f1827c67',modelId='qwen2.5:0.5b';
 const request={protocol:UNIVERSAL_MIND_ADAPTER_PROTOCOL,requestId:'local-1',taskId:'smoke',objective:'Local non-operational smoke test',messages:[{role:'user',content:'Reply READY.'}],requiredCapabilities:['reasoning'],sensitivity:'public',maxOutputTokens:32};
-function fakeFetch({currentDigest=digest,generated='READY.',done=true,fail=false}={}){
+function fakeFetch({currentDigest=digest,generated='READY.',done=true,fail=false,rawResponse=null,contentLength=null}={}){
  const calls=[];
- const fetchImpl=async(url,init={})=>{calls.push({url,init});if(url.endsWith('/api/tags'))return{ok:true,json:async()=>({models:[{name:modelId,digest:currentDigest}]})};if(url.endsWith('/api/generate')){if(fail)return{ok:false,json:async()=>({})};const b=JSON.parse(init.body);assert.equal(b.stream,false);assert.equal(b.model,modelId);assert.equal(b.options.num_predict,32);return{ok:true,json:async()=>({done,response:generated,done_reason:'stop',prompt_eval_count:7,eval_count:2})};}throw Error('UNEXPECTED_URL');};
+ const response=(value)=>({ok:true,headers:{get:(name)=>name==='content-length'&&contentLength!=null?String(contentLength):null},text:async()=>rawResponse??JSON.stringify(value)});
+ const fetchImpl=async(url,init={})=>{calls.push({url,init});assert.equal(init.redirect,'error');if(url.endsWith('/api/tags'))return response({models:[{name:modelId,digest:currentDigest}]});if(url.endsWith('/api/generate')){if(fail)return{ok:false};const b=JSON.parse(init.body);assert.equal(b.stream,false);assert.equal(b.model,modelId);assert.equal(b.options.num_predict,32);return response({done,response:generated,done_reason:'stop',prompt_eval_count:7,eval_count:2});}throw Error('UNEXPECTED_URL');};
  return{fetchImpl,calls};
 }
 const fake=fakeFetch(),adapter=createLocalOllamaAdapter({modelId,expectedDigest:digest},{fetchImpl:fake.fetchImpl});
