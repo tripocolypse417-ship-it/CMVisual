@@ -2,7 +2,7 @@
  * Local Ollama adapter. Transport is injected; only loopback HTTP is accepted.
  * This does not assert browser/WebView/hosted-server reachability.
  */
-const DEFAULT_TIMEOUT_MS=30000, MAX_OUTPUT_TOKENS=2048;
+const DEFAULT_TIMEOUT_MS=30000, MAX_OUTPUT_TOKENS=2048, MAX_PROMPT_CHARS=32000;
 const LOOPBACK=new Set(['localhost','127.0.0.1','[::1]']);
 function configOf(c){
  if(!c||typeof c!=='object')throw new TypeError('OLLAMA_CONFIG_REQUIRED');
@@ -28,7 +28,7 @@ async function jsonRequest(fetchImpl,url,init,timeoutMs,parentSignal){
 }
 function promptOf(messages){
  if(!Array.isArray(messages)||!messages.length)throw new TypeError('OLLAMA_MESSAGES_REQUIRED');
- return messages.map(m=>{
+ const prompt=messages.map(m=>{
   if(!m||!['system','user','assistant'].includes(m.role)||typeof m.content!=='string'||!m.content.trim())throw new TypeError('OLLAMA_MESSAGE_INVALID');
   return m.role.toUpperCase()+': '+m.content.trim();
  }).join('\n\n');
