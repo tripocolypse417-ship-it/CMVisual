@@ -56,19 +56,52 @@ assert.equal(evaluateProviderPhaseOut({ successes: 10, trials: 10, phaseOutThres
 assert.equal(evaluateProviderPhaseOut({ successes: 1000, trials: 1000, phaseOutThreshold: 0.99 }).eligible, true);
 assert.equal(evaluateProviderPhaseOut({ successes: 10, trials: 10, phaseOutThreshold: 1.1 }).status, 'BLOCKED');
 
-// Event envelopes normalize timestamps and freeze top-level data.
+// Event envelopes normalize timestamps, detach caller references, and deep-freeze data.
+const sourcePayload = { title: 'Portable core', nested: { tags: ['immutable'] } };
+const sourceRefs = ['source-1'];
 const event = createPortableEvent({
-  eventId: 'evt-001', eventType: 'task.created', actorPrincipalId: 'owner-subject-001',
+  eventId: ' evt-001 ', eventType: ' task.created ', actorPrincipalId: 'owner-subject-001',
   occurredAt: '2026-12-31T12:00:00Z', aggregateType: 'task', aggregateId: 'task-001',
-  payload: { title: 'Portable core' }, evidenceRefs: ['source-1'],
+  payload: sourcePayload, evidenceRefs: sourceRefs,
 });
 assert.equal(event.protocol, 'universal-mind-portable-core-v1');
+assert.equal(event.eventId, 'evt-001');
 assert.equal(event.previousEventId, null);
 assert.ok(Object.isFrozen(event));
+assert.ok(Object.isFrozen(event.payload));
+assert.ok(Object.isFrozen(event.payload.nested));
+assert.ok(Object.isFrozen(event.payload.nested.tags));
+sourcePayload.nested.tags.push('mutated-after-create');
+sourcePayload.title = 'changed';
+sourceRefs.push('source-2');
+assert.deepEqual(event.payload.nested.tags, ['immutable']);
+assert.equal(event.payload.title, 'Portable core');
+assert.deepEqual(event.evidenceRefs, ['source-1']);
+assert.throws(() => { event.payload.nested.tags.push('mutation'); }, TypeError);
 assert.throws(() => createPortableEvent({}), /EVENT_EVENTID_REQUIRED/);
 assert.throws(() => createPortableEvent({
   eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: 'bad',
   aggregateType: 'task', aggregateId: 't',
 }), /EVENT_TIMESTAMP_INVALID/);
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', payload: { nested: Number.POSITIVE_INFINITY },
+}), /EVENT_PAYLOAD\.NESTED_NUMBER_INVALID/);
+const cyclicPayload = {};
+cyclicPayload.self = cyclicPayload;
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', payload: cyclicPayload,
+}), /EVENT_PAYLOAD\.SELF_CYCLE_INVALID/);
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', evidenceRefs: ['source-1', 'source-1'],
+}), /EVENT_EVIDENCE_REFS_DUPLICATE/);
+assert.throws(() => createPortableEvent({
+  eventId: 'e', eventType: 'x', actorPrincipalId: 'a', occurredAt: '2026-12-31T12:00:00Z',
+  aggregateType: 'task', aggregateId: 't', payload: Object.defineProperty({}, 'secret', {
+    enumerable: true, get() { throw new Error('getter must not execute'); },
+  }),
+}), /EVENT_PAYLOAD_ACCESSOR_INVALID/);
 
 console.log('Universal Mind portable policy core tests: PASS');
