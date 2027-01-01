@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';\nimport { PROVIDER_PROFILES } from '../src/lib/universalMindProviderRegistry.js';
+import { readFile } from 'node:fs/promises';
+import { PROVIDER_PROFILES } from '../src/lib/universalMindProviderRegistry.js';
 
 const source = await readFile(new URL('../base44/functions/universalMindProviderStatus/entry.ts', import.meta.url), 'utf8');
-const registry = await readFile(new URL('../src/lib/universalMindProviderRegistry.js', import.meta.url), 'utf8');
-const ids = [...registry.matchAll(/id: '([a-z]+)'/g)].map(match => match[1]);
+const ids = PROVIDER_PROFILES.map(profile => profile.id);
 const configured = [...source.matchAll(/id: '([a-z]+)', name:/g)].map(match => match[1]);
 assert.equal(new Set(ids).size, ids.length, 'Registry provider IDs must be unique');
 assert.deepEqual(configured, ids);
@@ -12,7 +12,7 @@ assert.ok(source.includes("id: 'openai', name: 'OpenAI API'"));
 assert.ok(source.includes("id: 'ollama', name: 'Ollama local runtime', secret: null, mode: 'local_runtime'"));
 assert.ok(source.includes('Deno.env.get(provider.secret)'));
 assert.ok(source.includes('dispatchEnabled: false'));
-assert.ok(source.includes('liveHealth: \'NOT_TESTED\''));
+assert.ok(source.includes("liveHealth: 'NOT_TESTED'"));
 assert.ok(source.includes("'LOCAL_RUNTIME_REQUIRED'"));
 assert.equal(source.includes('asServiceRole'), false);
 assert.equal(source.includes('console.log'), false);
