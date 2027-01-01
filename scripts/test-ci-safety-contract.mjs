@@ -22,12 +22,12 @@ assert.ok(pkg.scripts['test:all'].includes('audit:runtime'));
 assert.equal(pkg.scripts['audit:runtime'], 'node scripts/audit-operational-runtime.mjs');
 
 for (const [name, workflow] of [['quality', quality], ['android', android], ['offline', offline]]) {
-  assert.match(workflow, /permissions:\\s*\\n\\s+contents:\\s*read/, `${name} workflow must be read-only`);
+  assert.match(workflow, /permissions:\s*\n\s+contents:\s*read/, `${name} workflow must be read-only`);
   assert.match(workflow, /npm ci/, `${name} workflow must install from the lockfile`);
   assert.match(workflow, /npm run test:all/, `${name} workflow must run the complete suite`);
 }
 
-assert.doesNotMatch(android, /contents:\\s*write/, 'Android CI must not have repository write permission');
+assert.doesNotMatch(android, /contents:\s*write/, 'Android CI must not have repository write permission');
 assert.doesNotMatch(android, /gh release create/, 'debug APK CI must not publish releases');
 assert.equal((offline.match(/^concurrency:/gm) || []).length, 1, 'offline workflow must have exactly one concurrency policy');
 assert.match(readme, /Historical baseline snapshot.*not live status/i);
