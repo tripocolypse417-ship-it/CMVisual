@@ -34,4 +34,4 @@ These are owner-provided device observations, not CI evidence or independent qua
 - Operational use: PROHIBITED.
 - Unqualified disposition: `DRAFT_ONLY_REQUIRES_REVIEW`.
 
-A matching digest establishes model identity only, not model quality. Any digest change requires requalification under R007.
+The expected digest is a required value supplied by trusted host configuration; this change does not persist a provider connection or automatically enroll a device. A matching digest establishes model identity only, not model quality. Any digest change requires requalification under R007.
