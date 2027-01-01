@@ -19,6 +19,7 @@
     "test:capability-knowledge-graph": "node scripts/test-capability-knowledge-graph.mjs",
     "test:universal-mind": "node scripts/test-universal-mind-protocol.mjs",
     "test:universal-mind-registry": "node scripts/test-universal-mind-provider-registry.mjs",
+    "test:universal-mind-local-ollama": "node scripts/test-universal-mind-local-ollama.mjs",
     "test:universal-mind-adapters": "node scripts/test-universal-mind-adapter-contract.mjs",
     "test:universal-mind-evaluation": "node scripts/evaluate-universal-mind-capabilities.mjs",
     "test:universal-mind-routing": "node scripts/test-universal-mind-routing-policy.mjs",
