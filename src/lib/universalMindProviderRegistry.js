@@ -79,6 +79,16 @@ export const PROVIDER_PROFILES = Object.freeze([
     licenseReviewRequired: true,
   }),
   freezeProfile({
+    id: 'ollama',
+    name: 'Ollama (local runtime)',
+    products: ['Ollama local inference runtime'],
+    status: 'candidate_local',
+    roles: ['local_inference', 'private_inference', 'edge_reasoning'],
+    capabilities: ['reasoning', 'coding', 'structured_output'],
+    deployment: ['local_runtime', 'self_hosted', 'edge'],
+    adapterRequired: true,
+  }),
+  freezeProfile({
     id: 'mistral',
     name: 'Mistral AI',
     products: ['Mistral models'],
