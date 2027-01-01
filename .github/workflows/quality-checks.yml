@@ -29,6 +29,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Inventory dependency advisories
+        run: npm audit --json > npm-audit.json || true
+
+      - name: Summarize dependency advisories
+        run: node scripts/report-dependency-audit.mjs
+
+      - name: Preserve dependency audit reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: waveradar-dependency-audit
+          path: |
+            npm-audit.json
+            npm-audit-summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Run complete evidence, safety, and regression suite
         run: npm run test:all
 
