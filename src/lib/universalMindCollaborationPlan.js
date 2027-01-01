@@ -53,7 +53,11 @@ export function createCollaborationPlan({
   });
 
   const byProvider = new Map();
-  for (const candidate of routing.candidates) {
+  const orderedCandidates = [...routing.candidates].sort((a, b) =>
+    b.capabilities.length - a.capabilities.length || a.providerId.localeCompare(b.providerId) ||
+    a.adapterId.localeCompare(b.adapterId)
+  );
+  for (const candidate of orderedCandidates) {
     if (!byProvider.has(candidate.providerId)) byProvider.set(candidate.providerId, candidate);
   }
   const primary = byProvider.get(primaryProviderId);
@@ -68,7 +72,7 @@ export function createCollaborationPlan({
     operationalEligible: false,
   });
 
-  const reviewers = [...byProvider.values()].filter(candidate =>
+  const reviewers = [...byProvider.values()].sort((a, b) => a.providerId.localeCompare(b.providerId)).filter(candidate =>
     candidate.providerId !== primaryProviderId &&
     (!requireReviewerStructuredOutput || candidate.capabilities.includes('structured_output'))
   ).slice(0, maxIndependentReviewers);
