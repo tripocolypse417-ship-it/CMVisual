@@ -211,7 +211,7 @@ export function createPortableEvent(event) {
     if (!nonEmpty(event[field])) throw new TypeError(`EVENT_${field.toUpperCase()}_REQUIRED`);
   }
   if (typeof event.occurredAt !== 'string' ||
-      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$/.test(event.occurredAt) ||
+      !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(event.occurredAt) ||
       !Number.isFinite(Date.parse(event.occurredAt))) {
     throw new TypeError('EVENT_TIMESTAMP_INVALID');
   }
