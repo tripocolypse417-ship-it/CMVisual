@@ -2,7 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 
 const PROVIDERS = Object.freeze({
   openai: { secret: 'OPENAI_API_KEY', endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4.1-mini', protocol: 'openai' },
-  anthropic: { secret: 'ANTHROPIC_API_KEY', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-sonnet-4-6', protocol: 'anthropic' },
+  anthropic: { secret: 'ANTHROPIC_API_KEY', endpoint: 'https://api.anthropic.com/v1/messages', model: 'claude-sonnet-5-6', protocol: 'anthropic' },
   google: { secret: 'GOOGLE_AI_API_KEY', endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', model: 'gemini-2.5-flash', protocol: 'google' },
   perplexity: { secret: 'PERPLEXITY_API_KEY', endpoint: 'https://api.perplexity.ai/chat/completions', model: 'sonar', protocol: 'openai' },
   deepseek: { secret: 'DEEPSEEK_API_KEY', endpoint: 'https://api.deepseek.com/chat/completions', model: 'deepseek-chat', protocol: 'openai' },
