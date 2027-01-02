@@ -21,7 +21,7 @@ try {
   await assert.rejects(() => memory.remember({ ...mem, memoryId: 'integration-memory-other' }), /MEMORY_IDEMPOTENCY_CONFLICT/);
 
   const identityRace = await Promise.allSettled(Array.from({ length: 8 }, (_, i) =>
-    memory.remember({ ...mem, memoryId: `integration-memory-race-${i}` })));
+    memory.remember({ ...mem, memoryId: `integration-memory-race-${i}`, goalId: 'integration-race-goal', attemptId: 'integration-race-attempt' })));
   assert.equal(identityRace.filter(x => x.status === 'fulfilled').length, 1, 'goal/attempt uniqueness must admit one writer');
   assert.equal(identityRace.filter(x => x.status === 'rejected').length, 7, 'goal/attempt identity collisions must fail closed');
 
