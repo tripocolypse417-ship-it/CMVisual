@@ -30,7 +30,7 @@ const kernel = createUniversalMindKernel({
   checkpoints,
 });
 const result = await kernel.run({
-  goalId: 'goal-1', objective: 'Test complete orchestration',
+  goalId: 'goal-1', attemptId: 'attempt-1', objective: 'Test complete orchestration',
   actorPrincipalId: 'owner-1', workspaceId: 'workspace-1',
   requiredCapabilities: ['reasoning'], dataClass: 'project', riskLevel: 'moderate',
 });
@@ -53,7 +53,7 @@ const boundaryKernel = createUniversalMindKernel({
   memory: { remember: async () => {} },
   checkpoints: createInMemoryCheckpointStore(),
 });
-const boundaryResult = await boundaryKernel.run({ goalId: 'boundary-goal', objective: 'Verify owner boundary adapter compatibility', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1' });
+const boundaryResult = await boundaryKernel.run({ goalId: 'boundary-goal', attemptId: 'attempt-1', objective: 'Verify owner boundary adapter compatibility', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1' });
 assert.equal(boundaryResult.status, 'PASS');
 
 const denied = createUniversalMindKernel({
@@ -67,7 +67,7 @@ const denied = createUniversalMindKernel({
   checkpoints: createInMemoryCheckpointStore(),
 });
 await assert.rejects(() => denied.run({
-  goalId: 'denied', objective: 'Denied', actorPrincipalId: 'other',
+  goalId: 'denied', attemptId: 'attempt-1', objective: 'Denied', actorPrincipalId: 'other',
   workspaceId: 'workspace-1',
 }), /OWNER_POLICY_GATE_BLOCKED/);
 
@@ -82,7 +82,7 @@ const blockedPolicy = createUniversalMindKernel({
   checkpoints: createInMemoryCheckpointStore(),
 });
 const blocked = await blockedPolicy.run({
-  goalId: 'blocked', objective: 'Blocked', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1',
+  goalId: 'blocked', attemptId: 'attempt-1', objective: 'Blocked', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1',
 });
 assert.equal(blocked.status, 'BLOCKED');
 assert.equal(blocked.stage, 'POLICY_CHECK');
@@ -94,7 +94,7 @@ assert.equal(recovery.automaticReplayPerformed, false);
 
 // Simulate a crash after checkpoint creation: recovery must quarantine, not replay.
 const interruptedStore = createInMemoryCheckpointStore([{
-  checkpointId: 'crashed:execution', goalId: 'crashed',
+  checkpointId: 'crashed:attempt-1:execution', goalId: 'crashed',
   stage: 'EXECUTION_READY', adapterId: 'adapter-1',
   createdAt: new Date().toISOString(), state: 'INCOMPLETE',
 }]);
@@ -109,10 +109,11 @@ const interruptedKernel = createUniversalMindKernel({
   checkpoints: interruptedStore,
 });
 const recovered = await interruptedKernel.recover();
+assert.equal(recovered.status, 'REVIEW_REQUIRED');
 assert.equal(recovered.items[0].status, 'RECOVERY_REVIEW_REQUIRED');
 assert.equal(recovered.automaticReplayPerformed, false);
 
-await checkpoints.save({ checkpointId: 'corrupt:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
+await checkpoints.save({ checkpointId: 'corrupt:attempt-1:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
 journalValid = false;
 const corruptRecovery = await kernel.recover();
 assert.equal(corruptRecovery.status, 'BLOCKED');
