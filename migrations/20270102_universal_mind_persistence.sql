@@ -32,7 +32,12 @@ CREATE TABLE IF NOT EXISTS universal_mind_checkpoints (
   result_json JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   completed_at TIMESTAMPTZ,
-  UNIQUE (goal_id, attempt_id)
+  UNIQUE (goal_id, attempt_id),
+  CHECK (
+    (state = 'INCOMPLETE' AND completed_at IS NULL AND result_json IS NULL)
+    OR
+    (state = 'COMPLETE' AND completed_at IS NOT NULL AND result_json IS NOT NULL)
+  )
 );
 CREATE INDEX IF NOT EXISTS universal_mind_checkpoints_incomplete_idx
   ON universal_mind_checkpoints (created_at) WHERE state='INCOMPLETE';
