@@ -3,7 +3,7 @@
 Adds server-side adapters for a caller-supplied node-postgres-compatible pool:
 - Append-only event journal with serialized SHA-256 hash chaining and event-ID idempotency.
 - Collective-memory records with canonical JSON digests and idempotent writes.
-- Durable checkpoints; interrupted work is listed for review, never replayed automatically.
+- Durable checkpoints keyed by goal and explicit attempt ID; interrupted work is listed for review, never replayed automatically.
 
 ## Host integration
 1. Provision PostgreSQL 14+ in an approved environment.
