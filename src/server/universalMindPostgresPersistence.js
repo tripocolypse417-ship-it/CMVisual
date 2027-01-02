@@ -99,16 +99,24 @@ export function createPostgresCollectiveMemory(pool) {
       const encoded = jsonObject(record);
       const recordHash = digest(encoded.normalized);
       return transaction(pool, async client => {
-        const prior = await client.query('SELECT record_sha256 FROM universal_mind_memories WHERE memory_id = $1', [record.memoryId]);
-        if (prior.rows.length) {
-          if (prior.rows[0].record_sha256 !== recordHash) throw new Error('MEMORY_IDEMPOTENCY_CONFLICT');
-          return Object.freeze({ memoryId: record.memoryId, duplicate: true });
-        }
-        await client.query(
-          'INSERT INTO universal_mind_memories (memory_id,goal_id,attempt_id,record_sha256,record_json) VALUES ($1,$2,$3,$4,$5::jsonb)',
+        const inserted = await client.query(
+          'INSERT INTO universal_mind_memories (memory_id,goal_id,attempt_id,record_sha256,record_json) VALUES ($1,$2,$3,$4,$5::jsonb) ON CONFLICT DO NOTHING RETURNING memory_id',
           [record.memoryId, record.goalId, record.attemptId, recordHash, encoded.serialized],
         );
-        return Object.freeze({ memoryId: record.memoryId, duplicate: false });
+        if (inserted.rows.length) return Object.freeze({ memoryId: record.memoryId, duplicate: false });
+
+        // A conflicting insert waits for the winning transaction. Under READ COMMITTED,
+        // this subsequent statement sees the committed row and resolves either unique key.
+        const prior = await client.query(
+          'SELECT memory_id,record_sha256 FROM universal_mind_memories WHERE memory_id = $1 OR (goal_id = $2 AND attempt_id = $3) LIMIT 1',
+          [record.memoryId, record.goalId, record.attemptId],
+        );
+        if (prior.rows.length === 1 &&
+            prior.rows[0].memory_id === record.memoryId &&
+            prior.rows[0].record_sha256 === recordHash) {
+          return Object.freeze({ memoryId: record.memoryId, duplicate: true });
+        }
+        throw new Error('MEMORY_IDEMPOTENCY_CONFLICT');
       });
     },
     async get(memoryId) {
