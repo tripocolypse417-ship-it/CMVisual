@@ -3,6 +3,7 @@ import {
   createUniversalMindKernel,
   createInMemoryCheckpointStore,
 } from '../src/lib/universalMindKernel.js';
+import { createOwnerBoundary } from '../src/lib/universalMindPortableCore.js';
 
 const events = [];
 const memories = [];
@@ -40,7 +41,21 @@ assert.equal(verificationCalls, 1);
 assert.equal(events.length, 1);
 assert.equal(memories.length, 1);
 assert.equal(memories[0].verification.status, 'PASS');
+assert.equal(ownerBoundary.authorize({ id: 'owner-1' }, 'execute_goal', { id: 'goal-1', workspaceId: 'workspace-1' }).allowed, true);
+const boundaryKernel = createUniversalMindKernel({
+  authorize: async ({ actorPrincipalId, action, resource }) => ownerBoundary.authorize({ id: actorPrincipalId }, action, resource),
+  policy: { evaluate: async () => ({ status: 'PASS', dispatchAuthorized: true }) },
+  capabilities: { select: async () => ({ status: 'PASS', adapterId: 'adapter-1' }) },
+  executor: { execute: async () => ({ output: 'boundary-authorized proposal' }) },
+  verification: { verify: async () => ({ status: 'PASS', verifierId: 'independent-checker', method: 'fixture' }) },
+  events: { append: async () => ({ sequence: 1 }), verify: async () => ({ valid: true }) },
+  memory: { remember: async () => {} },
+  checkpoints: createInMemoryCheckpointStore(),
+});
+const boundaryResult = await boundaryKernel.run({ goalId: 'boundary-goal', objective: 'Verify owner boundary adapter compatibility', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1' });
+assert.equal(boundaryResult.status, 'PASS');
 
+const ownerBoundary = createOwnerBoundary('owner-1');
 const denied = createUniversalMindKernel({
   authorize: async () => false,
   policy: { evaluate: async () => ({ status: 'PASS', dispatchAuthorized: true }) },
@@ -97,7 +112,6 @@ const recovered = await interruptedKernel.recover();
 assert.equal(recovered.items[0].status, 'RECOVERY_REVIEW_REQUIRED');
 assert.equal(recovered.automaticReplayPerformed, false);
 
-await checkpoints.save({ checkpointId: 'corrupt:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
 await checkpoints.save({ checkpointId: 'corrupt:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
 journalValid = false;
 const corruptRecovery = await kernel.recover();
