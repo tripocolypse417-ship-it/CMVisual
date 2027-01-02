@@ -63,7 +63,7 @@ export function createUniversalMindKernel(dependencies) {
   async function run(goal, context = {}) {
     if (!object(goal) || !text(goal.goalId) || !text(goal.objective) ||
         !text(goal.actorPrincipalId) || !text(goal.workspaceId) || !text(goal.attemptId)) {
-      throw new TypeError('GOAL_ID_OBJECTIVE_ACTOR_WORKSPACE_REQUIRED');
+      throw new TypeError('GOAL_ID_ATTEMPT_OBJECTIVE_ACTOR_WORKSPACE_REQUIRED');
     }
     const startedAt = new Date().toISOString();
     const task = Object.freeze({
@@ -103,6 +103,7 @@ export function createUniversalMindKernel(dependencies) {
     const checkpoint = Object.freeze({
       checkpointId: `${task.taskId}:${task.attemptId}:execution`,
       goalId: task.taskId,
+      attemptId: task.attemptId,
       stage: 'EXECUTION_READY',
       adapterId: selection.adapterId,
       createdAt: startedAt,
@@ -179,6 +180,7 @@ export function createUniversalMindKernel(dependencies) {
       results.push(Object.freeze({
         checkpointId: item.checkpointId,
         goalId: item.goalId,
+        attemptId: item.attemptId ?? null,
         status: eventIntegrity?.valid === true ? 'RECOVERY_REVIEW_REQUIRED' : 'BLOCKED',
         reason: eventIntegrity?.valid === true ? 'INTERRUPTED_EXECUTION_NOT_REPLAYED' : 'EVENT_JOURNAL_INTEGRITY_FAILED',
       }));
