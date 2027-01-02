@@ -62,12 +62,13 @@ export function createUniversalMindKernel(dependencies) {
 
   async function run(goal, context = {}) {
     if (!object(goal) || !text(goal.goalId) || !text(goal.objective) ||
-        !text(goal.actorPrincipalId) || !text(goal.workspaceId)) {
+        !text(goal.actorPrincipalId) || !text(goal.workspaceId) || !text(goal.attemptId)) {
       throw new TypeError('GOAL_ID_OBJECTIVE_ACTOR_WORKSPACE_REQUIRED');
     }
     const startedAt = new Date().toISOString();
     const task = Object.freeze({
       taskId: goal.goalId.trim(),
+      attemptId: goal.attemptId.trim(),
       objective: goal.objective.trim(),
       requiredCapabilities: Object.freeze(Array.isArray(goal.requiredCapabilities) ? [...goal.requiredCapabilities] : []),
       dataClass: goal.dataClass ?? 'project',
@@ -86,7 +87,7 @@ export function createUniversalMindKernel(dependencies) {
     const plan = await d.policy.evaluate({ goal, task, context });
     if (!object(plan) || plan.status !== 'PASS' || plan.dispatchAuthorized !== true) {
       await record({
-        eventId: `${task.taskId}:policy-blocked`, eventType: 'goal.policy_blocked',
+        eventId: `${task.taskId}:${task.attemptId}:policy-blocked`, eventType: 'goal.policy_blocked',
         actorPrincipalId: goal.actorPrincipalId, occurredAt: startedAt,
         aggregateType: 'goal', aggregateId: task.taskId,
         payload: { status: plan?.status ?? 'INVALID', reason: plan?.reason ?? 'POLICY_RESULT_INVALID' },
@@ -100,7 +101,7 @@ export function createUniversalMindKernel(dependencies) {
     }
 
     const checkpoint = Object.freeze({
-      checkpointId: `${task.taskId}:execution`,
+      checkpointId: `${task.taskId}:${task.attemptId}:execution`,
       goalId: task.taskId,
       stage: 'EXECUTION_READY',
       adapterId: selection.adapterId,
@@ -120,7 +121,7 @@ export function createUniversalMindKernel(dependencies) {
     }));
     const finishedAt = new Date().toISOString();
     const event = await record({
-      eventId: `${task.taskId}:completed`, eventType: 'goal.execution_verified',
+      eventId: `${task.taskId}:${task.attemptId}:assessed`, eventType: 'goal.execution_assessed',
       actorPrincipalId: goal.actorPrincipalId, occurredAt: finishedAt,
       aggregateType: 'goal', aggregateId: task.taskId,
       payload: {
@@ -135,7 +136,8 @@ export function createUniversalMindKernel(dependencies) {
       evidenceRefs: verification.evidenceRefs,
     });
     const memoryRecord = Object.freeze({
-      memoryId: `${task.taskId}:verification`,
+      memoryId: `${task.taskId}:${task.attemptId}:verification`,
+      attemptId: task.attemptId,
       goalId: task.taskId,
       objective: task.objective,
       proposal: proposal.output,
@@ -182,7 +184,7 @@ export function createUniversalMindKernel(dependencies) {
       }));
     }
     return Object.freeze({
-      status: eventIntegrity?.valid === true ? 'PASS' : 'BLOCKED',
+      status: eventIntegrity?.valid !== true ? 'BLOCKED' : pending.length > 0 ? 'REVIEW_REQUIRED' : 'PASS',
       eventIntegrity,
       pendingCount: pending.length,
       items: Object.freeze(results),
