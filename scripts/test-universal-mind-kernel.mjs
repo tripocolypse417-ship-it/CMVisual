@@ -87,6 +87,28 @@ const blocked = await blockedPolicy.run({
 assert.equal(blocked.status, 'BLOCKED');
 assert.equal(blocked.stage, 'POLICY_CHECK');
 
+const capabilityEvents = [];
+let capabilityExecutions = 0;
+const blockedCapabilityKernel = createUniversalMindKernel({
+  authorize: async () => true,
+  policy: { evaluate: async () => ({ status: 'PASS', dispatchAuthorized: true }) },
+  capabilities: { select: async () => ({ status: 'BLOCKED', reason: 'required_sensor_unavailable' }) },
+  executor: { execute: async () => { capabilityExecutions += 1; return { output: 'must not execute' }; } },
+  verification: { verify: async () => { throw Error('must not verify'); } },
+  events: { append: async event => { capabilityEvents.push(event); return { sequence: capabilityEvents.length }; }, verify: async () => ({ valid: true }) },
+  memory: { remember: async () => {} },
+  checkpoints: createInMemoryCheckpointStore(),
+});
+const capabilityBlocked = await blockedCapabilityKernel.run({
+  goalId: 'capability-blocked', attemptId: 'attempt-1', objective: 'Block on missing capability',
+  actorPrincipalId: 'owner-1', workspaceId: 'workspace-1',
+});
+assert.equal(capabilityBlocked.status, 'BLOCKED');
+assert.equal(capabilityBlocked.stage, 'CAPABILITY_SELECTION');
+assert.equal(capabilityExecutions, 0);
+assert.equal(capabilityEvents.length, 1);
+assert.equal(capabilityEvents[0].eventType, 'goal.capability_selection_blocked');
+
 const recovery = await kernel.recover();
 assert.equal(recovery.status, 'PASS');
 assert.equal(recovery.pendingCount, 0);
