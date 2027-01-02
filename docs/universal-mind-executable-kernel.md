@@ -23,11 +23,11 @@ This change adds a portable, dependency-injected orchestration kernel above indi
 - The kernel does not perform external operational actions.
 
 ## What this does not prove
-- PostgreSQL or other durable persistence is not implemented by this change.
-- Event journal durability, transactionality, cryptographic chain integrity, and restart survival depend on a production event-store adapter and are not proven here.
-- Collective memory durability, access controls, retrieval quality, and cross-project consistency depend on a production memory adapter and are not proven here.
+- A PostgreSQL adapter and migration are included in this branch, but no live database is configured or connected.
+- Event journal durability, transactionality, cryptographic chain integrity, and restart survival have not been validated against a real PostgreSQL instance.
+- Collective memory persistence is implemented at the adapter boundary; production access controls, retrieval quality, retention, and cross-project consistency remain unvalidated.
 - Production identity authentication, capability health checks, provider qualification, Android integration, and deployment are outside this kernel.
-- The included in-memory checkpoint store is test-only and volatile.
+- The included in-memory checkpoint store is test-only and volatile. The PostgreSQL checkpoint adapter requires a host-managed pool and applied migration.
 
 ## Acceptance
 The included tests exercise successful orchestration, owner-policy denial, policy denial, independent verification, event/memory writes, interrupted-work quarantine, and event-integrity failure. GitHub Actions results are the CI evidence; this document is not a claim of production readiness.
