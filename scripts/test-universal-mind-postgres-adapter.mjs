@@ -31,16 +31,16 @@ function fakePool() {
       return { rows: [], rowCount: 1 };
     }
     if (sql.startsWith('INSERT INTO universal_mind_checkpoints')) {
-      state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], attempt_id: params[2], stage: params[3], adapter_id: params[4], state: params[5], checkpoint_json: JSON.parse(params[6]) });
+      state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], attempt_id: params[2], stage: params[3], adapter_id: params[4], state: params[5], checkpoint_json: JSON.parse(params[6]), result_json: null, completed_at: null });
       return { rows: [], rowCount: 1 };
     }
     if (sql.includes('FROM universal_mind_checkpoints WHERE state')) {
-      return { rows: state.checkpoints.filter(x => x.state !== 'COMPLETE').map(x => ({ checkpoint_json: x.checkpoint_json })), rowCount: 1 };
+      return { rows: state.checkpoints.filter(x => x.state === 'INCOMPLETE').map(x => ({ checkpoint_json: x.checkpoint_json })), rowCount: 1 };
     }
     if (sql.startsWith('UPDATE universal_mind_checkpoints')) {
       const row = state.checkpoints.find(x => x.checkpoint_id === params[0] && x.state === 'INCOMPLETE');
       if (!row) return { rows: [], rowCount: 0 };
-      row.state = 'COMPLETE'; row.result_json = JSON.parse(params[1]);
+      row.state = 'COMPLETE'; row.result_json = JSON.parse(params[1]); row.completed_at = '2027-01-02T00:00:00.000Z';
       return { rows: [], rowCount: 1 };
     }
     throw new Error('UNHANDLED_FAKE_SQL: ' + sql);
@@ -77,11 +77,14 @@ assert.deepEqual(await memory.get(memoryRecord.memoryId), memoryRecord);
 await assert.rejects(() => memory.remember({ ...memoryRecord, verification: { status: 'FAIL' } }), /MEMORY_IDEMPOTENCY_CONFLICT/);
 
 const checkpoint = { checkpointId: 'goal-a:attempt-a:execution', goalId: 'goal-a', attemptId: 'attempt-a', stage: 'EXECUTION_READY', adapterId: 'test-adapter', state: 'INCOMPLETE' };
+await assert.rejects(() => checkpoints.save({ ...checkpoint, state: 'COMPLETE' }), /CHECKPOINT_INVALID_OR_INITIAL_STATE_REQUIRED/);
 await checkpoints.save(checkpoint);
 assert.equal((await checkpoints.listIncomplete()).length, 1);
+await assert.rejects(() => checkpoints.complete(checkpoint.checkpointId, null), /CHECKPOINT_COMPLETION_INVALID/);
 await checkpoints.complete(checkpoint.checkpointId, { verificationStatus: 'PASS' });
 assert.equal((await checkpoints.listIncomplete()).length, 0);
 await assert.rejects(() => checkpoints.complete(checkpoint.checkpointId, {}), /CHECKPOINT_NOT_FOUND_OR_ALREADY_COMPLETED/);
+await assert.rejects(() => checkpoints.complete('', {}), /CHECKPOINT_COMPLETION_INVALID/);
 
 pool.state.events[0].event_hash = '0'.repeat(64);
 const corrupted = await events.verify();
