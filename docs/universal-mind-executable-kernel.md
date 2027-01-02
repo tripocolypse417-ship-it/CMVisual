@@ -3,7 +3,7 @@
 ## Scope
 This change adds a portable, dependency-injected orchestration kernel above individual projects and providers. It coordinates:
 
-1. Goal intake and task construction
+1. Goal intake and task construction with a caller-supplied unique `attemptId` per execution attempt
 2. Owner authorization
 3. Policy/plan evaluation
 4. Capability selection
@@ -18,7 +18,8 @@ This change adds a portable, dependency-injected orchestration kernel above indi
 - Policy must explicitly return `status: PASS` and `dispatchAuthorized: true`; otherwise execution is blocked.
 - The independent verifier is a required, separate dependency. Its identity and method are recorded.
 - All model/executor output remains `PROPOSED`; verification does not make it operationally eligible.
-- Recovery never automatically replays interrupted work.
+- Recovery never automatically replays interrupted work; valid journals with incomplete checkpoints return `REVIEW_REQUIRED`, not `PASS`.
+- Event, checkpoint, and memory identifiers are scoped by `goalId` plus `attemptId` to prevent collisions across retries.
 - The kernel does not perform external operational actions.
 
 ## What this does not prove
