@@ -104,12 +104,12 @@ export function createPostgresCheckpointStore(pool) {
   requirePool(pool);
   return Object.freeze({
     async save(row) {
-      if (!object(row) || !nonEmpty(row.checkpointId) || !nonEmpty(row.goalId) || !nonEmpty(row.stage) || !nonEmpty(row.adapterId)) {
+      if (!object(row) || !nonEmpty(row.checkpointId) || !nonEmpty(row.goalId) || !nonEmpty(row.attemptId) || !nonEmpty(row.stage) || !nonEmpty(row.adapterId)) {
         throw new TypeError('CHECKPOINT_INVALID');
       }
       await pool.query(
-        'INSERT INTO universal_mind_checkpoints (checkpoint_id,goal_id,stage,adapter_id,state,checkpoint_json) VALUES ($1,$2,$3,$4,$5,$6::jsonb)',
-        [row.checkpointId,row.goalId,row.stage,row.adapterId,row.state,JSON.stringify(row)],
+        'INSERT INTO universal_mind_checkpoints (checkpoint_id,goal_id,attempt_id,stage,adapter_id,state,checkpoint_json) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)',
+        [row.checkpointId,row.goalId,row.attemptId,row.stage,row.adapterId,row.state,JSON.stringify(row)],
       );
       return Object.freeze({ checkpointId: row.checkpointId });
     },
