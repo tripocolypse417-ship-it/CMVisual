@@ -5,6 +5,7 @@ import {
 } from '../src/lib/universalMindKernel.js';
 import { createOwnerBoundary } from '../src/lib/universalMindPortableCore.js';
 
+const ownerBoundary = createOwnerBoundary('owner-1');
 const events = [];
 const memories = [];
 let executions = 0;
@@ -55,7 +56,6 @@ const boundaryKernel = createUniversalMindKernel({
 const boundaryResult = await boundaryKernel.run({ goalId: 'boundary-goal', objective: 'Verify owner boundary adapter compatibility', actorPrincipalId: 'owner-1', workspaceId: 'workspace-1' });
 assert.equal(boundaryResult.status, 'PASS');
 
-const ownerBoundary = createOwnerBoundary('owner-1');
 const denied = createUniversalMindKernel({
   authorize: async () => false,
   policy: { evaluate: async () => ({ status: 'PASS', dispatchAuthorized: true }) },
