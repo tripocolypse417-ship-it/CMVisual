@@ -24,11 +24,14 @@ function fakePool() {
       return { rows: [...state.events].sort((a,b) => a.sequence-b.sequence), rowCount: state.events.length };
     }
     if (sql.includes('FROM universal_mind_memories WHERE memory_id')) {
-      return { rows: state.memories.filter(x => x.memory_id === params[0]).map(x => ({ record_sha256: x.record_sha256, record_json: x.record_json })), rowCount: 1 };
+      const rows = state.memories.filter(x => x.memory_id === params[0] || (x.goal_id === params[1] && x.attempt_id === params[2]));
+      return { rows: rows.slice(0, 1).map(x => ({ memory_id: x.memory_id, record_sha256: x.record_sha256, record_json: x.record_json })), rowCount: Math.min(rows.length, 1) };
     }
     if (sql.startsWith('INSERT INTO universal_mind_memories')) {
+      const conflict = state.memories.some(x => x.memory_id === params[0] || (x.goal_id === params[1] && x.attempt_id === params[2]));
+      if (conflict) return { rows: [], rowCount: 0 };
       state.memories.push({ memory_id: params[0], goal_id: params[1], attempt_id: params[2], record_sha256: params[3], record_json: JSON.parse(params[4]) });
-      return { rows: [], rowCount: 1 };
+      return { rows: [{ memory_id: params[0] }], rowCount: 1 };
     }
     if (sql.startsWith('INSERT INTO universal_mind_checkpoints')) {
       state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], attempt_id: params[2], stage: params[3], adapter_id: params[4], state: params[5], checkpoint_json: JSON.parse(params[6]), result_json: null, completed_at: null });
@@ -75,6 +78,10 @@ assert.equal((await memory.remember(memoryRecord)).duplicate, false);
 assert.equal((await memory.remember(memoryRecord)).duplicate, true);
 assert.deepEqual(await memory.get(memoryRecord.memoryId), memoryRecord);
 await assert.rejects(() => memory.remember({ ...memoryRecord, verification: { status: 'FAIL' } }), /MEMORY_IDEMPOTENCY_CONFLICT/);
+const collidingAttempt = { memoryId: 'different-memory-id', goalId: memoryRecord.goalId, attemptId: memoryRecord.attemptId, verification: { status: 'PASS' } };
+await assert.rejects(() => memory.remember(collidingAttempt), /MEMORY_IDEMPOTENCY_CONFLICT/);
+const collidingId = { memoryId: memoryRecord.memoryId, goalId: 'different-goal', attemptId: 'different-attempt', verification: { status: 'PASS' } };
+await assert.rejects(() => memory.remember(collidingId), /MEMORY_IDEMPOTENCY_CONFLICT/);
 const jsonNormalizedRecord = { memoryId: 'goal-b:attempt-b:verification', goalId: 'goal-b', attemptId: 'attempt-b', optional: undefined, verification: { status: 'PASS' } };
 await memory.remember(jsonNormalizedRecord);
 assert.deepEqual(await memory.get(jsonNormalizedRecord.memoryId), { memoryId: 'goal-b:attempt-b:verification', goalId: 'goal-b', attemptId: 'attempt-b', verification: { status: 'PASS' } });
