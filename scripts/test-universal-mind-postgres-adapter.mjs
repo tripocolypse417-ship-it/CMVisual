@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+import {
+  createPostgresUniversalMindPersistence,
+} from '../src/server/universalMindPostgresPersistence.js';
+
+function fakePool() {
+  const state = { events: [], memories: [], checkpoints: [], sequence: 0 };
+  async function query(sql, params = []) {
+    if (sql.startsWith('BEGIN') || sql.startsWith('COMMIT') || sql.startsWith('ROLLBACK') ||
+        sql.startsWith('SELECT pg_advisory_xact_lock')) return { rows: [], rowCount: 0 };
+    if (sql.includes('FROM universal_mind_events WHERE event_id')) {
+      return { rows: state.events.filter(x => x.event_id === params[0]).map(x => ({ sequence: x.sequence, event_json: x.event_json })), rowCount: 1 };
+    }
+    if (sql.includes('SELECT event_hash FROM universal_mind_events')) {
+      const last = [...state.events].sort((a,b) => b.sequence-a.sequence)[0];
+      return { rows: last ? [{ event_hash: last.event_hash }] : [], rowCount: last ? 1 : 0 };
+    }
+    if (sql.startsWith('INSERT INTO universal_mind_events')) {
+      const row = { sequence: ++state.sequence, event_id: params[0], previous_hash: params[1], event_hash: params[2], event_json: JSON.parse(params[3]) };
+      state.events.push(row);
+      return { rows: [{ sequence: row.sequence }], rowCount: 1 };
+    }
+    if (sql.includes('FROM universal_mind_events ORDER BY sequence ASC')) {
+      return { rows: [...state.events].sort((a,b) => a.sequence-b.sequence), rowCount: state.events.length };
+    }
+    if (sql.includes('FROM universal_mind_memories WHERE memory_id')) {
+      return { rows: state.memories.filter(x => x.memory_id === params[0]).map(x => ({ record_sha256: x.record_sha256, record_json: x.record_json })), rowCount: 1 };
+    }
+    if (sql.startsWith('INSERT INTO universal_mind_memories')) {
+      state.memories.push({ memory_id: params[0], goal_id: params[1], attempt_id: params[2], record_sha256: params[3], record_json: JSON.parse(params[4]) });
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.startsWith('INSERT INTO universal_mind_checkpoints')) {
+      state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], stage: params[2], adapter_id: params[3], state: params[4], checkpoint_json: JSON.parse(params[5]) });
+      return { rows: [], rowCount: 1 };
+    }
+    if (sql.includes('FROM universal_mind_checkpoints WHERE state')) {
+      return { rows: state.checkpoints.filter(x => x.state !== 'COMPLETE').map(x => ({ checkpoint_json: x.checkpoint_json })), rowCount: 1 };
+    }
+    if (sql.startsWith('UPDATE universal_mind_checkpoints')) {
+      const row = state.checkpoints.find(x => x.checkpoint_id === params[0] && x.state === 'INCOMPLETE');
+      if (!row) return { rows: [], rowCount: 0 };
+      row.state = 'COMPLETE'; row.result_json = JSON.parse(params[1]);
+      return { rows: [], rowCount: 1 };
+    }
+    throw new Error('UNHANDLED_FAKE_SQL: ' + sql);
+  }
+  return {
+    state,
+    query,
+    async connect() { return { query, release() {} }; },
+  };
+}
+
+const pool = fakePool();
+const { events, memory, checkpoints } = createPostgresUniversalMindPersistence(pool);
+const event = {
+  eventId: 'goal-a:attempt-a:assessed', eventType: 'goal.execution_assessed',
+  actorPrincipalId: 'owner-1', occurredAt: '2027-01-02T00:00:00.000Z',
+  aggregateType: 'goal', aggregateId: 'goal-a',
+  payload: { verificationStatus: 'PASS', operationalEligible: false },
+  evidenceRefs: ['evidence-a'],
+};
+const first = await events.append(event);
+assert.equal(first.sequence, 1);
+assert.equal(first.duplicate, false);
+const duplicate = await events.append(event);
+assert.equal(duplicate.duplicate, true);
+await assert.rejects(() => events.append({ ...event, payload: { verificationStatus: 'FAIL' } }), /EVENT_IDEMPOTENCY_CONFLICT/);
+assert.equal((await events.verify()).valid, true);
+assert.equal((await events.verify()).checked, 1);
+
+const memoryRecord = { memoryId: 'goal-a:attempt-a:verification', goalId: 'goal-a', attemptId: 'attempt-a', verification: { status: 'PASS' } };
+assert.equal((await memory.remember(memoryRecord)).duplicate, false);
+assert.equal((await memory.remember(memoryRecord)).duplicate, true);
+assert.deepEqual(await memory.get(memoryRecord.memoryId), memoryRecord);
+await assert.rejects(() => memory.remember({ ...memoryRecord, verification: { status: 'FAIL' } }), /MEMORY_IDEMPOTENCY_CONFLICT/);
+
+const checkpoint = { checkpointId: 'goal-a:attempt-a:execution', goalId: 'goal-a', stage: 'EXECUTION_READY', adapterId: 'test-adapter', state: 'INCOMPLETE' };
+await checkpoints.save(checkpoint);
+assert.equal((await checkpoints.listIncomplete()).length, 1);
+await checkpoints.complete(checkpoint.checkpointId, { verificationStatus: 'PASS' });
+assert.equal((await checkpoints.listIncomplete()).length, 0);
+await assert.rejects(() => checkpoints.complete(checkpoint.checkpointId, {}), /CHECKPOINT_NOT_FOUND_OR_ALREADY_COMPLETED/);
+
+pool.state.events[0].event_hash = '0'.repeat(64);
+const corrupted = await events.verify();
+assert.equal(corrupted.valid, false);
+assert.equal(corrupted.reason, 'EVENT_HASH_CHAIN_MISMATCH');
+assert.throws(() => createPostgresUniversalMindPersistence({}), /POSTGRES_POOL_REQUIRED/);
+console.log('Universal Mind PostgreSQL adapter contract tests: PASS');
