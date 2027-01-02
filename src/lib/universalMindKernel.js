@@ -97,7 +97,17 @@ export function createUniversalMindKernel(dependencies) {
 
     const selection = await d.capabilities.select({ goal, task, plan, context });
     if (!object(selection) || selection.status !== 'PASS' || !text(selection.adapterId)) {
-      return Object.freeze({ status: 'BLOCKED', stage: 'CAPABILITY_SELECTION', reason: selection?.reason ?? 'NO_ELIGIBLE_CAPABILITY' });
+      const reason = selection?.reason ?? 'NO_ELIGIBLE_CAPABILITY';
+      await record({
+        eventId: `${task.taskId}:${task.attemptId}:capability-blocked`,
+        eventType: 'goal.capability_selection_blocked',
+        actorPrincipalId: goal.actorPrincipalId,
+        occurredAt: new Date().toISOString(),
+        aggregateType: 'goal',
+        aggregateId: task.taskId,
+        payload: { status: selection?.status ?? 'INVALID', reason },
+      });
+      return Object.freeze({ status: 'BLOCKED', stage: 'CAPABILITY_SELECTION', reason });
     }
 
     const checkpoint = Object.freeze({
