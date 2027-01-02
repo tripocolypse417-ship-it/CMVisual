@@ -104,20 +104,21 @@ export function createPostgresCheckpointStore(pool) {
   requirePool(pool);
   return Object.freeze({
     async save(row) {
-      if (!object(row) || !nonEmpty(row.checkpointId) || !nonEmpty(row.goalId) || !nonEmpty(row.attemptId) || !nonEmpty(row.stage) || !nonEmpty(row.adapterId)) {
-        throw new TypeError('CHECKPOINT_INVALID');
+      if (!object(row) || !nonEmpty(row.checkpointId) || !nonEmpty(row.goalId) || !nonEmpty(row.attemptId) || !nonEmpty(row.stage) || !nonEmpty(row.adapterId) || row.state !== 'INCOMPLETE') {
+        throw new TypeError('CHECKPOINT_INVALID_OR_INITIAL_STATE_REQUIRED');
       }
       await pool.query(
         'INSERT INTO universal_mind_checkpoints (checkpoint_id,goal_id,attempt_id,stage,adapter_id,state,checkpoint_json) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)',
         [row.checkpointId,row.goalId,row.attemptId,row.stage,row.adapterId,row.state,JSON.stringify(row)],
       );
-      return Object.freeze({ checkpointId: row.checkpointId });
+      return Object.freeze({ checkpointId: row.checkpointId, state: 'INCOMPLETE' });
     },
     async listIncomplete() {
-      const result = await pool.query("SELECT checkpoint_json FROM universal_mind_checkpoints WHERE state <> 'COMPLETE' ORDER BY created_at ASC");
+      const result = await pool.query("SELECT checkpoint_json FROM universal_mind_checkpoints WHERE state = 'INCOMPLETE' ORDER BY created_at ASC");
       return result.rows.map(row => row.checkpoint_json);
     },
     async complete(id, result) {
+      if (!nonEmpty(id) || !object(result)) throw new TypeError('CHECKPOINT_COMPLETION_INVALID');
       const updated = await pool.query(
         "UPDATE universal_mind_checkpoints SET state='COMPLETE',result_json=$2::jsonb,completed_at=now() WHERE checkpoint_id=$1 AND state='INCOMPLETE'",
         [id,JSON.stringify(result)],
