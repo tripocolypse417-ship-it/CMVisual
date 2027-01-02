@@ -24,13 +24,15 @@ CREATE INDEX IF NOT EXISTS universal_mind_memories_goal_idx
 CREATE TABLE IF NOT EXISTS universal_mind_checkpoints (
   checkpoint_id TEXT PRIMARY KEY,
   goal_id TEXT NOT NULL,
+  attempt_id TEXT NOT NULL,
   stage TEXT NOT NULL,
   adapter_id TEXT NOT NULL,
   state TEXT NOT NULL CHECK (state IN ('INCOMPLETE','COMPLETE')),
   checkpoint_json JSONB NOT NULL,
   result_json JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  completed_at TIMESTAMPTZ
+  completed_at TIMESTAMPTZ,
+  UNIQUE (goal_id, attempt_id)
 );
 CREATE INDEX IF NOT EXISTS universal_mind_checkpoints_incomplete_idx
   ON universal_mind_checkpoints (created_at) WHERE state='INCOMPLETE';
