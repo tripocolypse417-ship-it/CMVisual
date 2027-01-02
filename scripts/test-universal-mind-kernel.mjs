@@ -98,6 +98,7 @@ assert.equal(recovered.items[0].status, 'RECOVERY_REVIEW_REQUIRED');
 assert.equal(recovered.automaticReplayPerformed, false);
 
 await checkpoints.save({ checkpointId: 'corrupt:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
+await checkpoints.save({ checkpointId: 'corrupt:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
 journalValid = false;
 const corruptRecovery = await kernel.recover();
 assert.equal(corruptRecovery.status, 'BLOCKED');
