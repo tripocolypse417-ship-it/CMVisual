@@ -96,6 +96,12 @@ pool.state.events[0].event_hash = '0'.repeat(64);
 const corrupted = await events.verify();
 assert.equal(corrupted.valid, false);
 assert.equal(corrupted.reason, 'EVENT_HASH_CHAIN_MISMATCH');
+await assert.rejects(() => events.append({
+  eventId: 'goal-c:attempt-c:assessed', eventType: 'goal.execution_assessed',
+  actorPrincipalId: 'owner-1', occurredAt: '2027-01-02T00:00:00.000Z',
+  aggregateType: 'goal', aggregateId: 'goal-c',
+  payload: { verificationStatus: 'PASS', operationalEligible: false },
+}), /EVENT_JOURNAL_INTEGRITY_FAILED/);
 pool.state.events[0].event_json = { eventId: 'broken' };
 const malformed = await events.verify();
 assert.equal(malformed.valid, false);
