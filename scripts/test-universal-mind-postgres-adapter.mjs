@@ -31,7 +31,7 @@ function fakePool() {
       return { rows: [], rowCount: 1 };
     }
     if (sql.startsWith('INSERT INTO universal_mind_checkpoints')) {
-      state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], stage: params[2], adapter_id: params[3], state: params[4], checkpoint_json: JSON.parse(params[5]) });
+      state.checkpoints.push({ checkpoint_id: params[0], goal_id: params[1], attempt_id: params[2], stage: params[3], adapter_id: params[4], state: params[5], checkpoint_json: JSON.parse(params[6]) });
       return { rows: [], rowCount: 1 };
     }
     if (sql.includes('FROM universal_mind_checkpoints WHERE state')) {
@@ -76,7 +76,7 @@ assert.equal((await memory.remember(memoryRecord)).duplicate, true);
 assert.deepEqual(await memory.get(memoryRecord.memoryId), memoryRecord);
 await assert.rejects(() => memory.remember({ ...memoryRecord, verification: { status: 'FAIL' } }), /MEMORY_IDEMPOTENCY_CONFLICT/);
 
-const checkpoint = { checkpointId: 'goal-a:attempt-a:execution', goalId: 'goal-a', stage: 'EXECUTION_READY', adapterId: 'test-adapter', state: 'INCOMPLETE' };
+const checkpoint = { checkpointId: 'goal-a:attempt-a:execution', goalId: 'goal-a', attemptId: 'attempt-a', stage: 'EXECUTION_READY', adapterId: 'test-adapter', state: 'INCOMPLETE' };
 await checkpoints.save(checkpoint);
 assert.equal((await checkpoints.listIncomplete()).length, 1);
 await checkpoints.complete(checkpoint.checkpointId, { verificationStatus: 'PASS' });
