@@ -1,0 +1,40 @@
+name: Universal Mind PostgreSQL Integration
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: um_test
+          POSTGRES_PASSWORD: um_test
+          POSTGRES_DB: universal_mind_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U um_test -d universal_mind_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgres://um_test:um_test@localhost:5432/universal_mind_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install application dependencies
+        run: npm install
+      - name: Install ephemeral PostgreSQL test driver
+        run: npm install --no-save --package-lock=false pg@8
+      - name: Run real PostgreSQL integration and concurrency tests
+        run: node scripts/test-universal-mind-postgres-integration.mjs

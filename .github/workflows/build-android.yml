@@ -106,6 +106,16 @@ jobs:
             echo "Signing mode: ephemeral debug key; update compatibility is not guaranteed." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
