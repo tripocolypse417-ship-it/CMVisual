@@ -64,8 +64,17 @@ export function createPostgresEventStore(pool) {
       let previousHash = null;
       let checked = 0;
       for (const row of result.rows) {
-        const event = createPortableEvent(row.event_json);
-        const expected = hash((previousHash ?? 'GENESIS') + '\n' + canonical(event));
+        let event;
+        let expected;
+        try {
+          event = createPortableEvent(row.event_json);
+          expected = hash((previousHash ?? 'GENESIS') + '\n' + canonical(event));
+        } catch {
+          return Object.freeze({
+            valid: false, checked, failedSequence: Number(row.sequence),
+            reason: 'EVENT_RECORD_INVALID',
+          });
+        }
         if (row.previous_hash !== previousHash || row.event_hash !== expected || row.event_id !== event.eventId) {
           return Object.freeze({ valid: false, checked, failedSequence: Number(row.sequence), reason: 'EVENT_HASH_CHAIN_MISMATCH' });
         }
