@@ -81,7 +81,7 @@ export function createUniversalMindKernel(dependencies) {
       action: 'execute_goal',
       resource: { id: task.taskId, workspaceId: goal.workspaceId },
     });
-    if (authorized !== true) throw new Error('OWNER_POLICY_GATE_BLOCKED');
+    if (authorized !== true && authorized?.allowed !== true) throw new Error('OWNER_POLICY_GATE_BLOCKED');
 
     const plan = await d.policy.evaluate({ goal, task, context });
     if (!object(plan) || plan.status !== 'PASS' || plan.dispatchAuthorized !== true) {
