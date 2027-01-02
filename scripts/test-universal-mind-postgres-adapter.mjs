@@ -75,6 +75,12 @@ assert.equal((await memory.remember(memoryRecord)).duplicate, false);
 assert.equal((await memory.remember(memoryRecord)).duplicate, true);
 assert.deepEqual(await memory.get(memoryRecord.memoryId), memoryRecord);
 await assert.rejects(() => memory.remember({ ...memoryRecord, verification: { status: 'FAIL' } }), /MEMORY_IDEMPOTENCY_CONFLICT/);
+const jsonNormalizedRecord = { memoryId: 'goal-b:attempt-b:verification', goalId: 'goal-b', attemptId: 'attempt-b', optional: undefined, verification: { status: 'PASS' } };
+await memory.remember(jsonNormalizedRecord);
+assert.deepEqual(await memory.get(jsonNormalizedRecord.memoryId), { memoryId: 'goal-b:attempt-b:verification', goalId: 'goal-b', attemptId: 'attempt-b', verification: { status: 'PASS' } });
+const storedMemory = pool.state.memories.find(x => x.memory_id === jsonNormalizedRecord.memoryId);
+storedMemory.record_json.verification.status = 'FAIL';
+await assert.rejects(() => memory.get(jsonNormalizedRecord.memoryId), /MEMORY_INTEGRITY_FAILED/);
 
 const checkpoint = { checkpointId: 'goal-a:attempt-a:execution', goalId: 'goal-a', attemptId: 'attempt-a', stage: 'EXECUTION_READY', adapterId: 'test-adapter', state: 'INCOMPLETE' };
 await assert.rejects(() => checkpoints.save({ ...checkpoint, state: 'COMPLETE' }), /CHECKPOINT_INVALID_OR_INITIAL_STATE_REQUIRED/);
