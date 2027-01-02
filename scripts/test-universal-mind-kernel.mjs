@@ -94,7 +94,7 @@ assert.equal(recovery.automaticReplayPerformed, false);
 
 // Simulate a crash after checkpoint creation: recovery must quarantine, not replay.
 const interruptedStore = createInMemoryCheckpointStore([{
-  checkpointId: 'crashed:attempt-1:execution', goalId: 'crashed',
+  checkpointId: 'crashed:attempt-1:execution', goalId: 'crashed', attemptId: 'attempt-1',
   stage: 'EXECUTION_READY', adapterId: 'adapter-1',
   createdAt: new Date().toISOString(), state: 'INCOMPLETE',
 }]);
@@ -113,7 +113,7 @@ assert.equal(recovered.status, 'REVIEW_REQUIRED');
 assert.equal(recovered.items[0].status, 'RECOVERY_REVIEW_REQUIRED');
 assert.equal(recovered.automaticReplayPerformed, false);
 
-await checkpoints.save({ checkpointId: 'corrupt:attempt-1:execution', goalId: 'corrupt', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
+await checkpoints.save({ checkpointId: 'corrupt:attempt-1:execution', goalId: 'corrupt', attemptId: 'attempt-1', stage: 'EXECUTION_READY', adapterId: 'adapter-1', createdAt: new Date().toISOString(), state: 'INCOMPLETE' });
 journalValid = false;
 const corruptRecovery = await kernel.recover();
 assert.equal(corruptRecovery.status, 'BLOCKED');
