@@ -10,6 +10,14 @@ const canonical = value => {
 };
 const hash = value => createHash('sha256').update(value, 'utf8').digest('hex');
 const digest = value => hash(canonical(value));
+const jsonObject = value => {
+  let serialized;
+  try { serialized = JSON.stringify(value); } catch { throw new TypeError('JSON_SERIALIZABLE_RECORD_REQUIRED'); }
+  if (typeof serialized !== 'string') throw new TypeError('JSON_SERIALIZABLE_RECORD_REQUIRED');
+  const normalized = JSON.parse(serialized);
+  if (!object(normalized)) throw new TypeError('JSON_OBJECT_RECORD_REQUIRED');
+  return { serialized, normalized };
+}
 
 function requirePool(pool) {
   if (typeof pool?.connect !== 'function' || typeof pool?.query !== 'function') {
@@ -76,7 +84,8 @@ export function createPostgresCollectiveMemory(pool) {
       if (!object(record) || !nonEmpty(record.memoryId) || !nonEmpty(record.goalId) || !nonEmpty(record.attemptId)) {
         throw new TypeError('COLLECTIVE_MEMORY_RECORD_INVALID');
       }
-      const recordHash = digest(record);
+      const encoded = jsonObject(record);
+      const recordHash = digest(encoded.normalized);
       return transaction(pool, async client => {
         const prior = await client.query('SELECT record_sha256 FROM universal_mind_memories WHERE memory_id = $1', [record.memoryId]);
         if (prior.rows.length) {
@@ -85,7 +94,7 @@ export function createPostgresCollectiveMemory(pool) {
         }
         await client.query(
           'INSERT INTO universal_mind_memories (memory_id,goal_id,attempt_id,record_sha256,record_json) VALUES ($1,$2,$3,$4,$5::jsonb)',
-          [record.memoryId, record.goalId, record.attemptId, recordHash, JSON.stringify(record)],
+          [record.memoryId, record.goalId, record.attemptId, recordHash, encoded.serialized],
         );
         return Object.freeze({ memoryId: record.memoryId, duplicate: false });
       });
