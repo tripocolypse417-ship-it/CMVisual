@@ -36,6 +36,27 @@ async function transaction(pool, work) {
     throw error;
   } finally { client.release(); }
 }
+function verifyEventRows(rows) {
+  let previousHash = null;
+  let checked = 0;
+  for (const row of rows) {
+    let event;
+    let expected;
+    try {
+      event = createPortableEvent(row.event_json);
+      expected = hash((previousHash ?? 'GENESIS') + '\n' + canonical(event));
+    } catch {
+      return Object.freeze({ valid: false, checked, failedSequence: Number(row.sequence), reason: 'EVENT_RECORD_INVALID' });
+    }
+    if (row.previous_hash !== previousHash || row.event_hash !== expected || row.event_id !== event.eventId) {
+      return Object.freeze({ valid: false, checked, failedSequence: Number(row.sequence), reason: 'EVENT_HASH_CHAIN_MISMATCH' });
+    }
+    previousHash = row.event_hash;
+    checked += 1;
+  }
+  return Object.freeze({ valid: true, checked, tailHash: previousHash });
+}
+
 
 export function createPostgresEventStore(pool) {
   requirePool(pool);
@@ -44,6 +65,8 @@ export function createPostgresEventStore(pool) {
       const event = createPortableEvent(input);
       return transaction(pool, async client => {
         await client.query('SELECT pg_advisory_xact_lock($1)', [74190217]);
+        const journal = await client.query('SELECT sequence,event_id,previous_hash,event_hash,event_json FROM universal_mind_events ORDER BY sequence ASC');
+        if (!verifyEventRows(journal.rows).valid) throw new Error('EVENT_JOURNAL_INTEGRITY_FAILED');
         const prior = await client.query('SELECT sequence, event_json FROM universal_mind_events WHERE event_id = $1', [event.eventId]);
         if (prior.rows.length) {
           if (canonical(prior.rows[0].event_json) !== canonical(event)) throw new Error('EVENT_IDEMPOTENCY_CONFLICT');
@@ -61,27 +84,7 @@ export function createPostgresEventStore(pool) {
     },
     async verify() {
       const result = await pool.query('SELECT sequence,event_id,previous_hash,event_hash,event_json FROM universal_mind_events ORDER BY sequence ASC');
-      let previousHash = null;
-      let checked = 0;
-      for (const row of result.rows) {
-        let event;
-        let expected;
-        try {
-          event = createPortableEvent(row.event_json);
-          expected = hash((previousHash ?? 'GENESIS') + '\n' + canonical(event));
-        } catch {
-          return Object.freeze({
-            valid: false, checked, failedSequence: Number(row.sequence),
-            reason: 'EVENT_RECORD_INVALID',
-          });
-        }
-        if (row.previous_hash !== previousHash || row.event_hash !== expected || row.event_id !== event.eventId) {
-          return Object.freeze({ valid: false, checked, failedSequence: Number(row.sequence), reason: 'EVENT_HASH_CHAIN_MISMATCH' });
-        }
-        previousHash = row.event_hash;
-        checked += 1;
-      }
-      return Object.freeze({ valid: true, checked, tailHash: previousHash });
+      return verifyEventRows(result.rows);
     },
   });
 }
